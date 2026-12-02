@@ -30,11 +30,12 @@ export function AuthShell({
               <Link href="/" className="group relative inline-flex flex-col items-center">
                 <span className="auth-logo-glow absolute inset-0 -z-10 rounded-full blur-2xl" />
                 <Image
-                  src="/logo.png"
+                  src="/logo-mark.svg"
                   alt="Agentication"
                   width={200}
                   height={200}
                   priority
+                  unoptimized
                   className="h-[5.75rem] w-auto object-contain mix-blend-lighten transition duration-500 group-hover:scale-[1.03]"
                 />
               </Link>

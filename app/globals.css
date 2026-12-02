@@ -523,7 +523,7 @@ h2 { font-size: clamp(2.35rem, 5vw, 4.25rem); line-height: .98; font-weight: 600
   height: 36px;
   object-fit: contain;
   flex: none;
-  filter: drop-shadow(0 0 12px rgba(34,211,238,.35));
+  filter: drop-shadow(0 0 12px rgba(76,141,255,.4));
   transition: transform .35s cubic-bezier(.2,.8,.2,1), filter .35s ease;
 }
 .brand-logo:hover .brand-logo__mark {

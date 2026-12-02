@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -65,36 +65,11 @@ export function DaveSidebar() {
   const t = daveCopy(lang)
   const copy = doctorCopy(lang)
   const { workspaceId, setWorkspaceId } = useDoctorWorkspace()
-  const [logoSrc, setLogoSrc] = useState('/logo.png')
-
-  useEffect(() => {
-    const img = new Image()
-    img.onload = () => {
-      const canvas = document.createElement('canvas')
-      canvas.width = img.width
-      canvas.height = img.height
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      ctx.drawImage(img, 0, 0)
-      const frame = ctx.getImageData(0, 0, canvas.width, canvas.height)
-      const px = frame.data
-      for (let i = 0; i < px.length; i += 4) {
-        const max = Math.max(px[i], px[i + 1], px[i + 2])
-        const min = Math.min(px[i], px[i + 1], px[i + 2])
-        if (max < 26) px[i + 3] = 0
-        else if (max < 78 && max - min < 22) px[i + 3] = Math.round(((max - 26) / 52) * 255)
-      }
-      ctx.putImageData(frame, 0, 0)
-      setLogoSrc(canvas.toDataURL('image/png'))
-    }
-    img.src = '/logo.png'
-  }, [])
-
   const Nav = (
     <>
       <Link href="/dashboard" className="dv-sidebar__brand" onClick={() => setOpen(false)}>
         <span className="dv-sidebar__mark">
-          <img src={logoSrc} alt="" width={28} height={28} />
+          <img src="/logo-mark.svg" alt="" width={28} height={28} />
         </span>
         <div>
           <p className="dv-sidebar__title">{t.brandTitle}</p>

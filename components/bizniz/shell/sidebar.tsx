@@ -14,7 +14,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { BIZNIZ_NAV } from '@/lib/bizniz/customize-copy'
 import { useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
 import { cn } from '@/lib/utils'
@@ -30,32 +30,6 @@ export function BiznizSidebar({ userName, companyName }: Props) {
   const { lang } = useBiznizLang()
   const nav = BIZNIZ_NAV[lang]
   const initial = userName.trim().charAt(0).toUpperCase() || 'U'
-  const [logoSrc, setLogoSrc] = useState('/logo.png')
-
-  useEffect(() => {
-    // Soften black logo plate on dark sidebar
-    const img = new Image()
-    img.onload = () => {
-      const canvas = document.createElement('canvas')
-      canvas.width = img.width
-      canvas.height = img.height
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      ctx.drawImage(img, 0, 0)
-      const frame = ctx.getImageData(0, 0, canvas.width, canvas.height)
-      const px = frame.data
-      for (let i = 0; i < px.length; i += 4) {
-        const max = Math.max(px[i], px[i + 1], px[i + 2])
-        const min = Math.min(px[i], px[i + 1], px[i + 2])
-        if (max < 26) px[i + 3] = 0
-        else if (max < 78 && max - min < 22) px[i + 3] = Math.round(((max - 26) / 52) * 255)
-      }
-      ctx.putImageData(frame, 0, 0)
-      setLogoSrc(canvas.toDataURL('image/png'))
-    }
-    img.src = '/logo.png'
-  }, [])
-
   const NAV = [
     { href: '/dashboard', label: nav.home, icon: Home, exact: true },
     { href: '/dashboard/clients', label: nav.clients, icon: Users },
@@ -70,7 +44,7 @@ export function BiznizSidebar({ userName, companyName }: Props) {
     <>
       <Link href="/dashboard" className="bz-sidebar__brand" onClick={() => setOpen(false)}>
         <span className="bz-sidebar__mark bz-sidebar__mark--logo">
-          <img src={logoSrc} alt="" width={28} height={28} />
+          <img src="/logo-mark.svg" alt="" width={28} height={28} />
         </span>
         <div>
           <p className="bz-sidebar__title">{nav.brandTitle}</p>
