@@ -18,6 +18,7 @@ export type WhatsAppSession = {
   lastQrAt?: string | null
   qrDataUrl?: string | null
   linked?: boolean
+  autoReplyPaused?: boolean
   live?: boolean
   hasCreds?: boolean
   canRestart?: boolean
@@ -138,21 +139,30 @@ export async function saveBusinessStory(getToken: TokenFn, story: BusinessStory)
   return data.story
 }
 
+/** `human` = owner replied by hand recently, AI waits; `chat_paused` = owner turned AI off for this chat. */
+export type AiState = 'on' | 'chat_paused' | 'human'
+
+export type LiveMessage = {
+  id: string
+  role: 'customer' | 'ai' | 'owner'
+  senderLabel: string
+  text: string
+  at: string
+  isFallback?: boolean
+}
+
 export type LiveConversation = {
   id: string
   platformId: 'whatsapp' | 'instagram' | 'telegram' | 'messenger'
   remoteJid: string
   clientName: string
+  phone: string
   initials: string
   preview: string
   updatedAt: string
-  messages: {
-    id: string
-    role: 'customer' | 'ai'
-    senderLabel: string
-    text: string
-    at: string
-  }[]
+  aiState: AiState
+  humanUntil: string | null
+  messages: LiveMessage[]
 }
 
 export async function fetchLiveConversations(getToken: TokenFn, platform = 'whatsapp') {
@@ -163,6 +173,52 @@ export async function fetchLiveConversations(getToken: TokenFn, platform = 'what
   return data.conversations
 }
 
+export async function setConversationAi(getToken: TokenFn, conversationId: string, aiPaused: boolean) {
+  const data = await apiFetch<{ success: boolean; aiState: AiState }>(
+    `/api/bizniz/conversations/${encodeURIComponent(conversationId)}`,
+    getToken,
+    { method: 'PATCH', body: JSON.stringify({ aiPaused }) },
+  )
+  return data.aiState
+}
+
+export async function sendManualReply(getToken: TokenFn, conversationId: string, text: string) {
+  const data = await apiFetch<{ success: boolean; message: LiveMessage }>(
+    `/api/bizniz/conversations/${encodeURIComponent(conversationId)}/reply`,
+    getToken,
+    { method: 'POST', body: JSON.stringify({ text }) },
+  )
+  return data.message
+}
+
+export async function setAutoReplyPaused(getToken: TokenFn, paused: boolean) {
+  const data = await apiFetch<{ success: boolean; session: WhatsAppSession }>(
+    '/api/bizniz/whatsapp/automation',
+    getToken,
+    { method: 'POST', body: JSON.stringify({ paused }) },
+  )
+  return data.session
+}
+
+export type LiveClient = {
+  id: string
+  conversationId: string
+  name: string
+  phone: string
+  initials: string
+  platforms: ('whatsapp' | 'instagram' | 'telegram' | 'messenger')[]
+  lastPreview: string
+  lastMessageAt: string
+  firstSeenAt: string
+  messageCount: number
+  aiState: AiState
+}
+
+export async function fetchClients(getToken: TokenFn) {
+  const data = await apiFetch<{ success: boolean; clients: LiveClient[] }>('/api/bizniz/clients', getToken)
+  return data.clients
+}
+
 export type BiznizOverview = {
   success: boolean
   userId: string
@@ -170,11 +226,24 @@ export type BiznizOverview = {
     session: WhatsAppSession
     linked: boolean
     accountLabel?: string
+    autoReplyPaused: boolean
     status: 'active' | 'paused' | 'error' | 'disconnected'
     messagesThisMonth: number
     messageDeltaPct: number
     lastActivityAt: string | null
     clientCount: number
+  }
+  metrics: {
+    avgResponseSec: number | null
+    aiReplies: number
+    ownerReplies: number
+    fallbackReplies: number
+    quietChats: number
+  }
+  setup: {
+    whatsappLinked: boolean
+    storyReady: boolean
+    hasConversations: boolean
   }
   chart: { date: string; label: string; value: number }[]
   recentLogs: {
@@ -184,8 +253,10 @@ export type BiznizOverview = {
     platformId: 'whatsapp'
     customerMessage: string
     aiResponse: string
+    responder: 'ai' | 'owner' | null
     at: string
     conversationId: string
+    aiState: AiState
   }[]
   clients: {
     id: string
@@ -223,7 +294,10 @@ export function subscribeWhatsAppEvents(
   onEvent: (payload: Record<string, unknown> & { type?: string }) => void,
 ): () => void {
   let aborted = false
+  let failures = 0
   const controller = new AbortController()
+  const backoff = () =>
+    new Promise((r) => setTimeout(r, Math.min(60_000, 2000 * 2 ** Math.min(failures++, 5))))
 
   void (async () => {
     while (!aborted) {
@@ -236,9 +310,10 @@ export function subscribeWhatsAppEvents(
           signal: controller.signal,
         })
         if (!res.ok || !res.body) {
-          await new Promise((r) => setTimeout(r, 2000))
+          await backoff()
           continue
         }
+        failures = 0
 
         const reader = res.body.getReader()
         const decoder = new TextDecoder()
@@ -262,7 +337,7 @@ export function subscribeWhatsAppEvents(
         }
       } catch (err) {
         if (aborted || (err as Error)?.name === 'AbortError') return
-        await new Promise((r) => setTimeout(r, 2000))
+        await backoff()
       }
     }
   })()

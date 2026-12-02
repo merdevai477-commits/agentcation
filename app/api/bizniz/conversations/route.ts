@@ -1,15 +1,9 @@
 import { prisma } from '@/lib/server/prisma'
 import { jsonError, requireUserContext } from '@/lib/server/require-user'
+import { aiStateOf, contactLabel, senderRole } from '@/lib/server/biz-format'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-
-function initials(name: string | null | undefined, fallback: string) {
-  const raw = (name || fallback || '?').trim()
-  const parts = raw.split(/\s+/).filter(Boolean)
-  if (parts.length >= 2) return `${parts[0]![0] || ''}${parts[1]![0] || ''}`.toUpperCase()
-  return raw.slice(0, 2).toUpperCase()
-}
 
 export async function GET(req: Request) {
   try {
@@ -26,31 +20,37 @@ export async function GET(req: Request) {
       take: 80,
       include: {
         messages: {
-          orderBy: { createdAt: 'asc' },
-          take: 40,
+          orderBy: { createdAt: 'desc' },
+          take: 60,
         },
       },
     })
 
     const conversations = rows.map((c) => {
-      const phone = c.remoteJid.replace(/@.*/, '')
-      const clientName = c.contactName || `+${phone}`
+      const contact = contactLabel(c.remoteJid, c.contactName)
       return {
         id: c.id,
         platformId: c.platform as 'whatsapp' | 'instagram' | 'telegram' | 'messenger',
         remoteJid: c.remoteJid,
-        clientName,
-        initials: initials(c.contactName, phone),
+        clientName: contact.name,
+        phone: `+${contact.phone}`,
+        initials: contact.initials,
         preview: c.preview || '',
         updatedAt: c.updatedAt.toISOString(),
+        aiState: aiStateOf(c),
+        humanUntil: c.humanUntil?.toISOString() || null,
         userId,
-        messages: c.messages.map((m) => ({
-          id: m.id,
-          role: m.role === 'assistant' ? 'ai' : 'customer',
-          senderLabel: m.role === 'assistant' ? 'AI Agent' : clientName,
-          text: m.text,
-          at: m.createdAt.toISOString(),
-        })),
+        messages: c.messages.reverse().map((m) => {
+          const role = senderRole(m.role)
+          return {
+            id: m.id,
+            role,
+            senderLabel: role === 'ai' ? 'AI Agent' : role === 'owner' ? 'You' : contact.name,
+            text: m.text,
+            at: m.createdAt.toISOString(),
+            isFallback: m.isFallback,
+          }
+        }),
       }
     })
 

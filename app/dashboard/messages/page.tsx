@@ -1,169 +1,179 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@clerk/nextjs'
-import { DEMO_CONVERSATIONS } from '@/lib/bizniz/demo-data'
-import { fetchLiveConversations, type LiveConversation } from '@/lib/bizniz/api'
-import { platformLabel } from '@/lib/bizniz/platforms'
-import { relativeTime } from '@/lib/bizniz/store'
-import type { PlatformId } from '@/lib/bizniz/types'
+import { Bot, Loader2, Send, UserRound } from 'lucide-react'
+import {
+  fetchLiveConversations,
+  sendManualReply,
+  setConversationAi,
+  type LiveConversation,
+} from '@/lib/bizniz/api'
+import { PLATFORMS, platformLabel } from '@/lib/bizniz/platforms'
+import { useBizEvents } from '@/lib/bizniz/use-biz-events'
+import { useLiveOverview } from '@/lib/bizniz/use-live-overview'
 import { BiznizTopbar } from '@/components/bizniz/shell/topbar'
 import { MotionIn } from '@/components/bizniz/motion-in'
 import { PlatformIcon } from '@/components/bizniz/platform-icon'
+import { useBizCopy } from '@/components/bizniz/use-biz-copy'
 import { cn } from '@/lib/utils'
-
-type Thread = {
-  id: string
-  platformId: PlatformId
-  clientName: string
-  initials: string
-  preview: string
-  updatedAt: string
-  live: boolean
-  messages: { id: string; role: 'customer' | 'ai'; senderLabel: string; text: string; at: string }[]
-}
-
-function toThread(c: LiveConversation): Thread {
-  return {
-    id: c.id,
-    platformId: c.platformId,
-    clientName: c.clientName,
-    initials: c.initials,
-    preview: c.preview,
-    updatedAt: c.updatedAt,
-    live: true,
-    messages: c.messages,
-  }
-}
-
-function demoThreads(): Thread[] {
-  return DEMO_CONVERSATIONS.map((c) => ({
-    id: c.id,
-    platformId: c.platformId,
-    clientName: c.clientName,
-    initials: c.initials,
-    preview: c.preview,
-    updatedAt: c.updatedAt,
-    live: false,
-    messages: c.messages.map((m) => ({
-      id: m.id,
-      role: m.role,
-      senderLabel: m.role === 'customer' ? c.clientName : 'AI Agent',
-      text: m.text,
-      at: m.at,
-    })),
-  }))
-}
 
 function MessagesInner() {
   const params = useSearchParams()
   const { getToken, isSignedIn } = useAuth()
-  const initialPlatform = (params.get('platform') as PlatformId | null) || 'all'
-  const initialConv = params.get('c')
+  const { t, lang, ago } = useBizCopy()
+  const { data: overview } = useLiveOverview()
 
-  const [platform, setPlatform] = useState<'all' | PlatformId>(
-    initialPlatform === 'whatsapp' ||
-      initialPlatform === 'instagram' ||
-      initialPlatform === 'telegram' ||
-      initialPlatform === 'messenger'
-      ? initialPlatform
-      : 'all',
-  )
   const [q, setQ] = useState('')
-  const [live, setLive] = useState<Thread[]>([])
+  const [threads, setThreads] = useState<LiveConversation[]>([])
   const [loading, setLoading] = useState(true)
-  const [selectedId, setSelectedId] = useState(initialConv || '')
-  const [mobileShowThread, setMobileShowThread] = useState(Boolean(initialConv))
+  const [error, setError] = useState('')
+  const [selectedId, setSelectedId] = useState(params.get('c') || '')
+  const [mobileShowThread, setMobileShowThread] = useState(Boolean(params.get('c')))
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [togglingAi, setTogglingAi] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   const tokenFn = useCallback(() => getToken(), [getToken])
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!isSignedIn) {
       setLoading(false)
       return
     }
-    let cancelled = false
-    void (async () => {
-      try {
-        const rows = await fetchLiveConversations(tokenFn, 'whatsapp')
-        if (!cancelled) setLive(rows.map(toThread))
-      } catch {
-        if (!cancelled) setLive([])
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    })()
-    const t = setInterval(() => {
-      void fetchLiveConversations(tokenFn, 'whatsapp')
-        .then((rows) => setLive(rows.map(toThread)))
-        .catch(() => undefined)
-    }, 12000)
-    return () => {
-      cancelled = true
-      clearInterval(t)
+    try {
+      setThreads(await fetchLiveConversations(tokenFn, 'whatsapp'))
+      setError('')
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setLoading(false)
     }
   }, [isSignedIn, tokenFn])
 
+  useEffect(() => {
+    void load()
+    // Safety net in case the live event stream drops.
+    const timer = setInterval(() => void load(), 60000)
+    return () => clearInterval(timer)
+  }, [load])
+
+  useBizEvents((type) => {
+    if (type === 'message') void load()
+  })
+
   const list = useMemo(() => {
-    // WhatsApp is live-only — never pad with demo threads
-    const otherDemo =
-      platform === 'whatsapp'
-        ? []
-        : demoThreads().filter((d) => d.platformId !== 'whatsapp' && (platform === 'all' || d.platformId === platform))
-
-    const merged =
-      platform === 'whatsapp'
-        ? live
-        : platform === 'all'
-          ? [...live, ...otherDemo]
-          : otherDemo
-
-    return merged.filter((c) => {
-      if (platform !== 'all' && c.platformId !== platform) return false
-      if (!q.trim()) return true
-      const hay = `${c.clientName} ${c.preview} ${c.messages.map((m) => m.text).join(' ')}`.toLowerCase()
-      return hay.includes(q.toLowerCase())
-    })
-  }, [platform, q, live])
+    const needle = q.trim().toLowerCase()
+    if (!needle) return threads
+    return threads.filter((c) =>
+      `${c.clientName} ${c.phone} ${c.preview} ${c.messages.map((m) => m.text).join(' ')}`
+        .toLowerCase()
+        .includes(needle),
+    )
+  }, [q, threads])
 
   const selected = list.find((c) => c.id === selectedId) || list[0]
+  const lastMessageId = selected?.messages[selected.messages.length - 1]?.id
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [selected?.id, lastMessageId])
+
+  const agentPaused = overview?.whatsapp.autoReplyPaused ?? false
+  const waLive = overview?.whatsapp.session.live ?? true
+
+  async function send() {
+    const text = draft.trim()
+    if (!selected || !text || sending) return
+    setSending(true)
+    setError('')
+    try {
+      const message = await sendManualReply(tokenFn, selected.id, text)
+      setDraft('')
+      setThreads((prev) =>
+        prev.map((c) =>
+          c.id === selected.id
+            ? {
+                ...c,
+                aiState: c.aiState === 'chat_paused' ? c.aiState : 'human',
+                preview: text,
+                messages: [...c.messages, { ...message, senderLabel: t.you }],
+              }
+            : c,
+        ),
+      )
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function toggleAi(aiPaused: boolean) {
+    if (!selected) return
+    setTogglingAi(true)
+    setError('')
+    try {
+      const aiState = await setConversationAi(tokenFn, selected.id, aiPaused)
+      setThreads((prev) =>
+        prev.map((c) => (c.id === selected.id ? { ...c, aiState, humanUntil: null } : c)),
+      )
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setTogglingAi(false)
+    }
+  }
+
+  const aiNote = !selected
+    ? ''
+    : agentPaused
+      ? t.agentPausedNote
+      : selected.aiState === 'chat_paused'
+        ? t.chatPausedNote
+        : selected.aiState === 'human' && selected.humanUntil
+          ? t.humanNote(
+              new Date(selected.humanUntil).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-US', {
+                hour: 'numeric',
+                minute: '2-digit',
+              }),
+            )
+          : t.aiOnNote
 
   return (
     <>
       <MotionIn>
-        <BiznizTopbar
-          title="Messages"
-          subtitle="محادثات واتساب الحقيقية + القنوات التجريبية الأخرى."
-          showNewAutomation={false}
-        />
-      </MotionIn>
-
-      <MotionIn delay={40} className="mb-3">
-        <p className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100/90">
-          واتساب = بيانات حقيقية (من / إلى: اسم المرسل + AI Agent). باقي القنوات demo للعرض.
-          {loading ? ' جاري التحميل…' : live.length ? ` · ${live.length} محادثة حية` : ' · لا محادثات واتساب بعد'}
-        </p>
+        <BiznizTopbar title={t.messagesTitle} subtitle={t.messagesSub} showNewAutomation={false} />
       </MotionIn>
 
       <MotionIn delay={50} className="mb-4 flex flex-wrap gap-1.5">
-        {(['all', 'whatsapp', 'instagram', 'telegram', 'messenger'] as const).map((p) => (
-          <button
-            key={p}
-            type="button"
-            className={cn('bz-pill', platform === p && 'is-active')}
-            onClick={() => setPlatform(p)}
-          >
-            {p === 'all' ? 'All Apps' : platformLabel(p)}
-          </button>
-        ))}
+        {PLATFORMS.map((p) =>
+          p.connectorAvailable ? (
+            <span key={p.id} className="bz-pill is-active inline-flex items-center gap-1">
+              <PlatformIcon id={p.id} size={11} /> {p.name}
+            </span>
+          ) : (
+            <button key={p.id} type="button" className="bz-pill" disabled title={t.comingSoon}>
+              {p.name} · {t.comingSoon}
+            </button>
+          ),
+        )}
       </MotionIn>
+
+      {error ? (
+        <p className="mb-3 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-100">
+          {error}
+        </p>
+      ) : null}
 
       <MotionIn delay={90} className={cn('bz-inbox', mobileShowThread && 'is-thread')}>
         <div className="bz-inbox__list bz-glass">
           <input
             className="bz-inbox__search"
-            placeholder="ابحث بالاسم أو الرسالة…"
+            placeholder={t.searchMessages}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -183,24 +193,24 @@ function MessagesInner() {
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-sm text-white">{c.clientName}</span>
                       <PlatformIcon id={c.platformId} size={12} />
-                      {c.live ? (
-                        <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] text-emerald-300">
-                          live
+                      {c.aiState !== 'on' ? (
+                        <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] text-amber-200">
+                          {c.aiState === 'human' ? t.you : t.aiState.chat_paused}
                         </span>
-                      ) : (
-                        <span className="rounded-full bg-white/5 px-1.5 py-0.5 text-[9px] text-slate-500">
-                          demo
-                        </span>
-                      )}
+                      ) : null}
                     </div>
                     <p className="truncate text-xs text-slate-500">{c.preview}</p>
                   </div>
-                  <span className="text-[10px] text-slate-600">{relativeTime(c.updatedAt)}</span>
+                  <span className="text-[10px] text-slate-600">{ago(c.updatedAt)}</span>
                 </button>
               </li>
             ))}
-            {list.length === 0 ? (
-              <li className="px-3 py-10 text-center text-sm text-slate-500">لا محادثات.</li>
+            {loading ? (
+              <li className="flex items-center justify-center gap-2 px-3 py-10 text-sm text-slate-500">
+                <Loader2 size={14} className="animate-spin" /> {t.loading}
+              </li>
+            ) : list.length === 0 ? (
+              <li className="px-3 py-10 text-center text-sm text-slate-500">{t.noChats}</li>
             ) : null}
           </ul>
         </div>
@@ -208,51 +218,103 @@ function MessagesInner() {
         <div className="bz-inbox__thread bz-glass flex flex-col">
           {selected ? (
             <>
-              <div className="flex items-center gap-2 border-b border-white/8 px-4 py-3">
-                <button
-                  type="button"
-                  className="bz-inbox__back"
-                  onClick={() => setMobileShowThread(false)}
-                >
-                  رجوع
+              <div className="flex flex-wrap items-center gap-2 border-b border-white/8 px-4 py-3">
+                <button type="button" className="bz-inbox__back" onClick={() => setMobileShowThread(false)}>
+                  {t.back}
                 </button>
                 <span className="bz-avatar">{selected.initials}</span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-white">{selected.clientName}</p>
                   <p className="flex items-center gap-1 text-xs text-slate-500">
                     <PlatformIcon id={selected.platformId} size={12} />
-                    {platformLabel(selected.platformId)}
-                    {selected.live ? ' · حقيقي' : ' · demo'}
+                    {platformLabel(selected.platformId)} · <span dir="ltr">{selected.phone}</span>
                   </p>
                 </div>
+                {selected.aiState === 'on' ? (
+                  <button
+                    type="button"
+                    className="bz-btn bz-btn--ghost"
+                    disabled={togglingAi}
+                    onClick={() => void toggleAi(true)}
+                  >
+                    {togglingAi ? <Loader2 size={13} className="animate-spin" /> : <UserRound size={13} />}
+                    {t.pauseAiChat}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="bz-btn bz-btn--ghost"
+                    disabled={togglingAi}
+                    onClick={() => void toggleAi(false)}
+                  >
+                    {togglingAi ? <Loader2 size={13} className="animate-spin" /> : <Bot size={13} />}
+                    {t.resumeAiChat}
+                  </button>
+                )}
               </div>
-              <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+
+              <div ref={scrollRef} className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
                 {selected.messages.map((m, i) => (
                   <div
                     key={m.id}
                     className={cn(
                       'bz-bubble',
-                      m.role === 'customer' ? 'bz-bubble--customer' : 'bz-bubble--ai',
+                      m.role === 'customer' && 'bz-bubble--customer',
+                      m.role === 'ai' && 'bz-bubble--ai',
+                      m.role === 'owner' && 'bz-bubble--owner',
                     )}
-                    style={{ animationDelay: `${i * 45}ms` }}
+                    style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
                   >
                     <p className="mb-1 text-[10px] font-medium uppercase tracking-wide opacity-70">
-                      {m.senderLabel}
+                      {m.role === 'ai' ? t.aiAgent : m.role === 'owner' ? t.you : m.senderLabel}
+                      {m.isFallback ? (
+                        <span className="ms-1.5 rounded bg-rose-500/25 px-1 text-[9px] normal-case text-rose-100">
+                          {t.fallbackTag}
+                        </span>
+                      ) : null}
                     </p>
-                    <p>{m.text}</p>
-                    <p className="mt-1 text-[10px] opacity-60">{relativeTime(m.at)}</p>
+                    <p className="whitespace-pre-wrap">{m.text}</p>
+                    <p className="mt-1 text-[10px] opacity-60">{ago(m.at)}</p>
                   </div>
                 ))}
               </div>
-              <p className="border-t border-white/8 px-4 py-3 text-[11px] text-slate-500">
-                {selected.live
-                  ? 'الرد التلقائي من الوكيل يعمل على واتساب مع محاكاة كتابة بشرية قبل الإرسال.'
-                  : 'محادثة تجريبية — واتساب الحقيقي يظهر بعد ما توصل رسائل للرقم المرتبط.'}
-              </p>
+
+              <p className="border-t border-white/8 px-4 py-2 text-[11px] text-slate-500">{aiNote}</p>
+
+              <form
+                className="bz-composer"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void send()
+                }}
+              >
+                <textarea
+                  rows={1}
+                  value={draft}
+                  placeholder={waLive ? t.composerPlaceholder : t.connectWaEmpty}
+                  disabled={!waLive}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault()
+                      void send()
+                    }
+                  }}
+                />
+                <button
+                  type="submit"
+                  className="bz-btn bz-btn--primary"
+                  disabled={!draft.trim() || sending || !waLive}
+                  aria-label={t.send}
+                >
+                  {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} className="rtl:-scale-x-100" />}
+                  <span className="hidden sm:inline">{sending ? t.sending : t.send}</span>
+                </button>
+              </form>
             </>
           ) : (
             <div className="grid flex-1 place-items-center text-sm text-slate-500">
-              اختر محادثة
+              {loading ? t.loading : t.pickChat}
             </div>
           )}
         </div>
@@ -263,7 +325,7 @@ function MessagesInner() {
 
 export default function MessagesPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-slate-500">Loading messages…</p>}>
+    <Suspense fallback={<p className="text-sm text-slate-500">…</p>}>
       <MessagesInner />
     </Suspense>
   )

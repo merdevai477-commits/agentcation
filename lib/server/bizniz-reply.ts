@@ -2,6 +2,13 @@ import { prisma } from './prisma'
 import { chatCompletion, buildSystemPrompt } from './openrouter'
 import { DEFAULT_STORY } from './org'
 
+/** After the owner replies by hand, the AI stays quiet in that chat for this long. */
+export const HUMAN_TAKEOVER_MS = 30 * 60 * 1000
+
+const FALLBACK_REPLY = 'حاضر، رسالتك وصلتنا. هنراجع ونرد عليك في أقرب وقت.'
+
+export type BizEmit = (type: string, payload?: Record<string, unknown>) => void
+
 type PendingJob = {
   texts: string[]
   contactName: string | null
@@ -10,6 +17,56 @@ type PendingJob = {
 }
 
 const pending = new Map<string, PendingJob>()
+
+function pendingKey(userId: string, remoteJid: string) {
+  return `${userId}:${remoteJid}`
+}
+
+export function cancelPendingReply(userId: string, remoteJid: string) {
+  const key = pendingKey(userId, remoteJid)
+  const job = pending.get(key)
+  if (job) clearTimeout(job.timer)
+  pending.delete(key)
+}
+
+async function upsertConversation(
+  organizationId: string,
+  remoteJid: string,
+  contactName: string | null,
+  preview: string,
+) {
+  return prisma.bizConversation.upsert({
+    where: {
+      organizationId_platform_remoteJid: { organizationId, platform: 'whatsapp', remoteJid },
+    },
+    create: {
+      organizationId,
+      platform: 'whatsapp',
+      remoteJid,
+      contactName: contactName || null,
+      preview: preview.slice(0, 500),
+    },
+    update: {
+      contactName: contactName || undefined,
+      preview: preview.slice(0, 500),
+    },
+  })
+}
+
+/** Why the AI must stay quiet in this chat right now, or null if it may reply. */
+export async function aiBlockReason(userId: string, conversationId: string) {
+  const [session, conversation] = await Promise.all([
+    prisma.whatsAppSession.findUnique({ where: { userId }, select: { autoReplyPaused: true } }),
+    prisma.bizConversation.findUnique({
+      where: { id: conversationId },
+      select: { aiPaused: true, humanUntil: true },
+    }),
+  ])
+  if (session?.autoReplyPaused) return 'agent_paused'
+  if (conversation?.aiPaused) return 'chat_paused'
+  if (conversation?.humanUntil && conversation.humanUntil.getTime() > Date.now()) return 'human_takeover'
+  return null
+}
 
 export async function handleIncomingText({
   organizationId,
@@ -20,6 +77,7 @@ export async function handleIncomingText({
   waMessageId,
   sendText,
   simulateTyping,
+  emit,
 }: {
   organizationId: string
   userId: string
@@ -29,8 +87,9 @@ export async function handleIncomingText({
   waMessageId: string | null
   sendText: (jid: string, body: string) => Promise<void>
   simulateTyping?: (jid: string, ms: number) => Promise<void>
+  emit?: BizEmit
 }) {
-  const key = `${userId}:${remoteJid}`
+  const key = pendingKey(userId, remoteJid)
   const existing = pending.get(key)
   if (existing) clearTimeout(existing.timer)
 
@@ -47,7 +106,8 @@ export async function handleIncomingText({
         job,
         sendText,
         simulateTyping,
-      })
+        emit,
+      }).catch((err) => console.error('[bizniz/reply] runReply', (err as Error).message))
     }, 900),
   }
 
@@ -61,6 +121,7 @@ async function runReply({
   job,
   sendText,
   simulateTyping,
+  emit,
 }: {
   organizationId: string
   userId: string
@@ -68,30 +129,12 @@ async function runReply({
   job: Omit<PendingJob, 'timer'>
   sendText: (jid: string, body: string) => Promise<void>
   simulateTyping?: (jid: string, ms: number) => Promise<void>
+  emit?: BizEmit
 }) {
   const merged = job.texts.join('\n').trim()
   if (!merged) return
 
-  const conversation = await prisma.bizConversation.upsert({
-    where: {
-      organizationId_platform_remoteJid: {
-        organizationId,
-        platform: 'whatsapp',
-        remoteJid,
-      },
-    },
-    create: {
-      organizationId,
-      platform: 'whatsapp',
-      remoteJid,
-      contactName: job.contactName || null,
-      preview: merged.slice(0, 500),
-    },
-    update: {
-      contactName: job.contactName || undefined,
-      preview: merged.slice(0, 500),
-    },
-  })
+  const conversation = await upsertConversation(organizationId, remoteJid, job.contactName, merged)
 
   await prisma.bizMessage.create({
     data: {
@@ -101,6 +144,9 @@ async function runReply({
       waMessageId: job.waMessageId || null,
     },
   })
+  emit?.('message', { conversationId: conversation.id, role: 'customer' })
+
+  if (await aiBlockReason(userId, conversation.id)) return
 
   const storyRow =
     (await prisma.businessStory.findUnique({ where: { userId } })) ||
@@ -116,11 +162,12 @@ async function runReply({
     take: 8,
   })
   const history = recent.reverse().map((m) => ({
-    role: (m.role === 'assistant' ? 'assistant' : 'user') as 'assistant' | 'user',
+    role: (m.role === 'customer' ? 'user' : 'assistant') as 'assistant' | 'user',
     content: m.text,
   }))
 
   let replyText: string
+  let isFallback = false
   try {
     const hasLongPrompt = String((story as { agentPrompt?: string }).agentPrompt || '').length > 500
     replyText = await chatCompletion({
@@ -130,20 +177,9 @@ async function runReply({
     })
   } catch (err) {
     console.error('[bizniz/reply]', (err as Error).message)
-    replyText = 'حاضر، رسالتك وصلتنا. هنراجع ونرد عليك في أقرب وقت.'
+    replyText = FALLBACK_REPLY
+    isFallback = true
   }
-
-  await prisma.bizMessage.create({
-    data: {
-      conversationId: conversation.id,
-      role: 'assistant',
-      text: replyText,
-    },
-  })
-  await prisma.bizConversation.update({
-    where: { id: conversation.id },
-    data: { preview: replyText.slice(0, 500) },
-  })
 
   const typingMs = Math.min(6500, Math.max(1200, Math.round(replyText.length * 38)))
   if (simulateTyping) {
@@ -152,5 +188,52 @@ async function runReply({
     await new Promise((r) => setTimeout(r, typingMs))
   }
 
+  // The owner may have paused or jumped in while the model was thinking.
+  if (await aiBlockReason(userId, conversation.id)) return
+
   await sendText(remoteJid, replyText)
+
+  await prisma.bizMessage.create({
+    data: {
+      conversationId: conversation.id,
+      role: 'assistant',
+      text: replyText,
+      isFallback,
+    },
+  })
+  await prisma.bizConversation.update({
+    where: { id: conversation.id },
+    data: { preview: replyText.slice(0, 500) },
+  })
+  emit?.('message', { conversationId: conversation.id, role: 'assistant' })
+}
+
+/** Store a message the owner sent (from the phone or the dashboard) and hand the chat to the human. */
+export async function recordOwnerMessage({
+  organizationId,
+  userId,
+  remoteJid,
+  text,
+  waMessageId,
+  emit,
+}: {
+  organizationId: string
+  userId: string
+  remoteJid: string
+  text: string
+  waMessageId: string | null
+  emit?: BizEmit
+}) {
+  cancelPendingReply(userId, remoteJid)
+
+  const conversation = await upsertConversation(organizationId, remoteJid, null, text)
+  const message = await prisma.bizMessage.create({
+    data: { conversationId: conversation.id, role: 'owner', text, waMessageId },
+  })
+  await prisma.bizConversation.update({
+    where: { id: conversation.id },
+    data: { humanUntil: new Date(Date.now() + HUMAN_TAKEOVER_MS) },
+  })
+  emit?.('message', { conversationId: conversation.id, role: 'owner' })
+  return { conversation, message }
 }

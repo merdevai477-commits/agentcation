@@ -4,11 +4,12 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   Bot,
-  ChevronDown,
+  ChevronRight,
   Home,
   KeyRound,
   Menu,
   MessageSquare,
+  Settings,
   SlidersHorizontal,
   Users,
   X,
@@ -62,6 +63,7 @@ export function BiznizSidebar({ userName, companyName }: Props) {
     { href: '/dashboard/automations', label: nav.automations, icon: Bot },
     { href: '/dashboard/messages', label: nav.messages, icon: MessageSquare },
     { href: '/dashboard/authenticate', label: nav.authenticate, icon: KeyRound },
+    { href: '/dashboard/settings', label: nav.settings, icon: Settings },
   ]
 
   const Nav = (
@@ -100,7 +102,7 @@ export function BiznizSidebar({ userName, companyName }: Props) {
       </nav>
 
       <div className="bz-sidebar__footer">
-        <div className="bz-user-chip bz-glass">
+        <Link href="/dashboard/settings" className="bz-user-chip bz-glass" onClick={() => setOpen(false)}>
           <span className="bz-avatar">{initial}</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-white">{userName}</p>
@@ -108,8 +110,8 @@ export function BiznizSidebar({ userName, companyName }: Props) {
               {companyName ? `${companyName} · ${nav.owner}` : nav.owner}
             </p>
           </div>
-          <ChevronDown size={14} className="text-slate-500" />
-        </div>
+          <ChevronRight size={14} className="text-slate-500 rtl:rotate-180" />
+        </Link>
         <Link href="/" className="bz-back-site" onClick={() => setOpen(false)}>
           {nav.backSite}
         </Link>

@@ -9,6 +9,10 @@ import { useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
 import { useDoctorWorkspace } from '@/components/dave/workspace-context'
 import { DoctorPage } from '@/components/dave/ui/doctor-page'
 import { Modal, SampleTag } from '@/components/dave/ui/kit'
+import { LiveConnections } from '@/components/dave/live/live-connections'
+import { useDaveStatus } from '@/lib/dave/live-api'
+
+const LIVE_PROVIDERS = new Set(['int_github', 'int_sentry'])
 
 const LOGO: Record<string, PlatformLogoName> = {
   int_github: 'github',
@@ -39,6 +43,9 @@ export function IntegrationsPage() {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const selected = INTEGRATIONS.find((item) => item.id === openId)
+  // Without the API (e.g. no database locally) the catalog stays a pure preview
+  const { data: liveStatus, refresh: refreshLive } = useDaveStatus()
+  const catalog = liveStatus ? INTEGRATIONS.filter((item) => !LIVE_PROVIDERS.has(item.id)) : INTEGRATIONS
 
   function addServer() {
     const nextName = name.trim()
@@ -57,6 +64,7 @@ export function IntegrationsPage() {
 
   return (
     <DoctorPage title={copy.pages.integrations.title} subtitle={copy.pages.integrations.sub}>
+      {liveStatus ? <LiveConnections status={liveStatus} refresh={refreshLive} /> : null}
       <Card className="dv-hu-card dv-hu-panel w-full" variant="secondary">
         <Card.Header className="flex flex-row items-start justify-between gap-3">
           <div>
@@ -137,12 +145,12 @@ export function IntegrationsPage() {
         <Card.Header>
           <Card.Title>{lang === 'ar' ? 'دليل المزوّدين' : 'Provider catalog'}</Card.Title>
           <Card.Description>
-            {lang === 'ar' ? 'لا يوجد مزوّد متصل. الزر يفتح معاينة فقط.' : 'No provider is connected. A button only opens a preview.'}
+            {lang === 'ar' ? 'هذه المزوّدات لم تُبنَ بعد. الزر يفتح معاينة فقط.' : 'These providers are not built yet. A button only opens a preview.'}
           </Card.Description>
         </Card.Header>
         <Card.Content>
           <ul className="dv-int-list">
-            {INTEGRATIONS.map((item) => (
+            {catalog.map((item) => (
               <li key={item.id} className="dv-int-row">
                 <span className="dv-int-mark" aria-hidden>
                   <PlatformLogo name={LOGO[item.id]} size={18} title={item.name} />

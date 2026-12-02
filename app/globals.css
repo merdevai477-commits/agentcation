@@ -39,6 +39,7 @@ h2 { font-size: clamp(2.35rem, 5vw, 4.25rem); line-height: .98; font-weight: 600
 .auth-shell__grid {
   position: absolute;
   inset: 0;
+  
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
@@ -3764,6 +3765,22 @@ textarea.bz-input { resize: vertical; line-height: 1.45; }
   background: linear-gradient(135deg, rgba(124,107,240,0.28), rgba(99,102,241,0.18));
   color: #ede9fe; border-bottom-right-radius: 0.3rem; margin-inline-start: auto;
 }
+.bz-bubble--owner {
+  background: linear-gradient(135deg, rgba(16,185,129,0.24), rgba(20,184,166,0.14));
+  color: #d1fae5; border-bottom-right-radius: 0.3rem; margin-inline-start: auto;
+}
+.bz-pill:disabled { opacity: 0.45; cursor: not-allowed; }
+.bz-composer {
+  display: flex; align-items: flex-end; gap: 0.5rem;
+  border-top: 1px solid rgba(255,255,255,0.08); padding: 0.75rem;
+}
+.bz-composer textarea {
+  flex: 1; resize: none; min-height: 2.5rem; max-height: 8rem;
+  border-radius: 0.85rem; border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(0,0,0,0.28); padding: 0.6rem 0.8rem;
+  color: white; font-size: 0.85rem; outline: none;
+}
+.bz-composer textarea:focus { border-color: rgba(124,107,240,0.45); }
 .bz-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .bz-table th, .bz-table td { padding: 0.75rem 0.55rem; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: start; }
 .bz-table th { color: #64748b; font-size: 0.68rem; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; }
@@ -4948,6 +4965,32 @@ html[data-bzTheme='light'] .bz-card__meta { color: #64748b; }
   .dv-int-row .dv-btn { justify-self: start; }
   .dv-auto-meta { grid-template-columns: 1fr; }
 }
+
+/* Dave live — repos, diff, stack */
+.dv-repo-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(9rem, 14rem) auto;
+  gap: 0.6rem; align-items: center; padding: 0.5rem 0.1rem; border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+.dv-repo-row .dv-mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e2e8f0; font-size: 0.8rem; }
+.dv-repo-row label { display: inline-flex; gap: 0.35rem; align-items: center; font-size: 0.75rem; color: #94a3b8; }
+@media (max-width: 720px) { .dv-repo-row { grid-template-columns: 1fr; } }
+.dv-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.dv-copyline { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.4rem; }
+.dv-copyline code {
+  flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 0.45rem 0.6rem; border-radius: 0.6rem;
+  background: rgba(7, 11, 22, 0.72); border: 1px solid rgba(255,255,255,0.1); font-size: 0.75rem; color: #e2e8f0;
+}
+.dv-diff { border: 1px solid rgba(255,255,255,0.1); border-radius: 0.75rem; overflow: hidden; margin-top: 0.6rem; }
+.dv-diff__path { padding: 0.45rem 0.7rem; font-size: 0.75rem; color: #e2e8f0; background: rgba(255,255,255,0.04); border-bottom: 1px solid rgba(255,255,255,0.08); }
+.dv-diff pre { margin: 0; padding: 0.5rem 0; overflow-x: auto; font-size: 0.74rem; line-height: 1.5; }
+.dv-diff pre + pre { border-top: 1px dashed rgba(255,255,255,0.08); }
+.dv-diff span { display: block; padding: 0 0.7rem; white-space: pre; }
+.dv-diff .is-del { background: rgba(244, 63, 94, 0.12); color: #fecdd3; }
+.dv-diff .is-add { background: rgba(16, 185, 129, 0.12); color: #bbf7d0; }
+.dv-stack { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; font-size: 0.75rem; }
+.dv-stack li { display: flex; gap: 0.5rem; color: #94a3b8; overflow: hidden; }
+.dv-stack li.is-app { color: #e2e8f0; }
+.dv-stack code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Overview — dense operations console on liquid glass */
 .dv-ops { display: grid; gap: 0.8rem; }

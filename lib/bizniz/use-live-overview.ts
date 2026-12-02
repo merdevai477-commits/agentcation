@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
 import { fetchBiznizOverview, type BiznizOverview } from '@/lib/bizniz/api'
+import { useBizEvents } from '@/lib/bizniz/use-biz-events'
 
-export function useLiveOverview(pollMs = 15000) {
+/** Live overview: refreshes instantly on server events, with a slow poll as a safety net. */
+export function useLiveOverview(pollMs = 60000) {
   const { getToken, isSignedIn } = useAuth()
   const [data, setData] = useState<BiznizOverview | null>(null)
   const [loading, setLoading] = useState(true)
@@ -35,5 +37,7 @@ export function useLiveOverview(pollMs = 15000) {
     return () => clearInterval(t)
   }, [isSignedIn, pollMs, refresh])
 
-  return { data, loading, error, refresh }
+  useBizEvents(() => void refresh())
+
+  return { data, loading, error, refresh, setData }
 }

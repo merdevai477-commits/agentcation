@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, type ReactNode } from 'react'
-import { BiznizLangProvider, useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
+import { BiznizLangProvider } from '@/components/bizniz/use-bizniz-lang'
+import { useBizCopy } from '@/components/bizniz/use-biz-copy'
 import { BiznizSidebar } from './sidebar'
 
 const THEME_KEY = 'agentication_bizniz_theme'
@@ -13,7 +14,7 @@ type Props = {
 }
 
 function BiznizFrame({ userName, companyName, children }: Props) {
-  const { isRtl } = useBiznizLang()
+  const { t, isRtl } = useBizCopy()
   useEffect(() => {
     const t = localStorage.getItem(THEME_KEY)
     if (t === 'light' || t === 'dark') {
@@ -32,7 +33,7 @@ function BiznizFrame({ userName, companyName, children }: Props) {
         <div className="bz-main">
           <div className="bz-demo-bar" role="status">
             <span className="bz-demo-bar__pulse" />
-            LIVE WhatsApp when linked — other channels stay demo until their connectors ship.
+            {t.demoBar}
           </div>
           <div className="bz-main__inner">{children}</div>
         </div>

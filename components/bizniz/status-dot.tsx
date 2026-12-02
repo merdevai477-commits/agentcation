@@ -1,13 +1,8 @@
+'use client'
+
 import type { ConnectionStatus } from '@/lib/bizniz/types'
 import { cn } from '@/lib/utils'
-
-const LABELS: Record<ConnectionStatus, string> = {
-  active: 'Active',
-  paused: 'Paused',
-  disconnected: 'Disconnected',
-  error: 'Error',
-  available: 'Not connected',
-}
+import { useBizCopy } from './use-biz-copy'
 
 export function StatusDot({
   status,
@@ -18,6 +13,7 @@ export function StatusDot({
   showLabel?: boolean
   className?: string
 }) {
+  const { t } = useBizCopy()
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-xs', className)}>
       <span
@@ -40,7 +36,7 @@ export function StatusDot({
             status === 'available' && 'text-slate-500',
           )}
         >
-          {LABELS[status]}
+          {t.status[status]}
         </span>
       ) : null}
     </span>

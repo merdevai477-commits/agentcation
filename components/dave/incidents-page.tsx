@@ -1,3 +1,3 @@
 'use client'
 
-export { IncidentsPage as DaveIncidentsPage } from './pages/incidents-page'
+export { IncidentsSwitch as DaveIncidentsPage } from './live/live-switch'

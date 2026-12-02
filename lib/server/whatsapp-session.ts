@@ -4,15 +4,60 @@ import { EventEmitter } from 'events'
 import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
+  generateMessageIDV2,
   useMultiFileAuthState,
+  type proto,
   type WASocket,
 } from '@whiskeysockets/baileys'
 import QRCode from 'qrcode'
 import pino from 'pino'
 import { prisma } from './prisma'
-import { handleIncomingText } from './bizniz-reply'
+import { handleIncomingText, recordOwnerMessage } from './bizniz-reply'
 
 const logger = pino({ level: 'silent' })
+
+/**
+ * IDs of messages this server sent (AI or dashboard). Baileys echoes them back as fromMe
+ * upserts; anything fromMe that is NOT in here was typed by the owner on their phone.
+ */
+const appSentIds = new Set<string>()
+
+function rememberAppSent(id: string) {
+  appSentIds.add(id)
+  setTimeout(() => appSentIds.delete(id), 10 * 60 * 1000)
+}
+
+async function sendTracked(sock: WASocket, jid: string, text: string) {
+  const messageId = generateMessageIDV2(sock.user?.id)
+  rememberAppSent(messageId)
+  await sock.sendMessage(jid, { text }, { messageId })
+  return messageId
+}
+
+/** Text we can store for a message; non-text media gets a short placeholder the AI understands. */
+function messageText(message: proto.IMessage): string {
+  const text =
+    message.conversation ||
+    message.extendedTextMessage?.text ||
+    message.imageMessage?.caption ||
+    message.videoMessage?.caption ||
+    message.documentMessage?.caption ||
+    ''
+  if (text.trim()) return text.trim()
+  if (message.audioMessage) return '[رسالة صوتية — العميل بعت فويس مش مكتوب]'
+  if (message.imageMessage) return '[صورة من غير كلام]'
+  if (message.videoMessage) return '[فيديو من غير كلام]'
+  if (message.documentMessage) return `[ملف: ${message.documentMessage.fileName || 'document'}]`
+  if (message.stickerMessage) return '[ستيكر]'
+  if (message.locationMessage) return '[موقع على الخريطة]'
+  if (message.contactMessage) return `[جهة اتصال: ${message.contactMessage.displayName || ''}]`
+  return ''
+}
+
+function messageAgeMs(ts: proto.IWebMessageInfo['messageTimestamp']) {
+  const seconds = typeof ts === 'number' ? ts : Number(ts?.toString() || 0)
+  return seconds ? Date.now() - seconds * 1000 : 0
+}
 
 type Runtime = {
   sock: WASocket | null
@@ -129,6 +174,7 @@ async function persist(
     displayName?: string | null
     lastQrAt?: Date | null
     lastError?: string | null
+    autoReplyPaused?: boolean
   },
 ) {
   const authDir = authPathFor(userId)
@@ -143,8 +189,10 @@ async function persist(
       displayName: data.displayName ?? null,
       lastQrAt: data.lastQrAt ?? null,
       lastError: data.lastError ?? null,
+      autoReplyPaused: data.autoReplyPaused ?? false,
     },
     update: {
+      autoReplyPaused: data.autoReplyPaused,
       organizationId,
       status: data.status,
       phoneE164: data.phoneE164 === undefined ? undefined : data.phoneE164,
@@ -229,6 +277,7 @@ export async function getSession(userId: string) {
     lastQrAt: row?.lastQrAt?.toISOString() || null,
     qrDataUrl: rt.qrDataUrl,
     linked: Boolean(row?.phoneE164) || creds,
+    autoReplyPaused: row?.autoReplyPaused ?? false,
     live,
     hasCreds: creds,
     canRestart: creds,
@@ -362,30 +411,53 @@ export async function startSession(userId: string, organizationId: string) {
       }
     })
 
+    const emitBiz = (eventType: string, payload: Record<string, unknown> = {}) =>
+      emit(userId, eventType, payload)
+
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
-      if (type !== 'notify') return
       for (const msg of messages) {
-        if (!msg.message || msg.key.fromMe) continue
+        if (!msg.message) continue
         const remoteJid = msg.key.remoteJid
         if (!remoteJid || remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') continue
+        if (remoteJid.endsWith('@newsletter') || remoteJid.endsWith('@broadcast')) continue
 
-        const text =
-          msg.message.conversation ||
-          msg.message.extendedTextMessage?.text ||
-          msg.message.imageMessage?.caption ||
-          ''
-        if (!text.trim()) continue
+        const text = messageText(msg.message)
+        if (!text) continue
+
+        if (msg.key.fromMe) {
+          const id = msg.key.id || ''
+          if (id && appSentIds.has(id)) continue
+          // Skip history replays; only live phone replies count as a takeover.
+          if (messageAgeMs(msg.messageTimestamp) > 2 * 60 * 1000) continue
+          if (sock.user?.id && remoteJid.split('@')[0] === sock.user.id.split(/[:@]/)[0]) continue
+          try {
+            await recordOwnerMessage({
+              organizationId,
+              userId,
+              remoteJid,
+              text,
+              waMessageId: id || null,
+              emit: emitBiz,
+            })
+          } catch (err) {
+            console.error('[whatsapp] record owner message', (err as Error).message)
+          }
+          continue
+        }
+
+        if (type !== 'notify') continue
 
         await handleIncomingText({
           organizationId,
           userId,
           remoteJid,
           contactName: msg.pushName || null,
-          text: text.trim(),
+          text,
           waMessageId: msg.key.id || null,
+          emit: emitBiz,
           sendText: async (jid, body) => {
             if (!rt.sock) return
-            await rt.sock.sendMessage(jid, { text: body })
+            await sendTracked(rt.sock, jid, body)
           },
           simulateTyping: async (jid, ms) => {
             if (!rt.sock) {
@@ -443,6 +515,37 @@ export async function stopSession(userId: string, organizationId: string) {
   await persist(userId, organizationId, { status: 'stopped', lastError: null })
   emit(userId, 'status', { status: 'stopped' })
   return getSession(userId)
+}
+
+/** Pause/resume AI replies for every chat while keeping WhatsApp linked and logging messages. */
+export async function setAutoReplyPaused(userId: string, organizationId: string, paused: boolean) {
+  await persist(userId, organizationId, { autoReplyPaused: paused })
+  emit(userId, 'automation', { autoReplyPaused: paused })
+  return getSession(userId)
+}
+
+/** Send a manual reply from the dashboard through the owner's linked WhatsApp. */
+export async function sendOwnerMessage(
+  userId: string,
+  organizationId: string,
+  remoteJid: string,
+  text: string,
+) {
+  const rt = getRuntime(userId)
+  if (!rt.sock) {
+    throw Object.assign(new Error('WhatsApp is not connected right now — reconnect from Authenticate.'), {
+      status: 409,
+    })
+  }
+  const waMessageId = await sendTracked(rt.sock, remoteJid, text)
+  return recordOwnerMessage({
+    organizationId,
+    userId,
+    remoteJid,
+    text,
+    waMessageId,
+    emit: (type, payload) => emit(userId, type, payload),
+  })
 }
 
 /**

@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   BookOpen,
   CircleHelp,
-  Languages,
   MessageSquareOff,
   Sparkles,
 } from 'lucide-react'
@@ -48,7 +47,7 @@ function StatusMark({ status, label }: { status: CustomizeStatus; label: string 
 }
 
 export function CustomizeDashboard() {
-  const { lang, toggle, isRtl } = useBiznizLang()
+  const { lang, isRtl } = useBiznizLang()
   const t = customizeCopy(lang)
   const { items, setStatus, addFromDevi } = useCustomizeQueue()
   const [tab, setTab] = useState<Tab>('all')
@@ -130,12 +129,8 @@ export function CustomizeDashboard() {
         />
       </MotionIn>
 
-      <MotionIn delay={30} className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <MotionIn delay={30} className="mb-4">
         <p className="bz-cz-banner max-w-3xl">{t.demoHint}</p>
-        <button type="button" className="bz-btn bz-btn--ghost shrink-0" onClick={toggle}>
-          <Languages size={14} />
-          {t.langToggle}
-        </button>
       </MotionIn>
 
       <div className="bz-cz-ws">

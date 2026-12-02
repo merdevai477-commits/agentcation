@@ -128,8 +128,8 @@ const en = {
   ctaBody: 'Connect your tools. Define your workflows. Build an agent around the way you work.',
   docs: 'Read the docs',
   tagline: 'Get. Integrate. Grow.',
-  foot: ['Platform', 'Developers', 'Businesses', 'Pricing', 'Documentation', 'Sign in', 'Privacy', 'Terms'],
-  footHrefs: ['#platform', '#developers', '#businesses', '#pricing', '/docs', '/sign-in', '/privacy', '/terms'],
+  foot: ['Platform', 'Developers', 'Businesses', 'Pricing', 'Documentation', 'Sign in', 'Privacy', 'Data deletion', 'Terms'],
+  footHrefs: ['#platform', '#developers', '#businesses', '#pricing', '/docs', '/sign-in', '/privacy', '/data-deletion', '/terms'],
   legal: '© 2026 Agentication. Product concepts shown are illustrative.',
   talkBiz: 'Talk to Business Agent',
   demo: {
@@ -309,8 +309,8 @@ const ar: typeof en = {
   ctaBody: 'اربط أدواتك. حدّد مساراتك. ابنِ وكيلًا حول طريقة شغلك.',
   docs: 'اقرأ التوثيق',
   tagline: 'جهّز. اربط. انمُ.',
-  foot: ['المنصة', 'المطوّرون', 'الأعمال', 'الأسعار', 'التوثيق', 'دخول', 'الخصوصية', 'الشروط'],
-  footHrefs: ['#platform', '#developers', '#businesses', '#pricing', '/docs', '/sign-in', '/privacy', '/terms'],
+  foot: ['المنصة', 'المطوّرون', 'الأعمال', 'الأسعار', 'التوثيق', 'دخول', 'الخصوصية', 'حذف البيانات', 'الشروط'],
+  footHrefs: ['#platform', '#developers', '#businesses', '#pricing', '/docs', '/sign-in', '/privacy', '/data-deletion', '/terms'],
   legal: '© 2026 Agentication. المفاهيم المعروضة توضيحية.',
   talkBiz: 'كلّم وكيل الأعمال',
   demo: {

@@ -45,6 +45,9 @@ model Organization {
   whatsappSession  WhatsAppSession?
   businessStory    BusinessStory?
   bizConversations BizConversation[]
+  daveIntegrations DaveIntegration[]
+  daveRepos        DaveRepo[]
+  daveIncidents    DaveIncident[]
 
   @@map("organizations")
 }
@@ -131,6 +134,7 @@ model WhatsAppSession {
   authDir        String    @map("auth_dir") @db.VarChar(512)
   lastQrAt       DateTime? @map("last_qr_at") @db.Timestamptz(6)
   lastError      String?   @map("last_error") @db.Text
+  autoReplyPaused Boolean  @default(false) @map("auto_reply_paused")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -162,6 +166,10 @@ model BizConversation {
   remoteJid      String   @map("remote_jid") @db.VarChar(128)
   contactName    String?  @map("contact_name") @db.VarChar(255)
   preview        String?  @db.VarChar(512)
+  /// Owner turned the AI off for this one chat
+  aiPaused       Boolean  @default(false) @map("ai_paused")
+  /// Owner replied by hand — AI stays quiet until this time
+  humanUntil     DateTime? @map("human_until") @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -176,13 +184,140 @@ model BizConversation {
 model BizMessage {
   id             String   @id @default(uuid()) @db.Uuid
   conversationId String   @map("conversation_id") @db.Uuid
+  /// customer | assistant | owner
   role           String   @db.VarChar(16)
   text           String   @db.Text
   waMessageId    String?  @map("wa_message_id") @db.VarChar(128)
+  /// Assistant reply was the canned fallback because the LLM failed
+  isFallback     Boolean  @default(false) @map("is_fallback")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   conversation BizConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, createdAt])
   @@map("biz_messages")
+}
+
+/// Dave Doctor — a connected provider (github | sentry) for one organization
+model DaveIntegration {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  provider       String   @db.VarChar(32)
+  /// GitHub installation id or Sentry org slug
+  externalId     String   @map("external_id") @db.VarChar(255)
+  accountLabel   String?  @map("account_label") @db.VarChar(255)
+  /// Non-secret settings (e.g. Sentry base URL)
+  config         Json     @default("{}")
+  /// AES-256-GCM encrypted JSON of tokens/secrets
+  secretEnc      String?  @map("secret_enc") @db.Text
+  status         String   @default("connected") @db.VarChar(32)
+  lastError      String?  @map("last_error") @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  repos        DaveRepo[]
+
+  @@unique([organizationId, provider])
+  @@map("dave_integrations")
+}
+
+model DaveRepo {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  integrationId  String   @map("integration_id") @db.Uuid
+  githubId       String   @map("github_id") @db.VarChar(64)
+  fullName       String   @map("full_name") @db.VarChar(255)
+  defaultBranch  String   @default("main") @map("default_branch") @db.VarChar(255)
+  isPrivate      Boolean  @default(true) @map("is_private")
+  /// Dave only reads repos the owner enabled
+  enabled        Boolean  @default(false)
+  /// Sentry project slug whose errors map to this repo
+  sentryProject  String?  @map("sentry_project") @db.VarChar(255)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integration  DaveIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  incidents    DaveIncident[]
+
+  @@unique([organizationId, githubId])
+  @@map("dave_repos")
+}
+
+model DaveIncident {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  repoId         String?   @map("repo_id") @db.Uuid
+  source         String    @default("sentry") @db.VarChar(32)
+  externalId     String    @map("external_id") @db.VarChar(255)
+  title          String    @db.VarChar(512)
+  culprit        String?   @db.VarChar(512)
+  severity       String    @default("medium") @db.VarChar(16)
+  /// detected | investigating | awaiting_approval | fix_prepared | resolved | needs_human
+  status         String    @default("detected") @db.VarChar(32)
+  environment    String?   @db.VarChar(64)
+  sentryProject  String?   @map("sentry_project") @db.VarChar(255)
+  permalink      String?   @db.VarChar(1024)
+  eventCount     Int       @default(0) @map("event_count")
+  userCount      Int       @default(0) @map("user_count")
+  /// In-app frames + exception captured from the latest event
+  evidence       Json      @default("{}")
+  rootCause      String?   @map("root_cause") @db.Text
+  confidence     Int?
+  firstSeenAt    DateTime? @map("first_seen_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  repo         DaveRepo?         @relation(fields: [repoId], references: [id], onDelete: SetNull)
+  steps        DaveStep[]
+  proposals    DaveFixProposal[]
+
+  @@unique([organizationId, source, externalId])
+  @@index([organizationId, createdAt])
+  @@map("dave_incidents")
+}
+
+model DaveStep {
+  id         String   @id @default(uuid()) @db.Uuid
+  incidentId String   @map("incident_id") @db.Uuid
+  /// detect | evidence | code | analysis | proposal | approval | pull_request | error
+  kind       String   @db.VarChar(32)
+  title      String   @db.VarChar(255)
+  detail     String?  @db.Text
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  incident DaveIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, createdAt])
+  @@map("dave_steps")
+}
+
+model DaveFixProposal {
+  id         String    @id @default(uuid()) @db.Uuid
+  incidentId String    @map("incident_id") @db.Uuid
+  summary    String    @db.Text
+  risk       String    @default("medium") @db.VarChar(16)
+  /// [{ path, edits: [{ find, replace }] }] — validated against the repo when proposed
+  files      Json      @default("[]")
+  tests      Json      @default("[]")
+  risks      Json      @default("[]")
+  /// proposed | approved | rejected | pr_opened | failed
+  status     String    @default("proposed") @db.VarChar(32)
+  branch     String?   @db.VarChar(255)
+  prNumber   Int?      @map("pr_number")
+  prUrl      String?   @map("pr_url") @db.VarChar(1024)
+  decidedBy  String?   @map("decided_by") @db.VarChar(255)
+  decidedAt  DateTime? @map("decided_at") @db.Timestamptz(6)
+  note       String?   @db.Text
+  error      String?   @db.Text
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  incident DaveIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId])
+  @@index([status])
+  @@map("dave_fix_proposals")
 }

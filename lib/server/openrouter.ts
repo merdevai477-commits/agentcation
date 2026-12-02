@@ -4,16 +4,20 @@ export async function chatCompletion({
   messages,
   temperature = 0.35,
   maxTokens = 800,
+  model: modelOverride,
+  title = 'Agentication Dev Bizniz',
 }: {
   messages: ChatMessage[]
   temperature?: number
   maxTokens?: number
+  model?: string
+  title?: string
 }) {
   const apiKey = process.env.OPENROUTER_API_KEY?.trim()
   if (!apiKey) throw new Error('OPENROUTER_API_KEY is not configured')
 
   const base = (process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, '')
-  const model = process.env.OPENROUTER_MODEL || 'qwen/qwen3.7-flash'
+  const model = modelOverride || process.env.OPENROUTER_MODEL || 'qwen/qwen3.7-flash'
 
   const res = await fetch(`${base}/chat/completions`, {
     method: 'POST',
@@ -21,7 +25,7 @@ export async function chatCompletion({
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
       'HTTP-Referer': 'https://agintication.com',
-      'X-Title': 'Agentication Dev Bizniz',
+      'X-Title': title,
     },
     body: JSON.stringify({
       model,
