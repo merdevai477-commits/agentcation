@@ -31,7 +31,7 @@ export const integrationArticles: DocArticle[] = [
             ar: 'تجربة الموقع التسويقية والتوثيق والتسجيل/الدخول (Clerk).',
           },
           {
-            en: 'Simulated Dave Doctor demo on the homepage (simulated replies only).',
+            en: 'Simulated Dev Doctor demo on the homepage (simulated replies only).',
             ar: 'ديمو ديف دكتور محاكى على الصفحة الرئيسية (ردود محاكاة فقط).',
           },
         ],
@@ -44,7 +44,7 @@ export const integrationArticles: DocArticle[] = [
       {
         type: 'ul',
         items: [
-          { en: 'GitHub — repositories and pull requests for Dave Doctor.', ar: 'GitHub — مستودعات وطلبات سحب لديف دكتور.' },
+          { en: 'GitHub — repositories and pull requests for Dev Doctor.', ar: 'GitHub — مستودعات وطلبات سحب لديف دكتور.' },
           {
             en: 'Real monitoring tools — logs, metrics, traces for incident analysis.',
             ar: 'أدوات مراقبة حقيقية — سجلات ومقاييس وتتبع لتحليل الحوادث.',
@@ -177,7 +177,7 @@ export const integrationArticles: DocArticle[] = [
             ar: 'فضّل نطاقات القراءة للتحقيق؛ نطاقات منفصلة لفتح PR أو تشغيل نشر.',
           },
           {
-            en: 'Dave Doctor does not deploy without human approval in the public product narrative.',
+            en: 'Dev Doctor does not deploy without human approval in the public product narrative.',
             ar: 'ديف دكتور لا ينشر دون موافقة بشرية في سرد المنتج العام.',
           },
         ],

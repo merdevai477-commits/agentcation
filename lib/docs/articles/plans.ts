@@ -153,14 +153,14 @@ export const planArticles: DocArticle[] = [
     category: 'plans',
     title: { en: 'Developer agent plans', ar: 'خطط الوكيل الهندسي' },
     description: {
-      en: 'How PRO and related shapes map to Dave Doctor and engineering use.',
+      en: 'How PRO and related shapes map to Dev Doctor and engineering use.',
       ar: 'كيف ترتبط PRO والأشكال ذات الصلة بديف دكتور واستخدام الهندسة.',
     },
     blocks: [
       {
         type: 'p',
         text: {
-          en: 'Dave Doctor — incidents, monitoring, PRs, and deploy verification — aligns most closely with PRO and higher plan shapes. FREE supports learning the platform and sample prototype flows.',
+          en: 'Dev Doctor — incidents, monitoring, PRs, and deploy verification — aligns most closely with PRO and higher plan shapes. FREE supports learning the platform and sample prototype flows.',
           ar: 'ديف دكتور — الحوادث والمراقبة وطلبات السحب والتحقق من النشر — الأقرب لـ PRO والطبقات الأعلى. FREE يدعم تعلم المنصة والمسارات النموذجية.',
         },
       },
@@ -308,7 +308,7 @@ export const planArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Dave Doctor and Business Agents are PROTOTYPE on the site. Plan shapes describe intended packaging; feature availability may lag labels on the marketing pages.',
+          en: 'Dev Doctor and Business Agents are PROTOTYPE on the site. Plan shapes describe intended packaging; feature availability may lag labels on the marketing pages.',
           ar: 'ديف دكتور ووكلاء الأعمال نموذج على الموقع. أشكال الخطط تصف التغليف المقصود؛ توفر الميزات قد يتأخر عن التسميات التسويقية.',
         },
       },

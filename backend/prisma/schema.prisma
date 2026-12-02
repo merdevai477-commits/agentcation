@@ -198,7 +198,7 @@ model BizMessage {
   @@map("biz_messages")
 }
 
-/// Dave Doctor — a connected provider (github | sentry) for one organization
+/// Dev Doctor — a connected provider (github | sentry) for one organization
 model DaveIntegration {
   id             String   @id @default(uuid()) @db.Uuid
   organizationId String   @map("organization_id") @db.Uuid

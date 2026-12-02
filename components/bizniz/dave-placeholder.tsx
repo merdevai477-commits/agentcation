@@ -21,22 +21,22 @@ export function DaveDoctorWorkspace({
       <section className="relative z-10 mx-auto max-w-5xl px-5 pb-20 pt-8">
         <p className="eyebrow inline-flex items-center gap-2">
           <Code2 size={12} className="text-sky-400" />
-          DAVE DOCTOR
+          DEV DOCTOR
         </p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight text-white">Welcome, {name}.</h1>
         <p className="mt-4 max-w-xl text-slate-400">
           {companyName ? (
             <>
-              Workspace for <span className="text-slate-200">{companyName}</span>. Dave Doctor is a
-              separate developer service — the Dev Bizniz operations console is for Business Agents.
+              Workspace for <span className="text-slate-200">{companyName}</span>. Dev Doctor is a
+              separate developer service — the Dev Business operations console is for Business Agents.
             </>
           ) : (
-            <>Dave Doctor workspace is separate from the Business Agents (Dev Bizniz) console.</>
+            <>Dev Doctor workspace is separate from the Business Agents (Dev Business) console.</>
           )}
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/#developers" className="fx-btn fx-btn--primary">
-            Explore Dave Doctor
+            Explore Dev Doctor
           </Link>
           <Link href="/docs/meet-dave-doctor" className="fx-btn fx-btn--ghost">
             Read docs

@@ -1,5 +1,5 @@
 /**
- * DEMO DATA for the Dev Bizniz (Business Agents) dashboard.
+ * DEMO DATA for the Dev Business (Business Agents) dashboard.
  * Not backed by WhatsApp/Instagram APIs in this repository.
  * Connection mutations are persisted in localStorage only.
  */

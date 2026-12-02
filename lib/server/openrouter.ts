@@ -5,7 +5,7 @@ export async function chatCompletion({
   temperature = 0.35,
   maxTokens = 800,
   model: modelOverride,
-  title = 'Agentication Dev Bizniz',
+  title = 'Agentication Dev Business',
 }: {
   messages: ChatMessage[]
   temperature?: number

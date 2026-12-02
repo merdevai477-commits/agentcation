@@ -388,18 +388,18 @@ export const pricingConfig: PricingConfig = {
     },
     developer: {
       id: 'developer',
-      title: { en: 'Developer Agents — Dave Doctor', ar: 'وكلاء المطوّرين — ديف دكتور' },
+      title: { en: 'Developer Agents — Dev Doctor', ar: 'وكلاء المطوّرين — ديف دكتور' },
       subtitle: {
         en: 'Incident investigation, code context, and approval-aware engineering workflows.',
         ar: 'تحقيق الحوادث وسياق الكود ومسارات هندسية بموافقة.',
       },
       recommendedPlan: 'pro',
       coverageDefinition: {
-        en: 'Monitoring coverage is a scheduled window when Dave Doctor is configured to watch signals — not a 24/7 uptime SLA or guaranteed detection of every incident.',
+        en: 'Monitoring coverage is a scheduled window when Dev Doctor is configured to watch signals — not a 24/7 uptime SLA or guaranteed detection of every incident.',
         ar: 'تغطية المراقبة نافذة مجدولة لمراقبة الإشارات — وليست اتفاقية توفر 24/7 ولا ضمان رصد كل حادث.',
       },
       enforcementNote: {
-        en: 'Dave Doctor homepage demo is simulated. Live GitHub/monitoring connectors and quota enforcement are not in the backend yet.',
+        en: 'Dev Doctor homepage demo is simulated. Live GitHub/monitoring connectors and quota enforcement are not in the backend yet.',
         ar: 'ديمو ديف دكتور على الصفحة محاكى. موصلات GitHub/المراقبة وإنفاذ الحصص غير موجودة في الباك اند بعد.',
       },
       plans: [
@@ -407,7 +407,7 @@ export const pricingConfig: PricingConfig = {
           id: 'free',
           name: { en: 'Free', ar: 'مجاني' },
           idealFor: {
-            en: 'Evaluate Dave Doctor on a small project with limited coverage.',
+            en: 'Evaluate Dev Doctor on a small project with limited coverage.',
             ar: 'جرّب ديف دكتور على مشروع صغير بتغطية محدودة.',
           },
           price: { USD: 0, EGP: 0 },
@@ -682,7 +682,7 @@ export const pricingConfig: PricingConfig = {
       faqs: [
         {
           id: 'd-repos',
-          question: { en: 'Which repositories can Dave Doctor access?', ar: 'أي مستودعات يصل إليها ديف دكتور؟' },
+          question: { en: 'Which repositories can Dev Doctor access?', ar: 'أي مستودعات يصل إليها ديف دكتور؟' },
           answer: {
             en: 'Only repositories you authorize under a GitHub connection, up to plan quotas — when the GitHub integration is marked available. The homepage demo does not access your org.',
             ar: 'فقط المستودعات التي تفوّضها تحت اتصال GitHub وحتى حصة الخطة — عند إعلان التكامل. ديمو الصفحة لا يدخل مؤسستك.',
@@ -690,7 +690,7 @@ export const pricingConfig: PricingConfig = {
         },
         {
           id: 'd-247',
-          question: { en: 'Does Dave Doctor monitor 24/7?', ar: 'هل يراقب ديف دكتور على مدار الساعة؟' },
+          question: { en: 'Does Dev Doctor monitor 24/7?', ar: 'هل يراقب ديف دكتور على مدار الساعة؟' },
           answer: {
             en: 'No. Standard packaging proposes up to 8 hours/day (Enterprise up to 12 if operationally supported). Not a detection guarantee.',
             ar: 'لا. الباقات المقترحة حتى 8 ساعات/يوم (Enterprise حتى 12 إن أمكن تشغيليًا). ليس ضمان رصد.',

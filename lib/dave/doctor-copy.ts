@@ -166,7 +166,7 @@ const en = {
     },
     projects: {
       title: 'Projects',
-      sub: 'Applications Dave Doctor can describe. Connection badges are examples.',
+      sub: 'Applications Dev Doctor can describe. Connection badges are examples.',
     },
     monitoring: {
       title: 'Monitoring',
@@ -211,7 +211,7 @@ const en = {
   },
   mcp: {
     title: 'Your MCP server',
-    body: 'Register a private endpoint when you want Dave Doctor to use a tool you run yourself.',
+    body: 'Register a private endpoint when you want Dev Doctor to use a tool you run yourself.',
     name: 'Name',
     url: 'Endpoint URL',
     note: 'What it exposes',

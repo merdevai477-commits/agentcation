@@ -26,7 +26,7 @@ export default async function OnboardingPage() {
   return (
     <AuthShell
       eyebrow="ONBOARDING · WORKSPACE SETUP"
-      description="Complete setup and choose one service — Dave Doctor or Business Agents."
+      description="Complete setup and choose one service — Dev Doctor or Business Agents."
       wide
     >
       <OnboardingWizard initialName={initialName} />

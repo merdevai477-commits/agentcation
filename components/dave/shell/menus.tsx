@@ -260,7 +260,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
                       icon={BookOpen}
                       tone="sky"
                       title={copy.links.docs}
-                      hint={lang === 'ar' ? 'دليل Dave Doctor' : 'Dave Doctor product guide'}
+                      hint={lang === 'ar' ? 'دليل Dev Doctor' : 'Dev Doctor product guide'}
                       onPress={() => go('/docs/meet-dave-doctor')}
                     />
                     <ProfileAction
@@ -289,7 +289,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
                       </span>
                       <div>
                         <strong>{lang === 'ar' ? 'اللغة' : 'Language'}</strong>
-                        <small>{lang === 'ar' ? 'تبديل واجهة Dave Doctor' : 'Switch Dave Doctor UI language'}</small>
+                        <small>{lang === 'ar' ? 'تبديل واجهة Dev Doctor' : 'Switch Dev Doctor UI language'}</small>
                       </div>
                     </div>
                     <Button size="sm" variant="secondary" onPress={toggle}>

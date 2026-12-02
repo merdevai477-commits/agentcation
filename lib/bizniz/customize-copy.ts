@@ -129,8 +129,8 @@ export function kindLabel(lang: Lang, kind: CustomizeKind) {
 
 export const BIZNIZ_NAV = {
   en: {
-    brandTitle: 'Dev Bizniz',
-    brandSub: 'Bizniz · Business',
+    brandTitle: 'Dev Business',
+    brandSub: 'Business Agents',
     home: 'Home',
     clients: 'Clients',
     customize: 'Customize',
@@ -142,8 +142,8 @@ export const BIZNIZ_NAV = {
     backSite: '← Back to site',
   },
   ar: {
-    brandTitle: 'Dev Bizniz',
-    brandSub: 'Bizniz · الأعمال',
+    brandTitle: 'Dev Business',
+    brandSub: 'وكلاء الأعمال',
     home: 'الرئيسية',
     clients: 'العملاء',
     customize: 'تخصيص',

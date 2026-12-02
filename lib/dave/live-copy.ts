@@ -19,7 +19,7 @@ const en = {
   } as Record<string, string>,
   connections: {
     title: 'Live connections',
-    body: 'Dave reads errors from Sentry and code from GitHub. Fixes only become Draft PRs after you approve — nothing is merged or deployed.',
+    body: 'Dev Doctor reads errors from Sentry and code from GitHub. Fixes only become Draft PRs after you approve — nothing is merged or deployed.',
     notConfigured: 'Not configured on this deployment',
     connected: 'Connected',
     notConnected: 'Not connected',
@@ -32,7 +32,7 @@ const en = {
     githubDesc: 'Read code and recent commits, open Draft PRs on approval.',
     githubSetup: 'The server needs GITHUB_APP_ID, GITHUB_APP_SLUG, GITHUB_APP_PRIVATE_KEY, GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET.',
     repos: 'Repositories',
-    reposHint: 'Dave only reads repositories you enable. Map each one to its Sentry project slug.',
+    reposHint: 'Dev Doctor only reads repositories you enable. Map each one to its Sentry project slug.',
     noRepos: 'No repositories in this installation yet.',
     enabled: 'Enabled',
     sentryProject: 'Sentry project',
@@ -52,7 +52,7 @@ const en = {
     copied: 'Copied',
     encryptionMissing: 'DAVE_ENCRYPTION_KEY is not set on the server, so credentials cannot be stored yet.',
     githubResult: {
-      connected: 'GitHub connected. Enable the repositories Dave may read.',
+      connected: 'GitHub connected. Enable the repositories Dev Doctor may read.',
       missing_oauth:
         'GitHub did not return an authorization code. Enable "Request user authorization (OAuth) during installation" in the GitHub App settings.',
       not_owner: 'This GitHub account cannot access that installation.',
@@ -62,9 +62,9 @@ const en = {
   },
   incidents: {
     title: 'Incidents',
-    sub: 'Real errors reported by Sentry and what Dave found.',
+    sub: 'Real errors reported by Sentry and what Dev Doctor found.',
     empty: 'No incidents yet',
-    emptyBody: 'When Sentry reports a new issue it will show up here and Dave starts investigating automatically.',
+    emptyBody: 'When Sentry reports a new issue it will show up here and Dev Doctor starts investigating automatically.',
     cols: { incident: 'Incident', severity: 'Severity', repo: 'Repository', status: 'Status', events: 'Events / users', when: 'Detected' },
     unmapped: 'Not mapped',
   },
@@ -74,7 +74,7 @@ const en = {
     rerun: 'Re-run investigation',
     rerunStarted: 'Investigation started',
     rootCause: 'Root cause',
-    noRootCause: 'Dave has not determined a root cause yet.',
+    noRootCause: 'Dev Doctor has not determined a root cause yet.',
     confidence: 'Confidence',
     stack: 'Stack trace',
     noStack: 'No stack trace captured yet.',
@@ -89,7 +89,7 @@ const en = {
   },
   approvals: {
     title: 'Approvals',
-    sub: 'Every fix Dave proposes waits here. Approving opens a Draft PR — you still review and merge it yourself.',
+    sub: 'Every fix Dev Doctor proposes waits here. Approving opens a Draft PR — you still review and merge it yourself.',
     empty: 'Nothing waiting for approval.',
     history: 'History',
     approve: 'Approve & open Draft PR',
@@ -121,7 +121,7 @@ const ar: typeof en = {
   },
   connections: {
     title: 'الاتصالات المباشرة',
-    body: 'Dave يقرأ الأخطاء من Sentry والكود من GitHub. الإصلاحات لا تتحول لـ Draft PR إلا بعد موافقتك — لا دمج ولا نشر تلقائي.',
+    body: 'Dev Doctor يقرأ الأخطاء من Sentry والكود من GitHub. الإصلاحات لا تتحول لـ Draft PR إلا بعد موافقتك — لا دمج ولا نشر تلقائي.',
     notConfigured: 'غير مُعدّ على هذا السيرفر',
     connected: 'متصل',
     notConnected: 'غير متصل',
@@ -134,7 +134,7 @@ const ar: typeof en = {
     githubDesc: 'قراءة الكود وآخر الـ commits، وفتح Draft PR بعد الموافقة.',
     githubSetup: 'السيرفر يحتاج GITHUB_APP_ID و GITHUB_APP_SLUG و GITHUB_APP_PRIVATE_KEY و GITHUB_APP_CLIENT_ID و GITHUB_APP_CLIENT_SECRET.',
     repos: 'المستودعات',
-    reposHint: 'Dave يقرأ فقط المستودعات اللي تفعّلها. اربط كل مستودع باسم مشروع Sentry الخاص به.',
+    reposHint: 'Dev Doctor يقرأ فقط المستودعات اللي تفعّلها. اربط كل مستودع باسم مشروع Sentry الخاص به.',
     noRepos: 'لا توجد مستودعات في هذا التثبيت بعد.',
     enabled: 'مفعّل',
     sentryProject: 'مشروع Sentry',
@@ -154,7 +154,7 @@ const ar: typeof en = {
     copied: 'تم النسخ',
     encryptionMissing: 'DAVE_ENCRYPTION_KEY غير موجود على السيرفر، لذلك لا يمكن حفظ البيانات السرية بعد.',
     githubResult: {
-      connected: 'تم ربط GitHub. فعّل المستودعات المسموح لـ Dave بقراءتها.',
+      connected: 'تم ربط GitHub. فعّل المستودعات المسموح لـ Dev Doctor بقراءتها.',
       missing_oauth:
         'GitHub لم يرجع كود التفويض. فعّل "Request user authorization (OAuth) during installation" في إعدادات GitHub App.',
       not_owner: 'حساب GitHub هذا لا يملك صلاحية على هذا التثبيت.',
@@ -164,9 +164,9 @@ const ar: typeof en = {
   },
   incidents: {
     title: 'الحوادث',
-    sub: 'أخطاء حقيقية من Sentry وما توصل له Dave.',
+    sub: 'أخطاء حقيقية من Sentry وما توصل له Dev Doctor.',
     empty: 'لا توجد حوادث بعد',
-    emptyBody: 'عندما يبلّغ Sentry عن خطأ جديد سيظهر هنا ويبدأ Dave التحقيق تلقائيًا.',
+    emptyBody: 'عندما يبلّغ Sentry عن خطأ جديد سيظهر هنا ويبدأ Dev Doctor التحقيق تلقائيًا.',
     cols: { incident: 'الحادثة', severity: 'الخطورة', repo: 'المستودع', status: 'الحالة', events: 'الأحداث / المستخدمين', when: 'وقت الرصد' },
     unmapped: 'غير مربوط',
   },
@@ -176,7 +176,7 @@ const ar: typeof en = {
     rerun: 'إعادة التحقيق',
     rerunStarted: 'بدأ التحقيق',
     rootCause: 'السبب الجذري',
-    noRootCause: 'Dave لم يحدد السبب الجذري بعد.',
+    noRootCause: 'Dev Doctor لم يحدد السبب الجذري بعد.',
     confidence: 'الثقة',
     stack: 'Stack trace',
     noStack: 'لم يتم التقاط stack trace بعد.',
@@ -191,7 +191,7 @@ const ar: typeof en = {
   },
   approvals: {
     title: 'الموافقات',
-    sub: 'كل إصلاح يقترحه Dave ينتظر هنا. الموافقة تفتح Draft PR — وأنت من يراجع ويدمج.',
+    sub: 'كل إصلاح يقترحه Dev Doctor ينتظر هنا. الموافقة تفتح Draft PR — وأنت من يراجع ويدمج.',
     empty: 'لا يوجد شيء في انتظار الموافقة.',
     history: 'السجل',
     approve: 'موافقة وفتح Draft PR',

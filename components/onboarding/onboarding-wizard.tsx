@@ -55,7 +55,7 @@ export function OnboardingWizard({ initialName = '' }: Props) {
           : step === 'company'
             ? 'Please enter your brand or company name.'
             : step === 'product'
-              ? 'Required: choose one service — Dave Doctor or Business Agents.'
+              ? 'Required: choose one service — Dev Doctor or Business Agents.'
               : '',
       )
       return
@@ -75,7 +75,7 @@ export function OnboardingWizard({ initialName = '' }: Props) {
   async function finish() {
     if (!user) return
     if (!productPath) {
-      setError('You must choose one service: Dave Doctor or Business Agents.')
+      setError('You must choose one service: Dev Doctor or Business Agents.')
       return
     }
     setSaving(true)
@@ -203,7 +203,7 @@ export function OnboardingWizard({ initialName = '' }: Props) {
         <StepFrame
           icon={<Check size={18} />}
           title="Choose your service"
-          body="Required. Dave Doctor and Business Agents are two separate services — pick exactly one to continue."
+          body="Required. Dev Doctor and Business Agents are two separate services — pick exactly one to continue."
         >
           <p className="mb-3 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-100/90">
             This choice is mandatory. Your workspace will be set up for the selected service only.
@@ -213,7 +213,7 @@ export function OnboardingWizard({ initialName = '' }: Props) {
               selected={productPath === 'dave_doctor'}
               onSelect={() => setProductPath('dave_doctor')}
               icon={<Code2 size={20} />}
-              title="Dave Doctor"
+              title="Dev Doctor"
               subtitle="Developer service — engineering agents"
               points={['Incidents & logs', 'Code review & PRs', 'Deploy monitoring']}
             />

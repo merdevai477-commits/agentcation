@@ -42,11 +42,11 @@ export const TASKS: DoctorTask[] = [
     ],
     evidence: [
       { source: 'Commit c4e91ab', kind: 'confirmed', text: 'Adds three retries with no backoff cap.' },
-      { source: 'Dave Doctor', kind: 'hypothesis', text: 'Retries are sufficient to exhaust the pool. Load test not run.' },
+      { source: 'Dev Doctor', kind: 'hypothesis', text: 'Retries are sufficient to exhaust the pool. Load test not run.' },
     ],
     actions: ['Opened the sample diff.', 'Did not push code.'],
     errors: [],
-    approvals: [{ at: '2026-10-21T14:38:00Z', actor: 'Dave Doctor', decision: 'Proposed PR #482. Still waiting for a person.' }],
+    approvals: [{ at: '2026-10-21T14:38:00Z', actor: 'Dev Doctor', decision: 'Proposed PR #482. Still waiting for a person.' }],
     outcome: 'Analysis completed. The proposed fix is not approved.',
   },
   {

@@ -70,7 +70,7 @@ export default function SettingsPage() {
               <Field label={t.email} value={user?.primaryEmailAddress?.emailAddress || '—'} />
               <Field label={t.company} value={profile?.companyName || '—'} />
               <Field label={t.phone} value={profile?.phone || t.notProvided} />
-              <Field label={t.service} value="Business Agents · Dev Bizniz" />
+              <Field label={t.service} value="Business Agents · Dev Business" />
             </>
           )}
         </MotionIn>

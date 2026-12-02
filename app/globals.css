@@ -1,4 +1,4 @@
-﻿@import 'tailwindcss';
+@import 'tailwindcss';
 @import '@heroui/styles';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
@@ -1080,7 +1080,7 @@ h2 { font-size: clamp(2.35rem, 5vw, 4.25rem); line-height: .98; font-weight: 600
   box-shadow: 0 8px 22px rgba(14,165,233,.25);
 }
 
-/* â”€â”€ Dave Doctor cinematic investigation demo â”€â”€ */
+/* â”€â”€ Dev Doctor cinematic investigation demo â”€â”€ */
 .dd-workspace {
   display: flex;
   flex-direction: column;
@@ -1849,7 +1849,7 @@ h2 { font-size: clamp(2.35rem, 5vw, 4.25rem); line-height: .98; font-weight: 600
   .dd-progress__fill { transition: none; }
 }
 
-/* â”€â”€ Dave Doctor phone-native simplified demo â”€â”€ */
+/* â”€â”€ Dev Doctor phone-native simplified demo â”€â”€ */
 .ddm {
   display: flex;
   flex-direction: column;
@@ -3202,7 +3202,7 @@ html[dir='rtl'] .docs-breadcrumb__sep { transform: scaleX(-1); }
   background: rgba(255, 255, 255, 0.04);
 }
 
-/* ── Dev Bizniz dashboard (liquid glass) ── */
+/* ── Dev Business dashboard (liquid glass) ── */
 .bz-shell {
   --bz-bg: #07070c;
   --bz-panel: rgba(18, 18, 28, 0.62);
@@ -4078,7 +4078,7 @@ html[data-bzTheme='light'] .bz-card__meta { color: #64748b; }
   .bz-cz-ws { grid-template-columns: 1fr; }
   .bz-devi { inset-inline-end: 0.85rem; bottom: 0.85rem; }
 }
-/* ── Dave Doctor developer dashboard (dv-*) ── */
+/* ── Dev Doctor developer dashboard (dv-*) ── */
 .dv-shell {
   --dv-bg: #000000;
   --dv-border: rgba(255, 255, 255, 0.08);
@@ -4371,7 +4371,7 @@ html[data-bzTheme='light'] .bz-card__meta { color: #64748b; }
   .dv-stats { grid-template-columns: 1fr; }
 }
 
-/* Dave Doctor product surfaces */
+/* Dev Doctor product surfaces */
 .dv-btn:focus-visible,
 .dv-nav-link:focus-visible,
 .dv-pill:focus-visible,
@@ -4532,7 +4532,7 @@ html[data-bzTheme='light'] .bz-card__meta { color: #64748b; }
   .dv-skel { animation: none; }
 }
 
-/* Dave Doctor — premium liquid glass */
+/* Dev Doctor — premium liquid glass */
 .dv-shell {
   --dv-bg: #000000;
   --dv-surface: rgba(255, 255, 255, 0.035);
@@ -4966,7 +4966,7 @@ html[data-bzTheme='light'] .bz-card__meta { color: #64748b; }
   .dv-auto-meta { grid-template-columns: 1fr; }
 }
 
-/* Dave live — repos, diff, stack */
+/* Dev Doctor live — repos, diff, stack */
 .dv-repo-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(9rem, 14rem) auto;
   gap: 0.6rem; align-items: center; padding: 0.5rem 0.1rem; border-top: 1px solid rgba(148, 163, 184, 0.12);
@@ -5118,7 +5118,7 @@ html[data-bzTheme='light'] .bz-card__meta { color: #64748b; }
   .dv-ops-feed li { grid-template-columns: 1fr; gap: 0.15rem; }
 }
 
-/* HeroUI v3 — black IDE bridge inside Dave Doctor */
+/* HeroUI v3 — black IDE bridge inside Dev Doctor */
 .dv-shell .card {
   background: linear-gradient(155deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015) 42%, rgba(0,0,0,0.75));
   border: 1px solid rgba(255,255,255,0.1);

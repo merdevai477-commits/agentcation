@@ -21,7 +21,7 @@ type Section =
 const AUDIT = [
   { at: '21 Oct 2026 14:39', actor: 'Sample on-call', event: 'Viewed PR #482. No approval recorded.' },
   { at: '21 Oct 2026 09:02', actor: 'Sample on-call', event: 'Approved staging patch for billing RSS. Production deploy remains off.' },
-  { at: '21 Oct 2026 07:04', actor: 'Dave Doctor', event: 'Stopped at signing-key rotation. Secret changes are not permitted.' },
+  { at: '21 Oct 2026 07:04', actor: 'Dev Doctor', event: 'Stopped at signing-key rotation. Secret changes are not permitted.' },
   { at: '18 Oct 2026 17:20', actor: 'Sample deployer', event: 'dpl_160 applied. Later verification failed and the incident reopened.' },
 ]
 
@@ -202,7 +202,7 @@ export function SettingsPage() {
       <ConfirmDialog
         open={confirm}
         title="Save settings in this browser?"
-        body="Dave Doctor will keep these choices in the current browser session. They do not change authentication, providers, or running tasks."
+        body="Dev Doctor will keep these choices in the current browser session. They do not change authentication, providers, or running tasks."
         confirmLabel={copy.save}
         onClose={() => setConfirm(false)}
         onConfirm={() => {

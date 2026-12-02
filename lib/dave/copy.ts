@@ -4,7 +4,7 @@ import type { IncidentSeverity, IncidentStatus } from './types'
 type Dict = Record<string, string>
 
 const en = {
-  brandTitle: 'Dave Doctor',
+  brandTitle: 'Dev Doctor',
   brandSub: 'Engineering operations',
   demoBar: 'SAMPLE WORKSPACE — incidents, metrics, and connections on these screens are mock data. No live agent, collector, or deploy is running.',
   backSite: '← Back to site',
@@ -17,7 +17,7 @@ const en = {
   navDocs: 'Docs',
   homeTitle: 'Command center',
   homeSub: 'Monitor services, review incidents, and approve safe fixes — never without you.',
-  eyebrow: 'Dave Doctor · Developer workspace',
+  eyebrow: 'Dev Doctor · Developer workspace',
   statOpen: 'Open incidents',
   statInvestigate: 'Investigating',
   statApprove: 'Awaiting approval',
@@ -41,9 +41,9 @@ const en = {
   investigate: 'Investigate',
   langToggle: 'العربية',
   incidentsTitle: 'Incidents',
-  incidentsSub: 'Anomalies Dave detected across your watched services.',
+  incidentsSub: 'Anomalies Dev Doctor detected across your watched services.',
   reposTitle: 'Repositories',
-  reposSub: 'Codebases Dave may inspect when investigating.',
+  reposSub: 'Codebases Dev Doctor may inspect when investigating.',
   approvalsTitle: 'Approvals',
   approvalsSub: 'Proposed fixes waiting for human confirmation.',
   investigateTitle: 'Live investigate',

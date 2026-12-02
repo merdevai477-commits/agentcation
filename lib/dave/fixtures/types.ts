@@ -1,4 +1,4 @@
-/** Frontend sample models for Dave Doctor. These are not production records. */
+/** Frontend sample models for Dev Doctor. These are not production records. */
 
 export type TimeRange = '1h' | '6h' | '24h' | '7d' | '30d'
 export type PreviewState = 'ready' | 'loading' | 'empty' | 'error' | 'denied' | 'disconnected'

@@ -1,7 +1,7 @@
 import type { DaveApproval, DaveIncident, DaveRepo } from './types'
 
 export const DAVE_DEMO_LABEL =
-  'DEMO WORKSPACE — Dave Doctor signals & repos are illustrative until live connectors ship.'
+  'DEMO WORKSPACE — Dev Doctor signals & repos are illustrative until live connectors ship.'
 
 export const DEMO_INCIDENTS: DaveIncident[] = [
   {
@@ -93,7 +93,7 @@ export const DEMO_APPROVALS: DaveApproval[] = [
     risk: 'medium',
     at: '2026-10-21T14:35:00Z',
     detail:
-      'Dave proposes a bounded config change and a pull-request patch. Production apply requires your approval.',
+      'Dev Doctor proposes a bounded config change and a pull-request patch. Production apply requires your approval.',
     detailAr:
       'ديف يقترح تغييراً محدوداً في الإعدادات وباتش عبر PR. التطبيق على الإنتاج يحتاج موافقتك.',
   },

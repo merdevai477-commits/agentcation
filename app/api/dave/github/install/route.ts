@@ -4,7 +4,7 @@ import { requireGithubApp } from '@/lib/server/dave/github'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-/** Sends the signed-in user to GitHub to install the Dave Doctor app on their repositories. */
+/** Sends the signed-in user to GitHub to install the Dev Doctor app on their repositories. */
 export async function GET() {
   try {
     await requireUserContext()

@@ -4,7 +4,7 @@ export const docsUi = {
   eyebrow: { en: 'Documentation', ar: 'التوثيق' } satisfies L,
   searchPlaceholder: { en: 'What would you like to learn about?', ar: 'ماذا تريد أن تتعلم؟' } satisfies L,
   searchEmpty: { en: 'No articles match your search.', ar: 'لا توجد مقالات تطابق بحثك.' } satisfies L,
-  searchHint: { en: 'Try “Dave Doctor”, “pricing”, or “integrations”.', ar: 'جرّب «ديف دكتور» أو «الأسعار» أو «الربط».' } satisfies L,
+  searchHint: { en: 'Try “Dev Doctor”, “pricing”, or “integrations”.', ar: 'جرّب «ديف دكتور» أو «الأسعار» أو «الربط».' } satisfies L,
   results: { en: 'Search results', ar: 'نتائج البحث' } satisfies L,
   onThisPage: { en: 'On this page', ar: 'في هذه الصفحة' } satisfies L,
   related: { en: 'Related articles', ar: 'مقالات ذات صلة' } satisfies L,

@@ -18,7 +18,7 @@ export const BRANCHES: DoctorBranch[] = [
 
 export const COMMITS: DoctorCommit[] = [
   { sha: 'c4e91ab', repoId: 'repo_checkout', projectId: 'prj_checkout', message: 'retry inventory reservation on deadlock', author: 'M. Adel', at: '2026-10-21T13:55:00Z', branch: 'main' },
-  { sha: 'd10ff02', repoId: 'repo_checkout', projectId: 'prj_checkout', message: 'cap inventory retries and raise pool max', author: 'Dave Doctor', at: '2026-10-21T14:38:00Z', branch: 'fix/pool-retries' },
+  { sha: 'd10ff02', repoId: 'repo_checkout', projectId: 'prj_checkout', message: 'cap inventory retries and raise pool max', author: 'Dev Doctor', at: '2026-10-21T14:38:00Z', branch: 'fix/pool-retries' },
   { sha: 'aa19c33', repoId: 'repo_checkout', projectId: 'prj_checkout', message: 'bound migration lock_timeout to 2s', author: 'L. Nasser', at: '2026-10-18T17:05:00Z', branch: 'main' },
   { sha: '91ab330', repoId: 'repo_auth', projectId: 'prj_auth', message: 'tighten session cache ttl', author: 'S. Karim', at: '2026-10-20T17:40:00Z', branch: 'main' },
   { sha: '44de901', repoId: 'repo_auth', projectId: 'prj_auth', message: 'experiment: zone-local session cache', author: 'S. Karim', at: '2026-10-21T14:58:00Z', branch: 'feat/session-cache' },

@@ -89,7 +89,7 @@ export async function POST(req: Request) {
     }
 
     const system = [
-      'You are Devi, a WhatsApp business-agent trainer inside Agentication / Dev Bizniz.',
+      'You are Devi, a WhatsApp business-agent trainer inside Agentication / Dev Business.',
       '',
       '## Who you are talking to',
       `- Owner full name: ${owner.name}`,

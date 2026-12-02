@@ -4,7 +4,7 @@ export const developerArticles: DocArticle[] = [
   {
     slug: 'meet-dave-doctor',
     category: 'developers',
-    title: { en: 'Meet Dave Doctor', ar: 'تعرّف على ديف دكتور' },
+    title: { en: 'Meet Dev Doctor', ar: 'تعرّف على ديف دكتور' },
     description: {
       en: 'Your AI engineering partner for incidents, code, and deploy context.',
       ar: 'شريكك الهندسي للحوادث والكود وسياق النشر.',
@@ -15,7 +15,7 @@ export const developerArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Dave Doctor is Agentication’s AI engineering agent — built for systems that need thoughtful investigation, not just alerts. On the marketing site it is labeled PROTOTYPE.',
+          en: 'Dev Doctor is Agentication’s AI engineering agent — built for systems that need thoughtful investigation, not just alerts. On the marketing site it is labeled PROTOTYPE.',
           ar: 'ديف دكتور هو الوكيل الهندسي في Agentication — للأنظمة التي تحتاج تحقيقًا هادئًا لا تنبيهات فقط. على الموقع مُعلَّم كنموذج.',
         },
       },
@@ -23,14 +23,14 @@ export const developerArticles: DocArticle[] = [
         type: 'callout',
         variant: 'warning',
         text: {
-          en: 'The homepage demo is a live demo with simulated replies only. Dave Doctor does not change production unless a person approves it.',
+          en: 'The homepage demo is a live demo with simulated replies only. Dev Doctor does not change production unless a person approves it.',
           ar: 'ديمو الصفحة الرئيسية مباشر بردود محاكاة فقط. ديف دكتور لا يغيّر الإنتاج إلا بعد موافقة شخص.',
         },
       },
       {
         type: 'h2',
         id: 'what-it-covers',
-        text: { en: 'What Dave Doctor is for', ar: 'لماذا ديف دكتور' },
+        text: { en: 'What Dev Doctor is for', ar: 'لماذا ديف دكتور' },
       },
       {
         type: 'ul',
@@ -63,7 +63,7 @@ export const developerArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Read What Dave Doctor can do, then Monitoring and incident analysis and Monitoring coverage and operating hours.',
+          en: 'Read What Dev Doctor can do, then Monitoring and incident analysis and Monitoring coverage and operating hours.',
           ar: 'اقرأ «ما يستطيع ديف دكتور»، ثم «المراقبة وتحليل الحوادث» و«ساعات التغطية وساعات التشغيل».',
         },
       },
@@ -72,7 +72,7 @@ export const developerArticles: DocArticle[] = [
   {
     slug: 'what-dave-doctor-can-do',
     category: 'developers',
-    title: { en: 'What Dave Doctor can do', ar: 'ما يستطيع ديف دكتور' },
+    title: { en: 'What Dev Doctor can do', ar: 'ما يستطيع ديف دكتور' },
     description: {
       en: 'Capabilities, operating modes, and approval-aware execution.',
       ar: 'القدرات، أنماط التشغيل، والتنفيذ بموافقة.',
@@ -82,7 +82,7 @@ export const developerArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Dave Doctor correlates signals, explains what it checked, and proposes scoped next actions. Capabilities below reflect the product direction shown on the site; availability in your workspace depends on integrations and plan packaging.',
+          en: 'Dev Doctor correlates signals, explains what it checked, and proposes scoped next actions. Capabilities below reflect the product direction shown on the site; availability in your workspace depends on integrations and plan packaging.',
           ar: 'ديف دكتور يربط الإشارات، يوضح ما فحصه، ويقترح خطوات تالية محددة. القدرات أدناه تعكس اتجاه المنتج على الموقع؛ التوفر في مساحة عملك يعتمد على الربط والباقة.',
         },
       },
@@ -133,7 +133,7 @@ export const developerArticles: DocArticle[] = [
         variant: 'tip',
         title: { en: 'Approval-aware', ar: 'بموافقة' },
         text: {
-          en: 'Even in AUTONOMOUS mode, actions are described as explicitly authorized under policies and safeguards — and the public demo states Dave Doctor does not deploy without human approval.',
+          en: 'Even in AUTONOMOUS mode, actions are described as explicitly authorized under policies and safeguards — and the public demo states Dev Doctor does not deploy without human approval.',
           ar: 'حتى في النمط الذاتي، الأفعال مصرّح بها صراحة تحت سياسات وضوابط — والديمو العام يؤكد أن ديف دكتور لا ينشر دون موافقة بشرية.',
         },
       },
@@ -165,7 +165,7 @@ export const developerArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Dave Doctor is designed to work with your codebase, CI context, and observability stack. Connecting a real development environment is planned guidance until in-product connection flows are marked available.',
+          en: 'Dev Doctor is designed to work with your codebase, CI context, and observability stack. Connecting a real development environment is planned guidance until in-product connection flows are marked available.',
           ar: 'ديف دكتور مصمم للعمل مع الكود وسياق CI وطبقة المراقبة. ربط بيئة تطوير حقيقية إرشاد مخطط حتى تُعلَم مسارات الربط داخل المنتج متاحة.',
         },
       },
@@ -186,7 +186,7 @@ export const developerArticles: DocArticle[] = [
         type: 'ul',
         items: [
           {
-            en: 'List services and repositories Dave Doctor should read (and which are out of scope).',
+            en: 'List services and repositories Dev Doctor should read (and which are out of scope).',
             ar: 'اذكر الخدمات والمستودعات التي يقرأها ديف دكتور (وما خارج النطاق).',
           },
           {
@@ -231,7 +231,7 @@ export const developerArticles: DocArticle[] = [
     category: 'developers',
     title: { en: 'GitHub integration', ar: 'تكامل GitHub' },
     description: {
-      en: 'How Dave Doctor is intended to use repositories and pull requests.',
+      en: 'How Dev Doctor is intended to use repositories and pull requests.',
       ar: 'كيف يُفترض أن يستخدم ديف دكتور المستودعات وطلبات السحب.',
     },
     status: 'planned',
@@ -302,7 +302,7 @@ export const developerArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Dave Doctor’s value is correlating alerts with logs, traces, metrics, and recent deploys — then narrating the investigation in a trace your team can audit.',
+          en: 'Dev Doctor’s value is correlating alerts with logs, traces, metrics, and recent deploys — then narrating the investigation in a trace your team can audit.',
           ar: 'قيمة ديف دكتور في ربط التنبيهات بالسجلات والتتبع والمقاييس وآخر النشر — ثم سرد التحقيق في أثر يمكن للفريق مراجعته.',
         },
       },
@@ -371,7 +371,7 @@ export const developerArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Dave Doctor prepares proposed fixes — patches, rollback plans, and PRs — for engineers to review. The product stance is approval-aware: production change requires human decision.',
+          en: 'Dev Doctor prepares proposed fixes — patches, rollback plans, and PRs — for engineers to review. The product stance is approval-aware: production change requires human decision.',
           ar: 'ديف دكتور يجهّز إصلاحات مقترحة — رقعًا وخطط تراجع وPR — للمهندسين. الموقف: التغيير في الإنتاج يحتاج قرارًا بشريًا.',
         },
       },
@@ -413,7 +413,7 @@ export const developerArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Dave Doctor does not deploy without human approval. Autonomous deploy concepts on the site are policy-bound and planned — not an override of this rule in the public demo.',
+          en: 'Dev Doctor does not deploy without human approval. Autonomous deploy concepts on the site are policy-bound and planned — not an override of this rule in the public demo.',
           ar: 'ديف دكتور لا ينشر دون موافقة بشرية. مفاهيم النشر الذاتي على الموقع مقيدة بالسياسة ومخططة — وليست تجاوزًا لهذه القاعدة في الديمو العام.',
         },
       },
@@ -519,7 +519,7 @@ export const developerArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'When coverage is configured and active, Dave Doctor can observe and assist according to your mode settings — subject to connected monitoring tools.',
+          en: 'When coverage is configured and active, Dev Doctor can observe and assist according to your mode settings — subject to connected monitoring tools.',
           ar: 'عند ضبط التغطية وتفعيلها، يمكن لديف دكتور المراقبة والمساعدة حسب أنماطك — بحسب أدوات المراقبة المتصلة.',
         },
       },

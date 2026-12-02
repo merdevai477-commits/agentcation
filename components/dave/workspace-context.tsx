@@ -217,6 +217,6 @@ export function DoctorWorkspaceProvider({
 
 export function useDoctorWorkspace() {
   const ctx = useContext(Ctx)
-  if (!ctx) throw new Error('Doctor workspace is only available inside Dave Doctor.')
+  if (!ctx) throw new Error('Doctor workspace is only available inside Dev Doctor.')
   return ctx
 }

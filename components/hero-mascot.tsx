@@ -7,7 +7,7 @@ const LINES = {
   en: [
     'Agentication: Connecting your knowledge…',
     'Business Agent: Drafting a customer reply…',
-    'Dave Doctor: Checking checkout-service…',
+    'Dev Doctor: Checking checkout-service…',
     'Agentication: Get. Integrate. Grow.',
   ],
   ar: [

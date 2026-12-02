@@ -3,7 +3,7 @@ import type { ConnectionStatus } from './types'
 
 const en = {
   langToggle: 'العربية',
-  eyebrow: 'Dev Bizniz · Live workspace',
+  eyebrow: 'Dev Business · Live workspace',
   newAutomation: 'New Automation',
   demoBar: 'WhatsApp is live when linked — Instagram, Telegram and Messenger are coming soon.',
   more: 'More',
@@ -151,7 +151,7 @@ type Copy = typeof en
 
 const ar: Copy = {
   langToggle: 'English',
-  eyebrow: 'Dev Bizniz · مساحة عمل حية',
+  eyebrow: 'Dev Business · مساحة عمل حية',
   newAutomation: 'أتمتة جديدة',
   demoBar: 'واتساب شغال لايف بعد الربط — إنستجرام وتليجرام وماسنجر قريباً.',
   more: 'المزيد',

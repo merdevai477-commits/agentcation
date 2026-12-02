@@ -170,14 +170,14 @@ export function DaveDoctorWorkspace() {
           : 'Incident'
 
   return (
-    <div className="dd-workspace" role="region" aria-label="Dave Doctor simulated incident investigation">
+    <div className="dd-workspace" role="region" aria-label="Dev Doctor simulated incident investigation">
       <header className="dd-bar">
         <div className="dd-bar__identity">
           <span className="dd-bar__avatar">
             <Stethoscope size={16} />
           </span>
           <div>
-            <p className="dd-bar__name">Dave Doctor</p>
+            <p className="dd-bar__name">Dev Doctor</p>
             <p className="dd-bar__role">AI Engineering Agent</p>
           </div>
         </div>
@@ -300,7 +300,7 @@ export function DaveDoctorWorkspace() {
         <section className={`dd-panel dd-panel--invest ${mobileTab === 'investigation' ? 'is-mobile-active' : ''}`}>
           <div className="dd-panel__head">
             <Stethoscope size={14} />
-            Dave Doctor investigation
+            Dev Doctor investigation
           </div>
 
           <div className="dd-timeline">

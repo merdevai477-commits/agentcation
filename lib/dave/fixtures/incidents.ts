@@ -17,7 +17,7 @@ export const INCIDENTS: DoctorIncident[] = [
     confidence: 76,
     step: 'Fix prepared · waiting for approval',
     summary:
-      'Error rate rose from 0.4% to 4.8% within six minutes of deploy dpl_214. Dave Doctor prepared a bounded config change. Nothing has been approved, applied, or verified.',
+      'Error rate rose from 0.4% to 4.8% within six minutes of deploy dpl_214. Dev Doctor prepared a bounded config change. Nothing has been approved, applied, or verified.',
     timeline: [
       { at: '2026-10-21T14:20:00Z', title: 'Detected', detail: 'Error rate crossed the 2% page threshold on checkout-service.' },
       { at: '2026-10-21T14:24:00Z', title: 'Evidence collected', detail: 'Logs show timeout acquiring a connection from pool "orders".' },
@@ -43,7 +43,7 @@ export const INCIDENTS: DoctorIncident[] = [
     evidence: [
       { source: 'Application log', kind: 'confirmed', text: '128 errors in 8 minutes cite pool "orders" acquisition timeouts.' },
       { source: 'Deploy record', kind: 'confirmed', text: 'dpl_214 finished at 14:12, eight minutes before the error-rate page.' },
-      { source: 'Dave Doctor', kind: 'hypothesis', text: 'The new retry loop is amplifying checkout traffic against a pool sized for the old path.' },
+      { source: 'Dev Doctor', kind: 'hypothesis', text: 'The new retry loop is amplifying checkout traffic against a pool sized for the old path.' },
     ],
     remediation: 'Approve PR #482, deploy it, then run the checkout smoke suite and confirm the error rate returns under 1% for 30 minutes.',
     pullRequestId: 'pr_482',
@@ -66,7 +66,7 @@ export const INCIDENTS: DoctorIncident[] = [
     causeKind: 'hypothesis',
     confidence: 54,
     step: 'Correlating traces with cache timeouts',
-    summary: 'Latency recovered partially. Dave Doctor is still collecting evidence and has not proposed a fix.',
+    summary: 'Latency recovered partially. Dev Doctor is still collecting evidence and has not proposed a fix.',
     timeline: [
       { at: '2026-10-21T12:05:00Z', title: 'Detected', detail: 'p95 above 800ms for 5 consecutive minutes.' },
       { at: '2026-10-21T12:18:00Z', title: 'Collecting evidence', detail: 'Trace sample shows redis GET session:* stalls.' },
@@ -84,7 +84,7 @@ export const INCIDENTS: DoctorIncident[] = [
     ],
     evidence: [
       { source: 'Trace sample', kind: 'confirmed', text: '14 of 20 slow traces spend >700ms in the Redis client.' },
-      { source: 'Dave Doctor', kind: 'hypothesis', text: 'A single zone may be black-holing connections. Not confirmed — no zone metric is connected.' },
+      { source: 'Dev Doctor', kind: 'hypothesis', text: 'A single zone may be black-holing connections. Not confirmed — no zone metric is connected.' },
     ],
     remediation: 'Keep investigating. Do not roll back dpl_190 until a hypothesis reaches supporting evidence.',
     fixStage: 'none',
@@ -118,7 +118,7 @@ export const INCIDENTS: DoctorIncident[] = [
     ],
     evidence: [
       { source: 'Sample metric', kind: 'confirmed', text: 'Queue age series crossed 18 minutes at 22:40.' },
-      { source: 'Dave Doctor', kind: 'hypothesis', text: 'Concurrency cap is only a guess until logs are available.' },
+      { source: 'Dev Doctor', kind: 'hypothesis', text: 'Concurrency cap is only a guess until logs are available.' },
     ],
     remediation: 'Reconnect the sample project before opening an investigation task.',
     fixStage: 'none',
@@ -161,7 +161,7 @@ export const INCIDENTS: DoctorIncident[] = [
     ],
     evidence: [
       { source: 'Heap sample', kind: 'confirmed', text: 'Retained size on Job#pdf dropped in the post-deploy sample, from 180MB to 12MB.' },
-      { source: 'Dave Doctor', kind: 'hypothesis', text: 'Remaining RSS growth may be the metrics agent, not the invoice path. Unconfirmed.' },
+      { source: 'Dev Doctor', kind: 'hypothesis', text: 'Remaining RSS growth may be the metrics agent, not the invoice path. Unconfirmed.' },
     ],
     remediation: 'Leave the incident in Verifying until the one-hour RSS check passes. Do not mark it resolved from the deploy status.',
     pullRequestId: 'pr_501',
@@ -243,7 +243,7 @@ export const INCIDENTS: DoctorIncident[] = [
     ],
     evidence: [
       { source: 'Log', kind: 'confirmed', text: 'The 06:10 errors use the same SQLSTATE as the original incident.' },
-      { source: 'Dave Doctor', kind: 'hypothesis', text: 'A nightly job may take a conflicting lock the first check never saw.' },
+      { source: 'Dev Doctor', kind: 'hypothesis', text: 'A nightly job may take a conflicting lock the first check never saw.' },
     ],
     remediation: 'Do not open another pull request until someone confirms the nightly job hypothesis. Status stays reopened.',
     fixStage: 'applied',
@@ -264,7 +264,7 @@ export const INCIDENTS: DoctorIncident[] = [
     causeKind: 'confirmed',
     confidence: 98,
     step: 'Stopped — key rotation needs a person',
-    summary: 'Dave Doctor confirmed the key age from the sample config snapshot and stopped. It will not rotate secrets or open a pull request for key material.',
+    summary: 'Dev Doctor confirmed the key age from the sample config snapshot and stopped. It will not rotate secrets or open a pull request for key material.',
     timeline: [
       { at: '2026-10-21T07:00:00Z', title: 'Detected', detail: 'Key created_at is 96 days ago.' },
       { at: '2026-10-21T07:04:00Z', title: 'Needs a person', detail: 'Automation policy forbids secret rotation.' },

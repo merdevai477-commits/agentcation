@@ -10,7 +10,7 @@ type Props = {
   interactive?: boolean
 }
 
-/** Liquid-glass surface for Dave Doctor cards and panels. */
+/** Liquid-glass surface for Dev Doctor cards and panels. */
 export function DaveGlass({ children, className, as = 'div', interactive = true }: Props) {
   const ref = useRef<HTMLDivElement>(null)
 

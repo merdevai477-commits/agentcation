@@ -95,7 +95,7 @@ export const trustArticles: DocArticle[] = [
             ar: 'افصل صلاحيات المراقبة/التحقيق عن الدمج أو النشر.',
           },
           {
-            en: 'Dave Doctor does not deploy without human approval in the public demo narrative.',
+            en: 'Dev Doctor does not deploy without human approval in the public demo narrative.',
             ar: 'ديف دكتور لا ينشر دون موافقة بشرية في سرد الديمو العام.',
           },
           {
@@ -164,7 +164,7 @@ export const trustArticles: DocArticle[] = [
             ar: 'للأسعار والتوفر والحجوزات — أكّد دائمًا عبر المصادر المتصلة.',
           },
           {
-            en: 'The homepage Dave Doctor demo is simulated — not evidence of live system access.',
+            en: 'The homepage Dev Doctor demo is simulated — not evidence of live system access.',
             ar: 'ديمو ديف دكتور على الصفحة الرئيسية محاكى — ليس دليلًا على وصول حي للأنظمة.',
           },
         ],
@@ -221,14 +221,14 @@ export const trustArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'A platform for specialized AI agents — Dave Doctor for engineering and Business Agents for customer and operational work. Tagline: Get. Integrate. Grow.',
+          en: 'A platform for specialized AI agents — Dev Doctor for engineering and Business Agents for customer and operational work. Tagline: Get. Integrate. Grow.',
           ar: 'منصة لوكلاء ذكاء متخصصين — ديف دكتور للهندسة ووكلاء الأعمال للعملاء والتشغيل. الشعار: جهّز. اربط. انمُ.',
         },
       },
       {
         type: 'h3',
         id: 'faq-demo',
-        text: { en: 'Is the Dave Doctor demo real?', ar: 'هل ديمو ديف دكتور حقيقي؟' },
+        text: { en: 'Is the Dev Doctor demo real?', ar: 'هل ديمو ديف دكتور حقيقي؟' },
       },
       {
         type: 'p',
@@ -240,7 +240,7 @@ export const trustArticles: DocArticle[] = [
       {
         type: 'h3',
         id: 'faq-deploy',
-        text: { en: 'Will Dave Doctor deploy fixes automatically?', ar: 'هل ينشر ديف دكتور الإصلاحات تلقائيًا؟' },
+        text: { en: 'Will Dev Doctor deploy fixes automatically?', ar: 'هل ينشر ديف دكتور الإصلاحات تلقائيًا؟' },
       },
       {
         type: 'p',

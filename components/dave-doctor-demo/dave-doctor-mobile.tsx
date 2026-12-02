@@ -38,7 +38,7 @@ const STORY: Array<{
   {
     phase: 'healthy',
     title: 'System healthy',
-    body: 'checkout-service looks normal. Dave Doctor is watching.',
+    body: 'checkout-service looks normal. Dev Doctor is watching.',
     icon: Check,
   },
   {
@@ -149,14 +149,14 @@ export function DaveDoctorMobile() {
   }, [diff])
 
   return (
-    <div className="ddm" role="region" aria-label="Dave Doctor mobile simulated demo">
+    <div className="ddm" role="region" aria-label="Dev Doctor mobile simulated demo">
       <header className="ddm-top">
         <div className="ddm-id">
           <span className="ddm-avatar">
             <Stethoscope size={15} />
           </span>
           <div>
-            <p className="ddm-name">Dave Doctor</p>
+            <p className="ddm-name">Dev Doctor</p>
             <p className="ddm-sub">AI engineering agent · sim</p>
           </div>
         </div>

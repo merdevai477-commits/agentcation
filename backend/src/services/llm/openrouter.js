@@ -11,7 +11,7 @@ export async function chatCompletion({ messages, temperature = 0.35, maxTokens =
       Authorization: `Bearer ${env.openRouterApiKey}`,
       'Content-Type': 'application/json',
       'HTTP-Referer': 'https://agintication.com',
-      'X-Title': 'Agentication Dev Bizniz',
+      'X-Title': 'Agentication Dev Business',
     },
     body: JSON.stringify({
       model: env.openRouterModel,

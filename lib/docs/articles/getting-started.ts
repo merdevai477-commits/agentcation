@@ -24,7 +24,7 @@ export const gettingStartedArticles: DocArticle[] = [
         variant: 'info',
         title: { en: 'Available today', ar: 'متاح اليوم' },
         text: {
-          en: 'You can explore the marketing site, try the simulated Dave Doctor demo on the homepage, create an account via sign-up, read this documentation, and compare plan shapes on pricing.',
+          en: 'You can explore the marketing site, try the simulated Dev Doctor demo on the homepage, create an account via sign-up, read this documentation, and compare plan shapes on pricing.',
           ar: 'يمكنك استكشاف الموقع، تجربة ديمو ديف دكتور المحاكى على الصفحة الرئيسية، إنشاء حساب عبر التسجيل، قراءة هذا التوثيق، ومقارنة أشكال الخطط في صفحة الأسعار.',
         },
       },
@@ -58,7 +58,7 @@ export const gettingStartedArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Dave Doctor (AI engineering agent) and Business Agents are shown on the marketing site and labeled PROTOTYPE. Demos and sample workflows illustrate direction — they are not a guarantee that every capability is live in your account yet.',
+          en: 'Dev Doctor (AI engineering agent) and Business Agents are shown on the marketing site and labeled PROTOTYPE. Demos and sample workflows illustrate direction — they are not a guarantee that every capability is live in your account yet.',
           ar: 'ديف دكتور (وكيل هندسي) ووكلاء الأعمال معروضان على الموقع ومُعلَّمان كنموذج. العروض ومسارات العمل النموذجية توضّح الاتجاه — وليست ضمانًا أن كل قدرة متاحة في حسابك اليوم.',
         },
       },
@@ -66,7 +66,7 @@ export const gettingStartedArticles: DocArticle[] = [
         type: 'callout',
         variant: 'warning',
         text: {
-          en: 'The interactive Dave Doctor demo on the homepage uses simulated replies only. It does not connect to your repositories or production systems.',
+          en: 'The interactive Dev Doctor demo on the homepage uses simulated replies only. It does not connect to your repositories or production systems.',
           ar: 'ديمو ديف دكتور التفاعلي على الصفحة الرئيسية يستخدم ردودًا محاكاة فقط. لا يتصل بمستودعاتك أو أنظمة الإنتاج.',
         },
       },
@@ -127,7 +127,7 @@ export const gettingStartedArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Instead of one generic assistant, Agentication is designed around distinct agent types — for example Dave Doctor for engineering incidents and Business Agents for customer and operational workflows.',
+          en: 'Instead of one generic assistant, Agentication is designed around distinct agent types — for example Dev Doctor for engineering incidents and Business Agents for customer and operational workflows.',
           ar: 'بدل مساعد عام واحد، صُمّمت Agentication حول أنواع وكلاء متخصصة — مثل ديف دكتور لحوادث الهندسة ووكلاء الأعمال لمسارات العملاء والتشغيل.',
         },
       },
@@ -135,7 +135,7 @@ export const gettingStartedArticles: DocArticle[] = [
         type: 'ul',
         items: [
           {
-            en: 'Dave Doctor — AI engineering partner (PROTOTYPE on the site).',
+            en: 'Dev Doctor — AI engineering partner (PROTOTYPE on the site).',
             ar: 'ديف دكتور — شريك هندسي (نموذج على الموقع).',
           },
           {
@@ -165,7 +165,7 @@ export const gettingStartedArticles: DocArticle[] = [
         type: 'ul',
         items: [
           {
-            en: 'Not a promise of fully autonomous production changes without human approval — Dave Doctor explicitly does not deploy without approval in the demo narrative.',
+            en: 'Not a promise of fully autonomous production changes without human approval — Dev Doctor explicitly does not deploy without approval in the demo narrative.',
             ar: 'ليست وعدًا بتغييرات إنتاج ذاتية بالكامل دون موافقة — ديف دكتور صراحة لا ينشر دون موافقة في سرد الديمو.',
           },
           {
@@ -251,7 +251,7 @@ export const gettingStartedArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Dave Doctor is described with three modes: OBSERVE, ASSIST, and AUTONOMOUS. These represent how much the agent monitors, investigates, and executes under policy — presented as a prototype/planned concept, not as fully production-operational for every workspace today.',
+          en: 'Dev Doctor is described with three modes: OBSERVE, ASSIST, and AUTONOMOUS. These represent how much the agent monitors, investigates, and executes under policy — presented as a prototype/planned concept, not as fully production-operational for every workspace today.',
           ar: 'يُوصف ديف دكتور بثلاثة أنماط: مراقبة، مساعدة، وذاتي. تمثل مدى مراقبة الوكيل والتحقيق والتنفيذ تحت السياسة — كمفهوم نموذج/مخطط، وليس تشغيلًا إنتاجيًا كاملًا لكل مساحة عمل اليوم.',
         },
       },
@@ -288,7 +288,7 @@ export const gettingStartedArticles: DocArticle[] = [
       {
         type: 'p',
         text: {
-          en: 'Developers: Meet Dave Doctor. Businesses: Meet Business Agents. Everyone: Understanding our plans.',
+          en: 'Developers: Meet Dev Doctor. Businesses: Meet Business Agents. Everyone: Understanding our plans.',
           ar: 'المطوّرون: تعرّف على ديف دكتور. الأعمال: تعرّف على وكلاء الأعمال. للجميع: فهم خططنا.',
         },
       },
@@ -300,7 +300,7 @@ export const gettingStartedArticles: DocArticle[] = [
     category: 'getting-started',
     title: { en: 'Choose the right agent', ar: 'اختر الوكيل المناسب' },
     description: {
-      en: 'Pick Dave Doctor, Business Agents, or explore both before you commit.',
+      en: 'Pick Dev Doctor, Business Agents, or explore both before you commit.',
       ar: 'اختر ديف دكتور أو وكلاء الأعمال أو استكشف الاثنين قبل الالتزام.',
     },
     blocks: [
@@ -325,7 +325,7 @@ export const gettingStartedArticles: DocArticle[] = [
               ar: '«أبني برمجيات وأحتاج فهم الأخطاء.»',
             },
             body: {
-              en: 'Explore Dave Doctor — investigation-focused engineering agent (prototype).',
+              en: 'Explore Dev Doctor — investigation-focused engineering agent (prototype).',
               ar: 'استكشف ديف دكتور — وكيل هندسي للتحقيق (نموذج).',
             },
             href: '/docs/meet-dave-doctor',
@@ -336,7 +336,7 @@ export const gettingStartedArticles: DocArticle[] = [
               ar: '«أريد مراقبة صحة تطبيقي.»',
             },
             body: {
-              en: 'Explore Dave Doctor’s monitoring and incident analysis guidance.',
+              en: 'Explore Dev Doctor’s monitoring and incident analysis guidance.',
               ar: 'استكشف إرشادات مراقبة ديف دكتور وتحليل الحوادث.',
             },
             href: '/docs/monitoring-and-incident-analysis',
@@ -387,7 +387,7 @@ export const gettingStartedArticles: DocArticle[] = [
       {
         type: 'h2',
         id: 'when-dave',
-        text: { en: 'When Dave Doctor fits', ar: 'متى يناسب ديف دكتور' },
+        text: { en: 'When Dev Doctor fits', ar: 'متى يناسب ديف دكتور' },
       },
       {
         type: 'ul',
@@ -408,13 +408,13 @@ export const gettingStartedArticles: DocArticle[] = [
           {
             title: { en: 'Product page', ar: 'صفحة المنتج' },
             body: {
-              en: 'Open the Dave Doctor section on the website.',
+              en: 'Open the Dev Doctor section on the website.',
               ar: 'افتح قسم ديف دكتور على الموقع.',
             },
             href: '/developers',
           },
           {
-            title: { en: 'Docs: what Dave can do', ar: 'التوثيق: قدرات ديف' },
+            title: { en: 'Docs: what Dev Doctor can do', ar: 'التوثيق: قدرات ديف دكتور' },
             body: {
               en: 'Capabilities, modes, and honest limitations.',
               ar: 'القدرات والأنماط والحدود بوضوح.',
@@ -536,11 +536,11 @@ export const gettingStartedArticles: DocArticle[] = [
         type: 'ul',
         items: [
           {
-            en: 'Homepage — simulated Dave Doctor demo (simulated replies only).',
+            en: 'Homepage — simulated Dev Doctor demo (simulated replies only).',
             ar: 'الصفحة الرئيسية — ديمو ديف دكتور محاكى (ردود محاكاة فقط).',
           },
           {
-            en: '/developers or /#developers — Dave Doctor overview (PROTOTYPE).',
+            en: '/developers or /#developers — Dev Doctor overview (PROTOTYPE).',
             ar: '/developers أو /#developers — نظرة على ديف دكتور (نموذج).',
           },
           {

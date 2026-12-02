@@ -28,6 +28,6 @@ export const FEED: FeedItem[] = [
 export const NOTIFICATIONS = [
   { id: 'nt_1', title: 'Approval needed', body: 'PR #482 is a proposal for checkout. The incident is still open.', href: '/dashboard/incidents/inc_pool', at: '2026-10-21T14:39:00Z' },
   { id: 'nt_2', title: 'Verification still running', body: 'Billing RSS has not met the pass rule after dpl_228.', href: '/dashboard/incidents/inc_mem', at: '2026-10-21T09:40:00Z' },
-  { id: 'nt_3', title: 'A person is required', body: 'Signing key age is past policy. Dave Doctor will not rotate it.', href: '/dashboard/incidents/inc_secret', at: '2026-10-21T07:04:00Z' },
+  { id: 'nt_3', title: 'A person is required', body: 'Signing key age is past policy. Dev Doctor will not rotate it.', href: '/dashboard/incidents/inc_secret', at: '2026-10-21T07:04:00Z' },
   { id: 'nt_4', title: 'Incident reopened', body: 'Checkout lock timeouts returned. The earlier verification failed.', href: '/dashboard/incidents/inc_lock', at: '2026-10-21T06:12:00Z' },
 ]

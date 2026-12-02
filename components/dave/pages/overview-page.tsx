@@ -199,7 +199,7 @@ export function OverviewPage() {
             <MotionIn delay={180}>
               <Card className="dv-hu-card dv-ops-panel w-full" variant="secondary">
                 <Card.Header>
-                  <Card.Title>{lang === 'ar' ? 'نشاط Dave Doctor' : 'Dave Doctor activity'}</Card.Title>
+                  <Card.Title>{lang === 'ar' ? 'نشاط Dev Doctor' : 'Dev Doctor activity'}</Card.Title>
                 </Card.Header>
                 <Card.Content>
                   <ul className="dv-ops-feed">

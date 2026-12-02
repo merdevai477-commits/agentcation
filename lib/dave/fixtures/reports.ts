@@ -15,7 +15,7 @@ export const REPORTS: DoctorReport[] = [
     sources: [
       { name: 'checkout-service logs', kind: 'confirmed', detail: 'Sample lines in this workspace, not a live tail.' },
       { name: 'Deploy dpl_214', kind: 'confirmed', detail: 'Sample deploy record.' },
-      { name: 'Dave Doctor hypothesis', kind: 'hypothesis', detail: 'Retry amplification is inferred, not load-tested.' },
+      { name: 'Dev Doctor hypothesis', kind: 'hypothesis', detail: 'Retry amplification is inferred, not load-tested.' },
     ],
     findings: [
       { kind: 'confirmed', text: 'Error messages cluster on pool "orders" timeouts.' },

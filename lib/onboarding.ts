@@ -50,7 +50,7 @@ export function readOnboardingProfile(
 
 export function productPathLabel(path: ProductPath, lang: 'en' | 'ar' = 'en'): string {
   if (path === 'dave_doctor') {
-    return lang === 'ar' ? 'ديف دكتور — للمطوّرين' : 'Dave Doctor — Developers'
+    return lang === 'ar' ? 'ديف دكتور — للمطوّرين' : 'Dev Doctor — Developers'
   }
   return lang === 'ar' ? 'وكلاء الأعمال' : 'Business Agents'
 }

@@ -69,7 +69,7 @@ export function PricingSection() {
         : {
             eyebrow: 'PRICING',
             title: 'Pick a product path, then a plan.',
-            body: 'Business Agents and Dave Doctor have different limits and connectors. Numbers below are proposed launch packaging.',
+            body: 'Business Agents and Dev Doctor have different limits and connectors. Numbers below are proposed launch packaging.',
             compare: 'Feature comparison',
             integrations: 'Integrations & what they mean',
             faq: 'FAQ',

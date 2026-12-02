@@ -219,7 +219,7 @@ export async function openFixPullRequest(opts: {
     await gh(`/repos/${fullName}/contents/${enc(change.path)}`, token, {
       method: 'PUT',
       body: JSON.stringify({
-        message: `fix: ${title}`.slice(0, 120) + `\n\nProposed by Dave Doctor (${change.path})`,
+        message: `fix: ${title}`.slice(0, 120) + `\n\nProposed by Dev Doctor (${change.path})`,
         content: Buffer.from(next, 'utf8').toString('base64'),
         sha: file.sha,
         branch,
