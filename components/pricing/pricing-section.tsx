@@ -33,6 +33,7 @@ export function PricingSection() {
   const [currency, setCurrency] = useState<Currency>('USD')
   const [openFaq, setOpenFaq] = useState<string | null>(null)
   const [coverageHours, setCoverageHours] = useState<number | 'manual'>(4)
+  const [showDetails, setShowDetails] = useState(false)
 
   const catalog = pricingConfig.products[product]
   const planOrder: PlanId[] = ['free', 'pro', 'plus', 'enterprise']
@@ -51,8 +52,10 @@ export function PricingSection() {
         ? {
             eyebrow: 'الأسعار',
             title: 'اختر المسار، ثم الخطة.',
-            body: 'وكلاء الأعمال وديف دكتور لهما حدود وتكاملات مختلفة. الأرقام أدناه باقات إطلاق مقترحة.',
+            body: 'Dev Business وDev Doctor لكل واحد فيهم حدود وتكاملات مختلفة. اختار المنتج وبعدين الخطة المناسبة.',
             compare: 'مقارنة الميزات',
+            showDetails: 'قارن كل الخطط',
+            hideDetails: 'إخفاء المقارنة',
             integrations: 'التكاملات وما تعنيه',
             faq: 'أسئلة شائعة',
             monthly: '/شهر',
@@ -69,8 +72,10 @@ export function PricingSection() {
         : {
             eyebrow: 'PRICING',
             title: 'Pick a product path, then a plan.',
-            body: 'Business Agents and Dev Doctor have different limits and connectors. Numbers below are proposed launch packaging.',
+            body: 'Dev Business and Dev Doctor have different limits and connectors. Choose a product, then the plan that fits.',
             compare: 'Feature comparison',
+            showDetails: 'Compare all plans',
+            hideDetails: 'Hide comparison',
             integrations: 'Integrations & what they mean',
             faq: 'FAQ',
             monthly: '/mo',
@@ -238,6 +243,15 @@ export function PricingSection() {
           </div>
         )}
 
+        <div className="mt-10 flex justify-center">
+          <button type="button" className="pricing-toggle" aria-expanded={showDetails} onClick={() => setShowDetails((v) => !v)}>
+            {showDetails ? ui.hideDetails : ui.showDetails}
+            <ChevronDown size={16} className={showDetails ? 'rotate-180' : ''} />
+          </button>
+        </div>
+
+        {showDetails && (
+        <>
         <div className="mt-14">
           <h3 className="text-xl font-semibold text-white">{ui.compare}</h3>
           <div className="pricing-table-wrap mt-5">
@@ -336,8 +350,10 @@ export function PricingSection() {
             })}
           </div>
         </div>
+        </>
+        )}
 
-        <p className="mt-8 text-xs text-slate-500">
+        <p className="mt-8 text-center text-xs text-slate-500">
           <L value={pricingConfig.billingNote} />
         </p>
       </div>

@@ -8,21 +8,21 @@ import type { PricingConfig } from './types'
 export const pricingConfig: PricingConfig = {
   version: '2026.04.launch-proposal',
   disclaimer: {
-    en: 'Proposed launch packaging. Quotas and prices are configurable defaults — not yet billed or enforced in the product backend.',
-    ar: 'باقات إطلاق مقترحة. الحصص والأسعار افتراضات قابلة للتعديل — غير مفوترة وغير مُنفَّذة في الباك اند بعد.',
+    en: 'Launch pricing. Plans and limits may be adjusted before paid billing opens.',
+    ar: 'أسعار الإطلاق. الخطط والحدود ممكن تتعدل قبل فتح الاشتراكات المدفوعة.',
   },
   currencyNote: {
-    en: 'EGP amounts are fixed illustrative display values, not live FX rates.',
-    ar: 'مبالغ الجنيه قيم عرض ثابتة توضيحية، وليست أسعار صرف حية.',
+    en: 'EGP prices are fixed local prices, not live exchange rates.',
+    ar: 'أسعار الجنيه أسعار محلية ثابتة، مش أسعار صرف لحظية.',
   },
   billingNote: {
-    en: 'Self-serve checkout and subscription enforcement are not implemented yet. CTAs open sign-up or documentation.',
-    ar: 'الدفع الذاتي وإنفاذ الاشتراك غير مطبّقين بعد. الأزرار تفتح التسجيل أو التوثيق.',
+    en: 'Start on the Free plan today. Paid plans open soon; contact us for early access or Enterprise terms.',
+    ar: 'ابدأ بالخطة المجانية النهارده. الخطط المدفوعة قريبًا، وتواصل معانا للوصول المبكر أو شروط Enterprise.',
   },
   products: {
     business: {
       id: 'business',
-      title: { en: 'Business Agents', ar: 'وكلاء الأعمال' },
+      title: { en: 'Dev Business', ar: 'Dev Business' },
       subtitle: {
         en: 'Customer conversations, knowledge, and workflow automation for startups and teams.',
         ar: 'محادثات العملاء والمعرفة وأتمتة المسارات للشركات والفرق.',
@@ -33,8 +33,8 @@ export const pricingConfig: PricingConfig = {
         ar: 'المحادثة = خيط عميل متصل واحد (وليست كل رسالة أو توكن). الحصة الشهرية تُعاد مع دورة الفوترة عند الإطلاق.',
       },
       enforcementNote: {
-        en: 'Limits shown for packaging clarity. No in-app quota enforcement exists yet.',
-        ar: 'الحدود للتوضيح التسويقي. لا يوجد إنفاذ حصص داخل المنتج بعد.',
+        en: 'Each connected account, page or number uses one channel slot on your plan.',
+        ar: 'كل حساب أو صفحة أو رقم مربوط بيستهلك خانة قناة واحدة من خطتك.',
       },
       plans: [
         {
@@ -277,15 +277,15 @@ export const pricingConfig: PricingConfig = {
         {
           id: 'whatsapp',
           name: { en: 'WhatsApp', ar: 'واتساب' },
-          status: 'planned',
+          status: 'available',
           plans: ['pro', 'plus', 'enterprise'],
           consumesConnectionSlot: true,
           access: 'read_write',
-          requiresThirdPartySubscription: true,
+          requiresThirdPartySubscription: false,
           requiresUserAuthorization: true,
           notes: {
-            en: 'Planned. Requires Meta/WhatsApp Business eligibility. One account = one channel.',
-            ar: 'مخطط. يتطلب أهلية واتساب للأعمال. حساب واحد = قناة واحدة.',
+            en: 'Connect by scanning a QR code from your dashboard. One number = one channel.',
+            ar: 'اربطه بمسح كود QR من لوحة التحكم. رقم واحد = قناة واحدة.',
           },
         },
         {
@@ -388,7 +388,7 @@ export const pricingConfig: PricingConfig = {
     },
     developer: {
       id: 'developer',
-      title: { en: 'Developer Agents — Dev Doctor', ar: 'وكلاء المطوّرين — ديف دكتور' },
+      title: { en: 'Dev Doctor', ar: 'Dev Doctor' },
       subtitle: {
         en: 'Incident investigation, code context, and approval-aware engineering workflows.',
         ar: 'تحقيق الحوادث وسياق الكود ومسارات هندسية بموافقة.',
@@ -399,8 +399,8 @@ export const pricingConfig: PricingConfig = {
         ar: 'تغطية المراقبة نافذة مجدولة لمراقبة الإشارات — وليست اتفاقية توفر 24/7 ولا ضمان رصد كل حادث.',
       },
       enforcementNote: {
-        en: 'Dev Doctor homepage demo is simulated. Live GitHub/monitoring connectors and quota enforcement are not in the backend yet.',
-        ar: 'ديمو ديف دكتور على الصفحة محاكى. موصلات GitHub/المراقبة وإنفاذ الحصص غير موجودة في الباك اند بعد.',
+        en: 'GitHub and Sentry connect today. More monitoring and deployment connectors are rolling out.',
+        ar: 'GitHub وSentry بيتربطوا من النهارده. وموصلات مراقبة ونشر تانية جاية.',
       },
       plans: [
         {
@@ -613,7 +613,7 @@ export const pricingConfig: PricingConfig = {
         {
           id: 'github',
           name: { en: 'GitHub', ar: 'GitHub' },
-          status: 'planned',
+          status: 'available',
           plans: ['free', 'pro', 'plus', 'enterprise'],
           consumesConnectionSlot: true,
           access: 'read_write',
@@ -646,8 +646,8 @@ export const pricingConfig: PricingConfig = {
         },
         {
           id: 'errors',
-          name: { en: 'Error monitoring', ar: 'مراقبة الأخطاء' },
-          status: 'planned',
+          name: { en: 'Error monitoring (Sentry)', ar: 'مراقبة الأخطاء (Sentry)' },
+          status: 'available',
           plans: ['pro', 'plus', 'enterprise'],
           consumesConnectionSlot: true,
           access: 'read',

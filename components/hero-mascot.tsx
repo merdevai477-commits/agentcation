@@ -82,7 +82,7 @@ export function HeroMascot() {
         </div>
       </div>
       <p className="hero-mascot__caption">
-        {lang === 'ar' ? 'وكيلك شغال — إحساس الديمو الحي' : 'Your agent at work — live simulation vibe'}
+        {lang === 'ar' ? 'وكيلك شغال 24/7 — حتى وانت نايم' : 'Your agent at work 24/7 — even while you sleep'}
       </p>
     </div>
   )

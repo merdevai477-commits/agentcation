@@ -6,8 +6,8 @@ import { I18nProvider, LangSwitch, useI18n } from '@/components/i18n'
 import { CONTACT_EMAIL, LEGAL_UPDATED, legalDocs, type LegalDocKey } from '@/lib/legal-copy'
 
 const LINKS = {
-  en: { privacy: 'Privacy Policy', deletion: 'Data Deletion', home: 'Home', updated: 'Last updated', contents: 'Contents' },
-  ar: { privacy: 'سياسة الخصوصية', deletion: 'حذف البيانات', home: 'الرئيسية', updated: 'آخر تحديث', contents: 'المحتويات' },
+  en: { privacy: 'Privacy Policy', terms: 'Terms', deletion: 'Data Deletion', home: 'Home', updated: 'Last updated', contents: 'Contents' },
+  ar: { privacy: 'سياسة الخصوصية', terms: 'الشروط', deletion: 'حذف البيانات', home: 'الرئيسية', updated: 'آخر تحديث', contents: 'المحتويات' },
 }
 
 function LegalBody({ doc }: { doc: LegalDocKey }) {
@@ -35,6 +35,9 @@ function LegalBody({ doc }: { doc: LegalDocKey }) {
           <nav className="flex items-center gap-4 text-sm">
             <a href="/privacy" className={doc === 'privacy' ? 'text-white' : 'text-slate-400 hover:text-white'}>
               {links.privacy}
+            </a>
+            <a href="/terms" className={doc === 'terms' ? 'text-white' : 'text-slate-400 hover:text-white'}>
+              {links.terms}
             </a>
             <a href="/data-deletion" className={doc === 'deletion' ? 'text-white' : 'text-slate-400 hover:text-white'}>
               {links.deletion}

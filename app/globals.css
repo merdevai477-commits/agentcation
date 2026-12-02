@@ -20,7 +20,7 @@ body { margin: 0; background: #000; color: var(--foreground); font-family: Arial
 .product-card:hover { border-color: rgba(255,255,255,.22); box-shadow: 0 18px 40px rgba(0,0,0,.25); }
 .product-card h3, h2 { color: white; letter-spacing: -.04em; }
 .product-card h3 { font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.05; font-weight: 600; }
-h2 { font-size: clamp(2.35rem, 5vw, 4.25rem); line-height: .98; font-weight: 600; }
+h2 { font-size: clamp(2rem, 3.6vw, 3.25rem); line-height: 1.08; font-weight: 600; }
 .eyebrow { margin: 0; color: #94a3b8; font-size: 11px; font-weight: 700; letter-spacing: .19em; }
 .step-card { min-height: 220px; border-top: 1px solid rgba(255,255,255,.15); padding-top: 18px; }
 .step-card h4 { color: white; font-size: 13px; letter-spacing: .15em; }
@@ -2548,7 +2548,7 @@ html[dir='rtl'] .site-nav a:after { transform-origin: right; }
 @media (max-width: 1023px) {
   .hero-stage { height: 280px; }
   .agent-console__log { height: min(42vh, 240px); }
-  h2 { font-size: clamp(1.8rem, 8vw, 3rem); }
+  h2 { font-size: clamp(1.75rem, 6.5vw, 2.5rem); }
   .hero-grid { overflow-x: clip; }
   #agent-demo,
   .agent-demo-shell { max-width: 100%; }
@@ -6046,3 +6046,58 @@ html[data-bzTheme='light'] .bz-card__meta { color: #64748b; }
   .bz-cz-split { grid-template-columns: 1fr; }
   .bz-cz-detail { position: static; }
 }
+
+/* ---------- Marketing home ---------- */
+.hero-trust { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: #94a3b8; }
+.hero-trust li { display: inline-flex; align-items: center; gap: 6px; }
+
+.brand-strip { border-block: 1px solid rgba(255,255,255,.08); padding: 28px 0; text-align: center; }
+.brand-strip__label { margin: 0 0 20px; font-size: 12px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #64748b; }
+.brand-strip__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 34px; margin: 0; padding: 0; list-style: none; }
+.brand-strip__item { display: inline-flex; align-items: center; gap: 9px; color: #7c8798; font-size: 14px; font-weight: 600; transition: color .25s ease; }
+.brand-strip__item svg { width: 20px; height: 20px; fill: currentColor; }
+.brand-strip__item:hover { color: var(--brand); }
+
+.stats-band { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid rgba(255,255,255,.08); border-radius: 18px; background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); }
+.stats-band__item { display: flex; flex-direction: column-reverse; gap: 6px; padding: 24px 26px; border-inline-start: 1px solid rgba(255,255,255,.08); }
+.stats-band__item:first-child { border-inline-start: 0; }
+.stats-band dd { margin: 0; font-size: clamp(1.8rem, 3vw, 2.4rem); font-weight: 600; letter-spacing: -.03em; color: white; }
+.stats-band dt { font-size: 13px; color: #94a3b8; }
+@media (max-width: 767px) {
+  .stats-band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-band__item:nth-child(3) { border-inline-start: 0; }
+  .stats-band__item:nth-child(n+3) { border-top: 1px solid rgba(255,255,255,.08); }
+  .stats-band__item { padding: 18px; }
+}
+
+.section-alt { border-block: 1px solid rgba(255,255,255,.08); background: linear-gradient(180deg, #05080f 0%, #070b14 50%, #05080f 100%); }
+.section-glow { position: relative; border-block: 1px solid rgba(255,255,255,.08); background: radial-gradient(ellipse 60% 50% at 15% 0%, rgba(14,165,233,.12), transparent 70%), #03050a; }
+
+.pso-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.pso-card { border: 1px solid rgba(255,255,255,.08); border-radius: 14px; background: rgba(0,0,0,.35); padding: 18px; }
+.pso-card.is-result { border-color: rgba(52,211,153,.3); background: rgba(16,185,129,.06); }
+.pso-card__label { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #7dd3fc; }
+.pso-card.is-result .pso-card__label { color: #6ee7b7; }
+.pso-card p { margin: 10px 0 0; font-size: 14px; line-height: 1.6; color: #cbd5e1; }
+@media (max-width: 767px) { .pso-grid { grid-template-columns: 1fr; } }
+
+.security-card { border: 1px solid rgba(255,255,255,.08); border-radius: 16px; background: linear-gradient(160deg, rgba(255,255,255,.045), rgba(255,255,255,.01)); padding: 22px; transition: border-color .3s ease; }
+.security-card:hover { border-color: rgba(56,189,248,.35); }
+.security-card__icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid rgba(56,189,248,.25); border-radius: 10px; background: rgba(14,165,233,.1); color: #7dd3fc; }
+.security-card h3 { margin: 18px 0 0; font-size: 15px; font-weight: 600; color: white; }
+.security-card p { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: #94a3b8; }
+
+.faq-list { display: flex; flex-direction: column; gap: 10px; }
+.faq-item { border: 1px solid rgba(255,255,255,.08); border-radius: 14px; background: rgba(255,255,255,.02); transition: border-color .25s ease; }
+.faq-item[open] { border-color: rgba(56,189,248,.3); }
+.faq-item summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; cursor: pointer; list-style: none; font-size: 15px; font-weight: 600; color: white; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary svg { flex-shrink: 0; color: #64748b; transition: transform .25s ease; }
+.faq-item[open] summary svg { transform: rotate(180deg); }
+.faq-item p { margin: 0; padding: 0 20px 18px; font-size: 14px; line-height: 1.7; color: #94a3b8; }
+
+.pricing-toggle { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(56,189,248,.3); border-radius: 999px; background: rgba(14,165,233,.08); padding: 10px 20px; font-size: 14px; font-weight: 600; color: #bae6fd; transition: background .25s ease, border-color .25s ease; }
+.pricing-toggle:hover { border-color: rgba(56,189,248,.6); background: rgba(14,165,233,.16); }
+.pricing-toggle svg { transition: transform .25s ease; }
+
+.cta-panel { position: relative; overflow: hidden; border: 1px solid rgba(56,189,248,.22); border-radius: 28px; padding: clamp(44px, 7vw, 80px) 24px; background: radial-gradient(ellipse 70% 80% at 50% 0%, rgba(14,165,233,.2), transparent 70%), linear-gradient(180deg, #071121, #03060c); }

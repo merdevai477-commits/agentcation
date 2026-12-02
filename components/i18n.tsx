@@ -15,7 +15,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>('en')
 
   useEffect(() => {
-    const saved = window.localStorage.getItem('ag-lang')
+    const requested = new URLSearchParams(window.location.search).get('lang')
+    const saved = requested === 'ar' || requested === 'en' ? requested : window.localStorage.getItem('ag-lang')
     if (saved === 'ar' || saved === 'en') setLangState(saved)
   }, [])
 

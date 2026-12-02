@@ -26,10 +26,31 @@ const plexMono = IBM_Plex_Mono({
   display: 'swap',
 })
 
+const siteUrl = process.env.APP_URL || 'https://agintication.com'
+const siteDescription =
+  'AI agents that answer your customers on WhatsApp, Instagram and Messenger, and turn production errors into reviewed pull requests. Arabic and English.'
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: 'Agentication — Get. Integrate. Grow.',
-  description: 'Build specialized AI agents that connect to your tools, understand your context, and automate real work.',
+  description: siteDescription,
   applicationName: 'Agentication',
+  keywords: ['AI agents', 'WhatsApp AI', 'customer support automation', 'AI incident response', 'Sentry', 'GitHub', 'وكلاء ذكاء اصطناعي', 'رد آلي واتساب'],
+  openGraph: {
+    type: 'website',
+    siteName: 'Agentication',
+    url: '/',
+    title: 'Agentication — AI agents for customer chat and engineering',
+    description: siteDescription,
+    locale: 'en_US',
+    alternateLocale: ['ar_EG'],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Agentication — AI agents for customer chat and engineering',
+    description: siteDescription,
+  },
+  robots: { index: true, follow: true },
   icons: {
     icon: [
       { url: '/logo.svg', type: 'image/svg+xml' },

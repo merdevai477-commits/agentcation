@@ -329,9 +329,156 @@ const deletionAr: LegalDoc = {
   ],
 }
 
+const termsEn: LegalDoc = {
+  title: 'Terms of Service',
+  intro:
+    'These terms govern your use of the Agentication website, dashboard and AI agents (Dev Business and Dev Doctor). By creating an account or using the service you agree to them.',
+  sections: [
+    {
+      id: 'service',
+      title: '1. The service',
+      paragraphs: [
+        'Agentication provides AI agents that reply to your customers on connected messaging channels and help your engineering team investigate errors and propose code fixes. Features may change as we improve the product.',
+      ],
+    },
+    {
+      id: 'account',
+      title: '2. Your account',
+      bullets: [
+        'You must provide accurate information and keep your sign-in credentials secure.',
+        'You are responsible for activity under your account and for the team members you invite.',
+        'You must be authorized to act for the business you register and for any channel, page, repository or project you connect.',
+      ],
+    },
+    {
+      id: 'use',
+      title: '3. Acceptable use',
+      bullets: [
+        'Do not use the service to send spam, unlawful content or messages your customers have not agreed to receive.',
+        'Follow the policies of each connected platform, including the WhatsApp, Meta, GitHub and Sentry terms.',
+        'Do not attempt to break, overload, reverse engineer or bypass the security of the service.',
+      ],
+    },
+    {
+      id: 'ai',
+      title: '4. AI output and approvals',
+      paragraphs: [
+        'AI agents can make mistakes. You are responsible for reviewing the information you give the agent and the replies and code changes it produces. Dev Doctor only opens pull requests after you approve a proposed fix, and you decide whether to merge or deploy it.',
+      ],
+    },
+    {
+      id: 'content',
+      title: '5. Your content',
+      paragraphs: [
+        'You keep ownership of your business information, conversations and code. You give us permission to process that content only to provide and secure the service, as described in our Privacy Policy.',
+      ],
+    },
+    {
+      id: 'plans',
+      title: '6. Plans and payment',
+      paragraphs: [
+        'Free and paid plans are described on our pricing page. Paid plans, limits and prices will be shown before you subscribe, and you can cancel at any time. Some integrations may require separate fees from third-party providers.',
+      ],
+    },
+    {
+      id: 'termination',
+      title: '7. Suspension and termination',
+      paragraphs: [
+        'You can stop using the service and request deletion of your data at any time. We may suspend accounts that break these terms or put the service or other users at risk.',
+      ],
+    },
+    {
+      id: 'liability',
+      title: '8. Disclaimers and liability',
+      paragraphs: [
+        'The service is provided "as is". To the extent permitted by law, we are not liable for indirect or consequential losses, lost profits or data, and our total liability is limited to the amount you paid us in the 12 months before the claim.',
+      ],
+    },
+    {
+      id: 'changes',
+      title: '9. Changes to these terms',
+      paragraphs: [`We may update these terms. If changes are significant we will notify you by email or in the dashboard. Questions? Email ${CONTACT_EMAIL}.`],
+    },
+  ],
+}
+
+const termsAr: LegalDoc = {
+  title: 'شروط الاستخدام',
+  intro:
+    'الشروط دي بتنظّم استخدامك لموقع Agentication ولوحة التحكم ووكلاء الذكاء الاصطناعي (Dev Business وDev Doctor). لما تعمل حساب أو تستخدم الخدمة، يبقى إنت موافق عليها.',
+  sections: [
+    {
+      id: 'service',
+      title: '1. الخدمة',
+      paragraphs: [
+        'Agentication بتقدّم وكلاء ذكاء اصطناعي بيردوا على عملائك في قنوات المراسلة المربوطة، وبيساعدوا فريقك الهندسي يحقق في الأخطاء ويقترح إصلاحات للكود. المميزات ممكن تتغير وإحنا بنطوّر المنتج.',
+      ],
+    },
+    {
+      id: 'account',
+      title: '2. حسابك',
+      bullets: [
+        'لازم تدخل بيانات صحيحة وتحافظ على بيانات الدخول بتاعتك.',
+        'إنت مسؤول عن أي نشاط على حسابك وعن أعضاء الفريق اللي بتدعوهم.',
+        'لازم تكون مخوّل تتصرف باسم البيزنس اللي بتسجله، وباسم أي قناة أو صفحة أو مستودع أو مشروع بتربطه.',
+      ],
+    },
+    {
+      id: 'use',
+      title: '3. الاستخدام المسموح',
+      bullets: [
+        'ما تستخدمش الخدمة لإرسال سبام أو محتوى مخالف للقانون أو رسائل عملاؤك ما وافقوش يستقبلوها.',
+        'التزم بسياسات كل منصة مربوطة، ومنها شروط واتساب وMeta وGitHub وSentry.',
+        'ما تحاولش تعطّل الخدمة أو تضغط عليها أو تفك شفرتها أو تتخطى حمايتها.',
+      ],
+    },
+    {
+      id: 'ai',
+      title: '4. ردود الذكاء الاصطناعي والموافقات',
+      paragraphs: [
+        'وكلاء الذكاء الاصطناعي ممكن يغلطوا. إنت مسؤول تراجع المعلومات اللي بتديها للوكيل والردود وتغييرات الكود اللي بيطلّعها. Dev Doctor مش بيفتح Pull Request غير بعد ما توافق على الإصلاح المقترح، وإنت اللي بتقرر تدمجه أو تنشره.',
+      ],
+    },
+    {
+      id: 'content',
+      title: '5. المحتوى بتاعك',
+      paragraphs: [
+        'بيانات البيزنس والمحادثات والكود بتفضل ملكك. وإنت بتدينا إذن نعالج المحتوى ده بس عشان نقدّم الخدمة ونأمّنها، زي ما هو موضح في سياسة الخصوصية.',
+      ],
+    },
+    {
+      id: 'plans',
+      title: '6. الخطط والدفع',
+      paragraphs: [
+        'الخطط المجانية والمدفوعة موضحة في صفحة الأسعار. أسعار وحدود الخطط المدفوعة هتظهرلك قبل ما تشترك، وتقدر تلغي في أي وقت. بعض التكاملات ممكن تحتاج رسوم منفصلة من مزوّدين خارجيين.',
+      ],
+    },
+    {
+      id: 'termination',
+      title: '7. الإيقاف وإنهاء الحساب',
+      paragraphs: [
+        'تقدر توقف استخدام الخدمة وتطلب مسح بياناتك في أي وقت. وإحنا ممكن نوقف أي حساب بيخالف الشروط دي أو بيعرّض الخدمة أو المستخدمين التانيين للخطر.',
+      ],
+    },
+    {
+      id: 'liability',
+      title: '8. إخلاء المسؤولية',
+      paragraphs: [
+        'الخدمة متقدّمة "كما هي". وفي حدود ما يسمح بيه القانون، إحنا مش مسؤولين عن أي خسائر غير مباشرة أو أرباح أو بيانات ضايعة، وأقصى مسؤولية علينا هي المبلغ اللي دفعته لينا في آخر 12 شهر قبل المطالبة.',
+      ],
+    },
+    {
+      id: 'changes',
+      title: '9. تعديل الشروط',
+      paragraphs: [`ممكن نحدّث الشروط دي. ولو التغيير كبير هنبلّغك بالإيميل أو في لوحة التحكم. عندك سؤال؟ ابعت على ${CONTACT_EMAIL}.`],
+    },
+  ],
+}
+
 export const legalDocs = {
   privacy: { en: privacyEn, ar: privacyAr },
   deletion: { en: deletionEn, ar: deletionAr },
+  terms: { en: termsEn, ar: termsAr },
 } satisfies Record<string, Record<Lang, LegalDoc>>
 
 export type LegalDocKey = keyof typeof legalDocs
