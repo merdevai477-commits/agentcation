@@ -6096,6 +6096,18 @@ html[data-bzTheme='light'] .bz-card__meta { color: #64748b; }
 .faq-item[open] summary svg { transform: rotate(180deg); }
 .faq-item p { margin: 0; padding: 0 20px 18px; font-size: 14px; line-height: 1.7; color: #94a3b8; }
 
+.how-steps { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.how-step { position: relative; display: flex; flex-direction: column; border: 1px solid rgba(255,255,255,.08); border-radius: 18px; background: linear-gradient(165deg, rgba(255,255,255,.05), rgba(255,255,255,.012)); padding: 24px 22px 26px; transition: border-color .3s ease, transform .3s ease, box-shadow .3s ease; }
+.how-step:hover { border-color: rgba(56,189,248,.35); transform: translateY(-3px); box-shadow: 0 18px 40px rgba(0,0,0,.35); }
+.how-step__head { display: flex; align-items: center; justify-content: space-between; }
+.how-step__icon { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid rgba(56,189,248,.3); border-radius: 12px; background: rgba(14,165,233,.1); color: #7dd3fc; }
+.how-step__num { font-family: var(--font-plex-mono), monospace; font-size: 13px; font-weight: 500; letter-spacing: .08em; color: #475569; }
+.how-step:hover .how-step__num { color: #7dd3fc; }
+.how-step h3 { margin: 26px 0 0; font-size: 17px; font-weight: 600; color: white; letter-spacing: 0; }
+.how-step p { margin: 10px 0 0; font-size: 14px; line-height: 1.7; color: #94a3b8; }
+@media (max-width: 1023px) { .how-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .how-steps { grid-template-columns: 1fr; } }
+
 .pricing-toggle { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(56,189,248,.3); border-radius: 999px; background: rgba(14,165,233,.08); padding: 10px 20px; font-size: 14px; font-weight: 600; color: #bae6fd; transition: background .25s ease, border-color .25s ease; }
 .pricing-toggle:hover { border-color: rgba(56,189,248,.6); background: rgba(14,165,233,.16); }
 .pricing-toggle svg { transition: transform .25s ease; }

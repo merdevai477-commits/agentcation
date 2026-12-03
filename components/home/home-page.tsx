@@ -296,24 +296,24 @@ function Home() {
 
         <section id="how-it-works" className="mx-auto max-w-7xl px-4 py-16 sm:px-5 sm:py-24 lg:px-8 lg:py-28">
           <SectionHead icon={Zap} eyebrow={t.howEyebrow} title={t.howTitle} body={t.howBody} />
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <ol className="how-steps">
             {t.steps.map(([num, title, desc], i) => {
               const Icon = stepIcons[i]
               return (
-                <div key={num} className="step-card">
-                  <span className="text-xs text-slate-400">{num}</span>
-                  <div className="my-8 flex items-center">
-                    <span className="grid size-10 place-items-center rounded-lg border border-sky-500/25 bg-sky-500/10 text-sky-300">
-                      <Icon size={17} />
+                <li key={num} className="how-step" data-reveal>
+                  <div className="how-step__head">
+                    <span className="how-step__icon">
+                      <Icon size={18} />
                     </span>
+                    <span className="how-step__num">{num}</span>
                   </div>
-                  <h4>{title}</h4>
-                  <p className="mt-3 text-sm leading-6 text-slate-400">{desc}</p>
-                </div>
+                  <h3>{title}</h3>
+                  <p>{desc}</p>
+                </li>
               )
             })}
-          </div>
-          <div className="mt-10 flex flex-wrap gap-3 text-xs">
+          </ol>
+          <div className="mt-8 flex flex-wrap gap-3 text-xs">
             {t.chips.map((chip) => (
               <span key={chip} className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/25 px-3 py-2 text-sky-200">
                 <ShieldCheck size={12} className="text-sky-400" />
