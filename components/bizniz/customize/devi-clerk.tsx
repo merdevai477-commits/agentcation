@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth, useUser } from '@clerk/nextjs'
-import { MessageCircle, Send, Sparkles, X } from 'lucide-react'
-import { sendTrainerMessage, type BusinessStory } from '@/lib/bizniz/api'
+import { Loader2, MessageCircle, Send, Sparkles, Trash2, X } from 'lucide-react'
+import { fetchBusinessStory, saveBusinessStory, sendTrainerMessage, type BusinessStory } from '@/lib/bizniz/api'
+import { removeLearned, type LearnedItem } from '@/lib/bizniz/learned'
 import { customizeCopy } from '@/lib/bizniz/customize-copy'
 import type { Lang } from '@/lib/copy'
 import { cn } from '@/lib/utils'
@@ -14,7 +15,43 @@ type Props = {
   onSaved?: (story: BusinessStory) => void
 }
 
-type Bubble = { id: string; role: 'user' | 'assistant'; text: string }
+type Bubble = { id: string; role: 'user' | 'assistant'; text: string; learned?: LearnedItem[] }
+
+const KIND_LABEL: Record<Lang, Record<string, string>> = {
+  ar: {
+    service: 'خدمة',
+    doNot: 'ممنوع',
+    sample: 'أسلوب',
+    faq: 'سؤال شائع',
+    example: 'مثال تدريب',
+    businessName: 'اسم النشاط',
+    hours: 'المواعيد',
+    pricingNotes: 'الأسعار',
+    agentPrompt: 'التعليمات الكاملة',
+  },
+  en: {
+    service: 'Service',
+    doNot: 'Never do',
+    sample: 'Style',
+    faq: 'FAQ',
+    example: 'Example',
+    businessName: 'Business name',
+    hours: 'Hours',
+    pricingNotes: 'Prices',
+    agentPrompt: 'Full instructions',
+  },
+}
+
+function learnedText(item: LearnedItem) {
+  switch (item.kind) {
+    case 'faq':
+      return `${item.q} ← ${item.a}`
+    case 'example':
+      return `${item.customer} ← ${item.reply}`
+    default:
+      return item.value
+  }
+}
 
 function welcomeFor(lang: Lang, firstName: string) {
   if (lang === 'ar') {
@@ -36,6 +73,7 @@ export function DeviClerk({ lang, onFiled, onSaved }: Props) {
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [messages, setMessages] = useState<Bubble[]>([])
+  const [removing, setRemoving] = useState<string | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
   const tokenFn = useCallback(() => getToken(), [getToken])
 
@@ -68,9 +106,8 @@ export function DeviClerk({ lang, onFiled, onSaved }: Props) {
         {
           id: `a-${Date.now()}`,
           role: 'assistant',
-          text: res.saved
-            ? `${res.reply}\n\n✓ تم حفظ بيانات التدريب في قصة البيزنز.`
-            : res.reply,
+          text: res.reply,
+          learned: res.saved ? res.learned || [] : undefined,
         },
       ])
     } catch (err) {
@@ -84,6 +121,25 @@ export function DeviClerk({ lang, onFiled, onSaved }: Props) {
       ])
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function removeItem(bubbleId: string, index: number, item: LearnedItem) {
+    const key = `${bubbleId}:${index}`
+    setRemoving(key)
+    try {
+      const current = await fetchBusinessStory(tokenFn)
+      const saved = await saveBusinessStory(tokenFn, removeLearned(current, item))
+      onSaved?.(saved)
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === bubbleId ? { ...m, learned: m.learned?.filter((_, i) => i !== index) } : m,
+        ),
+      )
+    } catch (err) {
+      window.alert((err as Error).message)
+    } finally {
+      setRemoving(null)
     }
   }
 
@@ -121,6 +177,27 @@ export function DeviClerk({ lang, onFiled, onSaved }: Props) {
                 )}
               >
                 {m.text}
+                {m.learned ? (
+                  <div className="bz-devi__learned">
+                    <p>{m.learned.length ? (lang === 'ar' ? 'اتحفظ — تقدر تمسح أي حاجة مش عايز الإيجنت يرد بيها:' : 'Saved. Delete anything you don’t want the agent to use:') : lang === 'ar' ? 'مفيش بيانات اتحفظت من الرسالة دي.' : 'Nothing is saved from this message.'}</p>
+                    {m.learned.map((item, i) => (
+                      <div key={i} className="bz-devi__learned-item">
+                        <span className="bz-devi__learned-kind">
+                          {KIND_LABEL[lang][item.kind === 'field' ? item.field : item.kind]}
+                        </span>
+                        <span className="bz-devi__learned-text">{learnedText(item)}</span>
+                        <button
+                          type="button"
+                          aria-label={lang === 'ar' ? 'امسح' : 'Delete'}
+                          disabled={removing !== null}
+                          onClick={() => void removeItem(m.id, i, item)}
+                        >
+                          {removing === `${m.id}:${i}` ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             ))}
             {busy ? (

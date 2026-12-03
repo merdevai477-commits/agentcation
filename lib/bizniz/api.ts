@@ -1,4 +1,5 @@
 import { DEFAULT_AGENT_SETTINGS, type AgentSettings, type TrainingExample } from './agent-settings'
+import type { LearnedItem } from './learned'
 
 /** Same-origin Next.js API — no separate backend URL (fixes Failed to fetch on production). */
 const API_BASE = ''
@@ -299,6 +300,7 @@ export async function sendTrainerMessage(
     reply: string
     story: BusinessStory
     saved: boolean
+    learned?: LearnedItem[]
     userId: string
   }>('/api/bizniz/trainer/chat', getToken, {
     method: 'POST',

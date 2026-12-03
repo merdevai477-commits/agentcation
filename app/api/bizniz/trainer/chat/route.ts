@@ -1,3 +1,4 @@
+import { diffLearned } from '@/lib/bizniz/learned'
 import { currentUser } from '@clerk/nextjs/server'
 import { prisma } from '@/lib/server/prisma'
 import { chatCompletion } from '@/lib/server/openrouter'
@@ -77,6 +78,7 @@ export async function POST(req: Request) {
       const ar = /[\u0600-\u06FF]/.test(message)
       return Response.json({
         success: true,
+        learned: diffLearned(current, next),
         reply: ar
           ? `تم يا ${first} ✅ حفظت البرومبت كامل (${message.length.toLocaleString()} حرف) كتعليمات ملزمة لردود واتساب. من دلوقتي أي عميل يسأل، الموديل هيلتزم بهوية البيزنس اللي كتبتها — مش هيخترع نشاط تاني.`
           : `Done, ${first}. Saved your full prompt (${message.length.toLocaleString()} chars) as the WhatsApp agent instructions. Customer replies will follow it literally.`,
@@ -215,6 +217,7 @@ export async function POST(req: Request) {
     return Response.json({
       success: true,
       reply,
+      learned: diffLearned(current, next),
       story: normalizeStory(saved.payload),
       saved: true,
       userId,

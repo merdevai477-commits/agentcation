@@ -680,16 +680,21 @@ export function AgentStudio({ lang, externalStory }: { lang: Lang; externalStory
 
   const dirty = useMemo(() => JSON.stringify(story) !== savedJson, [story, savedJson])
 
-  const set = <K extends keyof BusinessStory>(key: K, value: BusinessStory[K]) =>
-    setStory((s) => ({ ...s, [key]: value }))
+  const set = <K extends keyof BusinessStory>(key: K, value: BusinessStory[K]) => {
+    const prev = story[key]
+    const next = { ...story, [key]: value }
+    setStory(next)
+    // Deleting trained data takes effect on live replies right away.
+    if (Array.isArray(prev) && Array.isArray(value) && value.length < prev.length) void save(next)
+  }
   const setOpt = <K extends keyof AgentSettings>(key: K, value: AgentSettings[K]) =>
     setStory((s) => ({ ...s, settings: { ...s.settings, [key]: value } }))
 
-  const save = async () => {
+  const save = async (target: BusinessStory = story) => {
     setSaving(true)
     setNotice(null)
     try {
-      adopt(await saveBusinessStory(tokenFn, story))
+      adopt(await saveBusinessStory(tokenFn, target))
       setNotice(t.saved)
     } catch (err) {
       setNotice((err as Error).message)
@@ -947,7 +952,11 @@ export function AgentStudio({ lang, externalStory }: { lang: Lang; externalStory
                       type="button"
                       className="bz-studio-textbtn"
                       disabled={!story.agentPrompt}
-                      onClick={() => set('agentPrompt', '')}
+                      onClick={() => {
+                        const next = { ...story, agentPrompt: '' }
+                        setStory(next)
+                        void save(next)
+                      }}
                     >
                       <Trash2 size={13} />
                       {t.clearPrompt}
