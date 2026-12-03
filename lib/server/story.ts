@@ -1,10 +1,42 @@
 import { DEFAULT_STORY } from './org'
+import {
+  normalizeAgentSettings,
+  normalizeExamples,
+  type AgentSettings,
+  type TrainingExample,
+} from '@/lib/bizniz/agent-settings'
 
 export type Story = typeof DEFAULT_STORY & {
   ownerName?: string
   replyLanguage?: string
   /** Full freeform agent instructions — used as primary WhatsApp system prompt */
   agentPrompt?: string
+  settings: AgentSettings
+  examples: TrainingExample[]
+}
+
+function uniqueStrings(values: string[]) {
+  return [...new Set(values.map((v) => v.trim()).filter(Boolean))]
+}
+
+function uniqueFaqs(faqs: { q: string; a: string }[]) {
+  const seen = new Set<string>()
+  return faqs.filter((f) => {
+    const key = f.q.trim().toLowerCase()
+    if (!key || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+function uniqueExamples(examples: TrainingExample[]) {
+  const seen = new Set<string>()
+  return examples.filter((e) => {
+    const key = `${e.customer.toLowerCase()}→${e.reply.toLowerCase()}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 export function normalizeStory(input: unknown): Story {
@@ -16,40 +48,51 @@ export function normalizeStory(input: unknown): Story {
     businessName: String(base.businessName || ''),
     dialect: String(base.dialect || 'egyptian_colloquial'),
     tone: String(base.tone || 'friendly_support'),
-    services: Array.isArray(base.services) ? base.services.map(String) : [],
+    services: Array.isArray(base.services) ? uniqueStrings(base.services.map(String)) : [],
     hours: String(base.hours || ''),
     pricingNotes: String(base.pricingNotes || ''),
     faqs: Array.isArray(base.faqs)
-      ? (base.faqs as { q?: string; a?: string }[])
-          .map((f) => ({ q: String(f?.q || ''), a: String(f?.a || '') }))
-          .filter((f) => f.q || f.a)
+      ? uniqueFaqs(
+          (base.faqs as { q?: string; a?: string }[])
+            .map((f) => ({ q: String(f?.q || '').trim(), a: String(f?.a || '').trim() }))
+            .filter((f) => f.q || f.a),
+        )
       : [],
-    doNot: Array.isArray(base.doNot) ? base.doNot.map(String) : [],
-    sampleReplies: Array.isArray(base.sampleReplies) ? base.sampleReplies.map(String) : [],
+    doNot: Array.isArray(base.doNot) ? uniqueStrings(base.doNot.map(String)) : [],
+    sampleReplies: Array.isArray(base.sampleReplies) ? uniqueStrings(base.sampleReplies.map(String)) : [],
     ownerName: String((base as { ownerName?: string }).ownerName || ''),
     replyLanguage: String((base as { replyLanguage?: string }).replyLanguage || ''),
     agentPrompt: String((base as { agentPrompt?: string }).agentPrompt || ''),
+    settings: normalizeAgentSettings((base as { settings?: unknown }).settings),
+    examples: uniqueExamples(normalizeExamples((base as { examples?: unknown }).examples)),
   }
 }
 
+/** Apply a partial update from the trainer. List fields are appended (deduplicated), scalars replaced. */
 export function mergeStory(current: Story, patch: Partial<Story>): Story {
-  return {
-    ...current,
-    ...Object.fromEntries(
-      Object.entries(patch).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+  const scalars = Object.fromEntries(
+    Object.entries(patch).filter(
+      ([k, v]) =>
+        typeof v === 'string' && v.trim() && !['agentPrompt'].includes(k),
     ),
-    services: patch.services?.length ? patch.services : current.services,
+  )
+  return normalizeStory({
+    ...current,
+    ...scalars,
+    services: patch.services?.length ? [...current.services, ...patch.services] : current.services,
     faqs: patch.faqs?.length ? [...current.faqs, ...patch.faqs] : current.faqs,
-    doNot: patch.doNot?.length ? [...new Set([...current.doNot, ...patch.doNot])] : current.doNot,
+    doNot: patch.doNot?.length ? [...current.doNot, ...patch.doNot] : current.doNot,
     sampleReplies: patch.sampleReplies?.length
       ? [...current.sampleReplies, ...patch.sampleReplies]
       : current.sampleReplies,
+    examples: patch.examples?.length ? [...current.examples, ...patch.examples] : current.examples,
+    settings: patch.settings ? { ...current.settings, ...patch.settings } : current.settings,
     // Full prompt always replaces when provided (never concatenate huge duplicates)
     agentPrompt:
       typeof patch.agentPrompt === 'string' && patch.agentPrompt.trim()
         ? patch.agentPrompt.trim()
         : current.agentPrompt || '',
-  } as Story
+  })
 }
 
 /** Owner pasted a full customer-service prompt (not a short chat note). */

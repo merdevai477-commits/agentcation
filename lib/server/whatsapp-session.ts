@@ -123,11 +123,10 @@ function hasSavedCreds(userId: string) {
 
 function isDurableSessionsDir(dir: string) {
   const normalized = path.resolve(dir).replace(/\\/g, '/')
-  return (
-    normalized.startsWith('/data') ||
-    Boolean(process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim()) ||
-    Boolean(process.env.WHATSAPP_SESSIONS_DIR?.trim())
-  )
+  const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim()
+  if (volume) return normalized.startsWith(path.resolve(volume).replace(/\\/g, '/'))
+  // Without a Railway volume only a local (non-Railway) disk survives restarts.
+  return !process.env.RAILWAY_ENVIRONMENT && Boolean(process.env.WHATSAPP_SESSIONS_DIR?.trim())
 }
 
 function getRuntime(userId: string) {
@@ -416,7 +415,12 @@ export async function startSession(userId: string, organizationId: string) {
 
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
       for (const msg of messages) {
-        if (!msg.message) continue
+        if (!msg.message) {
+          if (msg.messageStubType && !msg.key.fromMe) {
+            console.warn('[whatsapp] undecryptable message', { userId, stub: msg.messageStubType })
+          }
+          continue
+        }
         const remoteJid = msg.key.remoteJid
         if (!remoteJid || remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') continue
         if (remoteJid.endsWith('@newsletter') || remoteJid.endsWith('@broadcast')) continue

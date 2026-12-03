@@ -104,7 +104,9 @@ export async function POST(req: Request) {
       '',
       '## What to extract into Business Story',
       'businessName, ownerName, dialect, replyLanguage, tone, services[], hours, pricingNotes,',
-      'faqs[{q,a}], doNot[], sampleReplies[], agentPrompt.',
+      'faqs[{q,a}], doNot[], sampleReplies[], examples[{customer,reply}], agentPrompt.',
+      '- When the owner teaches "if a customer says X, reply Y", save it as examples[{customer:"X",reply:"Y"}].',
+      '- Only include NEW items in list fields; never repeat items that already exist in the current story.',
       '',
       '## agentPrompt (critical)',
       '- If the owner pastes a long customer-service prompt / identity / rules for WhatsApp,',
@@ -117,7 +119,7 @@ export async function POST(req: Request) {
       '1) Short natural reply to the owner in their language.',
       '2) If the story should update, append ONLY this fenced block at the end:',
       '```story',
-      '{"businessName":"","ownerName":"","dialect":"","replyLanguage":"","tone":"","services":[],"hours":"","pricingNotes":"","faqs":[{"q":"","a":""}],"doNot":[],"sampleReplies":[],"agentPrompt":""}',
+      '{"businessName":"","ownerName":"","dialect":"","replyLanguage":"","tone":"","services":[],"hours":"","pricingNotes":"","faqs":[{"q":"","a":""}],"doNot":[],"sampleReplies":[],"examples":[{"customer":"","reply":""}],"agentPrompt":""}',
       '```',
       'Omit empty fields inside the JSON when possible. Never truncate agentPrompt.',
       '',
@@ -185,15 +187,22 @@ export async function POST(req: Request) {
       }
     }
 
-    // If Devi forgot agentPrompt but the user message itself is instructional enough, keep prior
-    const next = mergeStory(
-      current,
-      normalizeStory({
-        ...current,
-        ...patch,
-        ownerName: patch.ownerName || current.ownerName || owner.name,
-      }),
-    )
+    const lists = normalizeStory(patch)
+    const scalarKeys = ['businessName', 'ownerName', 'dialect', 'replyLanguage', 'tone', 'hours', 'pricingNotes', 'agentPrompt'] as const
+    const scalars = Object.fromEntries(
+      scalarKeys
+        .map((k) => [k, (patch as Record<string, unknown>)[k]])
+        .filter(([, v]) => typeof v === 'string' && v.trim()),
+    ) as Partial<Story>
+    const next = mergeStory(current, {
+      ...scalars,
+      ownerName: scalars.ownerName || current.ownerName || owner.name,
+      services: lists.services,
+      faqs: lists.faqs,
+      doNot: lists.doNot,
+      sampleReplies: lists.sampleReplies,
+      examples: lists.examples,
+    })
     const saved = await persistStory(userId, organizationId, next)
 
     if (!reply) {

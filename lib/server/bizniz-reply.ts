@@ -1,6 +1,6 @@
 import { prisma } from './prisma'
-import { chatCompletion, buildSystemPrompt } from './openrouter'
-import { DEFAULT_STORY } from './org'
+import { chatCompletion, buildSystemPrompt, replyTokenBudget } from './openrouter'
+import { normalizeStory } from './story'
 
 /** After the owner replies by hand, the AI stays quiet in that chat for this long. */
 export const HUMAN_TAKEOVER_MS = 30 * 60 * 1000
@@ -108,7 +108,7 @@ export async function handleIncomingText({
         simulateTyping,
         emit,
       }).catch((err) => console.error('[bizniz/reply] runReply', (err as Error).message))
-    }, 900),
+    }, 600),
   }
 
   pending.set(key, job)
@@ -146,34 +146,41 @@ async function runReply({
   })
   emit?.('message', { conversationId: conversation.id, role: 'customer' })
 
-  if (await aiBlockReason(userId, conversation.id)) return
+  const blocked = await aiBlockReason(userId, conversation.id)
+  if (blocked) {
+    console.log('[bizniz/reply] skipped', { userId, reason: blocked })
+    return
+  }
 
   const storyRow =
     (await prisma.businessStory.findUnique({ where: { userId } })) ||
     (await prisma.businessStory.findUnique({ where: { organizationId } }))
-  const story =
-    storyRow?.payload && typeof storyRow.payload === 'object'
-      ? (storyRow.payload as Record<string, unknown>)
-      : DEFAULT_STORY
+  const story = normalizeStory(storyRow?.payload)
 
   const recent = await prisma.bizMessage.findMany({
     where: { conversationId: conversation.id },
     orderBy: { createdAt: 'desc' },
-    take: 8,
+    take: 12,
   })
   const history = recent.reverse().map((m) => ({
     role: (m.role === 'customer' ? 'user' : 'assistant') as 'assistant' | 'user',
     content: m.text,
   }))
 
+  const firstContact = !recent.some((m) => m.role !== 'customer')
   let replyText: string
   let isFallback = false
   try {
-    const hasLongPrompt = String((story as { agentPrompt?: string }).agentPrompt || '').length > 500
     replyText = await chatCompletion({
-      messages: [{ role: 'system', content: buildSystemPrompt(story) }, ...history],
-      maxTokens: hasLongPrompt ? 1200 : 800,
-      temperature: 0.4,
+      messages: [
+        {
+          role: 'system',
+          content: buildSystemPrompt(story, { customerName: job.contactName, firstContact }),
+        },
+        ...history,
+      ],
+      maxTokens: replyTokenBudget(story),
+      temperature: 0.3,
     })
   } catch (err) {
     console.error('[bizniz/reply]', (err as Error).message)
@@ -181,7 +188,10 @@ async function runReply({
     isFallback = true
   }
 
-  const typingMs = Math.min(6500, Math.max(1200, Math.round(replyText.length * 38)))
+  const typingMs =
+    story.settings.replySpeed === 'natural'
+      ? Math.min(3500, Math.max(900, Math.round(replyText.length * 25)))
+      : 350
   if (simulateTyping) {
     await simulateTyping(remoteJid, typingMs)
   } else {
@@ -189,7 +199,10 @@ async function runReply({
   }
 
   // The owner may have paused or jumped in while the model was thinking.
-  if (await aiBlockReason(userId, conversation.id)) return
+  if (await aiBlockReason(userId, conversation.id)) {
+    console.log('[bizniz/reply] dropped after generation', { userId })
+    return
+  }
 
   await sendText(remoteJid, replyText)
 

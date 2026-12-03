@@ -1,3 +1,5 @@
+import { DEFAULT_AGENT_SETTINGS, type AgentSettings, type TrainingExample } from './agent-settings'
+
 /** Same-origin Next.js API — no separate backend URL (fixes Failed to fetch on production). */
 const API_BASE = ''
 
@@ -40,6 +42,8 @@ export type BusinessStory = {
   replyLanguage?: string
   /** Full freeform WhatsApp agent prompt */
   agentPrompt?: string
+  settings: AgentSettings
+  examples: TrainingExample[]
 }
 
 export const EMPTY_STORY: BusinessStory = {
@@ -53,6 +57,8 @@ export const EMPTY_STORY: BusinessStory = {
   doNot: [],
   sampleReplies: [],
   agentPrompt: '',
+  settings: DEFAULT_AGENT_SETTINGS,
+  examples: [],
 }
 
 type TokenFn = () => Promise<string | null>
@@ -128,6 +134,18 @@ export async function fetchBusinessStory(getToken: TokenFn) {
     getToken,
   )
   return data.story
+}
+
+export async function previewAgentReply(
+  getToken: TokenFn,
+  story: BusinessStory,
+  history: { role: 'user' | 'assistant'; content: string }[],
+) {
+  const data = await apiFetch<{ success: boolean; reply: string }>('/api/bizniz/agent-preview', getToken, {
+    method: 'POST',
+    body: JSON.stringify({ story, history }),
+  })
+  return data.reply
 }
 
 export async function saveBusinessStory(getToken: TokenFn, story: BusinessStory) {

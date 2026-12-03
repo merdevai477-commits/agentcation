@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth, useUser } from '@clerk/nextjs'
 import { MessageCircle, Send, Sparkles, X } from 'lucide-react'
-import { sendTrainerMessage } from '@/lib/bizniz/api'
+import { sendTrainerMessage, type BusinessStory } from '@/lib/bizniz/api'
 import { customizeCopy } from '@/lib/bizniz/customize-copy'
 import type { Lang } from '@/lib/copy'
 import { cn } from '@/lib/utils'
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 type Props = {
   lang: Lang
   onFiled: (text: string) => void
+  onSaved?: (story: BusinessStory) => void
 }
 
 type Bubble = { id: string; role: 'user' | 'assistant'; text: string }
@@ -22,7 +23,7 @@ function welcomeFor(lang: Lang, firstName: string) {
   return `Hi ${firstName} — I’m Devi. Paste a full customer-service prompt anytime and I’ll save it wholesale for WhatsApp. Short notes (name, tone, FAQs) work too — I’ll mirror your language.`
 }
 
-export function DeviClerk({ lang, onFiled }: Props) {
+export function DeviClerk({ lang, onFiled, onSaved }: Props) {
   const t = customizeCopy(lang)
   const { getToken, isSignedIn } = useAuth()
   const { user } = useUser()
@@ -61,6 +62,7 @@ export function DeviClerk({ lang, onFiled }: Props) {
     try {
       if (!isSignedIn) throw new Error('Sign in required')
       const res = await sendTrainerMessage(tokenFn, text, history)
+      if (res.saved && res.story) onSaved?.(res.story)
       setMessages((prev) => [
         ...prev,
         {

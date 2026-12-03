@@ -18,6 +18,8 @@ import { PlatformIcon } from '@/components/bizniz/platform-icon'
 import { BiznizTopbar } from '@/components/bizniz/shell/topbar'
 import { useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
 import { cn } from '@/lib/utils'
+import type { BusinessStory } from '@/lib/bizniz/api'
+import { AgentStudio } from './agent-studio'
 import { DeviClerk } from './devi-clerk'
 
 type Tab = 'all' | CustomizeKind
@@ -52,6 +54,7 @@ export function CustomizeDashboard() {
   const { items, setStatus, addFromDevi } = useCustomizeQueue()
   const [tab, setTab] = useState<Tab>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [trainedStory, setTrainedStory] = useState<BusinessStory | null>(null)
 
   const filtered = useMemo(
     () => (tab === 'all' ? items : items.filter((i) => i.kind === tab)),
@@ -129,7 +132,11 @@ export function CustomizeDashboard() {
         />
       </MotionIn>
 
-      <MotionIn delay={30} className="mb-4">
+      <MotionIn delay={30} className="mb-8">
+        <AgentStudio lang={lang} externalStory={trainedStory} />
+      </MotionIn>
+
+      <MotionIn delay={40} className="mb-4">
         <p className="bz-cz-banner max-w-3xl">{t.demoHint}</p>
       </MotionIn>
 
@@ -319,7 +326,7 @@ export function CustomizeDashboard() {
         </MotionIn>
       </div>
 
-      <DeviClerk lang={lang} onFiled={(text) => addFromDevi(text)} />
+      <DeviClerk lang={lang} onFiled={(text) => addFromDevi(text)} onSaved={setTrainedStory} />
     </div>
   )
 }
