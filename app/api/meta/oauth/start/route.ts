@@ -12,9 +12,10 @@ export async function GET(req: Request) {
 
   try {
     const state = newOauthState(userId)
-    const res = Response.redirect(facebookLoginUrl(req, state), 302)
-    res.headers.append('Set-Cookie', stateCookie(state))
-    return res
+    const headers = new Headers()
+    headers.set('Location', facebookLoginUrl(req, state))
+    headers.append('Set-Cookie', stateCookie(state))
+    return new Response(null, { status: 302, headers })
   } catch (err) {
     const reason = (err as Error).message || 'config'
     return Response.redirect(`${origin}/dashboard/authenticate?meta=error&reason=${encodeURIComponent(reason)}`)

@@ -9,9 +9,10 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 function back(origin: string, query: string, cookies: string[] = []) {
-  const res = Response.redirect(`${origin}/dashboard/authenticate?${query}`, 302)
-  for (const cookie of cookies) res.headers.append('Set-Cookie', cookie)
-  return res
+  const headers = new Headers()
+  headers.set('Location', `${origin}/dashboard/authenticate?${query}`)
+  for (const cookie of cookies) headers.append('Set-Cookie', cookie)
+  return new Response(null, { status: 302, headers })
 }
 
 export async function GET(req: Request) {

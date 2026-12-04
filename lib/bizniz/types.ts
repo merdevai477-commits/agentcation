@@ -8,6 +8,8 @@ export type BiznizPlatform = {
   brandColor: string
   /** Whether a real OAuth/session connector exists in this repo */
   connectorAvailable: boolean
+  /** Dashboard row opens this path instead of showing Coming soon */
+  connectPath?: string
 }
 
 export type ConnectedApp = {

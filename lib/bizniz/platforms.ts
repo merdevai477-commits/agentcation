@@ -13,6 +13,7 @@ export const PLATFORMS: BiznizPlatform[] = [
     name: 'Instagram',
     brandColor: '#E1306C',
     connectorAvailable: false,
+    connectPath: '/dashboard/authenticate',
   },
   {
     id: 'telegram',
@@ -25,6 +26,7 @@ export const PLATFORMS: BiznizPlatform[] = [
     name: 'Messenger',
     brandColor: '#0084FF',
     connectorAvailable: false,
+    connectPath: '/dashboard/authenticate',
   },
 ]
 

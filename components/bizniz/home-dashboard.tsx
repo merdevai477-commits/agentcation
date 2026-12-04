@@ -222,6 +222,17 @@ export function HomeDashboard({ userName }: Props) {
                     <ChevronRight size={14} className="text-slate-600 rtl:rotate-180" />
                   </button>
                 </li>
+              ) : p.connectPath ? (
+                <li key={p.id}>
+                  <Link href={p.connectPath} className="bz-row">
+                    <span className="bz-platform-card__icon bz-platform-card__icon--sm">
+                      <PlatformIcon id={p.id} size={15} />
+                    </span>
+                    <span className="flex-1 text-start text-sm text-slate-200">{p.name}</span>
+                    <span className="text-[10px] text-slate-400">{t.connect}</span>
+                    <ChevronRight size={14} className="text-slate-600 rtl:rotate-180" />
+                  </Link>
+                </li>
               ) : (
                 <li key={p.id} className="bz-row cursor-default opacity-60">
                   <span className="bz-platform-card__icon bz-platform-card__icon--sm">
