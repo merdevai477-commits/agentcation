@@ -1,62 +1,55 @@
 import { prisma } from './prisma'
 import { decryptMeta, encryptMeta } from './meta-token'
-import { subscribePage, type MetaPageAccount } from './meta-graph'
+import { subscribePage, type InstagramProfile, type MetaPageAccount } from './meta-graph'
 
-export type MetaPagePublic = {
+export type MetaPlatform = 'instagram' | 'messenger'
+
+export type MetaChannelPublic = {
   connected: boolean
-  pageId?: string
-  pageName?: string
-  instagramId?: string | null
+  accountName?: string
   instagramUsername?: string | null
 }
 
-export function publicMetaPage(row: {
-  pageId: string
+type Row = {
+  platform: string
   pageName: string
-  instagramId: string | null
   instagramUsername: string | null
-} | null): MetaPagePublic {
-  if (!row) return { connected: false }
-  return {
-    connected: true,
-    pageId: row.pageId,
-    pageName: row.pageName,
-    instagramId: row.instagramId,
-    instagramUsername: row.instagramUsername,
-  }
 }
 
-export async function findMetaPageByAccount(accountId: string) {
+export function publicMetaChannels(rows: Row[]) {
+  const pick = (platform: MetaPlatform): MetaChannelPublic => {
+    const row = rows.find((r) => r.platform === platform)
+    if (!row) return { connected: false }
+    return {
+      connected: true,
+      accountName: row.pageName,
+      instagramUsername: row.instagramUsername,
+    }
+  }
+  return { instagram: pick('instagram'), messenger: pick('messenger') }
+}
+
+export async function findMetaPageByAccount(platform: MetaPlatform, accountId: string) {
   return prisma.metaPage.findFirst({
-    where: { OR: [{ pageId: accountId }, { instagramId: accountId }] },
+    where: { platform, OR: [{ pageId: accountId }, { instagramId: accountId }] },
   })
 }
 
-export async function saveManagedPage(
-  userId: string,
-  organizationId: string,
-  page: MetaPageAccount,
-) {
+/** Messenger: a Facebook Page the user manages. Instagram comes along only as a label. */
+export async function saveManagedPage(userId: string, organizationId: string, page: MetaPageAccount) {
   const ig = page.instagram_business_account
+  const data = {
+    userId,
+    pageId: page.id,
+    pageName: page.name.slice(0, 255),
+    instagramId: ig?.id || null,
+    instagramUsername: ig?.username?.replace(/^@/, '').slice(0, 64) || null,
+    tokenCipher: encryptMeta(page.access_token),
+  }
   const row = await prisma.metaPage.upsert({
-    where: { organizationId },
-    create: {
-      userId,
-      organizationId,
-      pageId: page.id,
-      pageName: page.name.slice(0, 255),
-      instagramId: ig?.id || null,
-      instagramUsername: ig?.username?.replace(/^@/, '').slice(0, 64) || null,
-      tokenCipher: encryptMeta(page.access_token),
-    },
-    update: {
-      userId,
-      pageId: page.id,
-      pageName: page.name.slice(0, 255),
-      instagramId: ig?.id || null,
-      instagramUsername: ig?.username?.replace(/^@/, '').slice(0, 64) || null,
-      tokenCipher: encryptMeta(page.access_token),
-    },
+    where: { organizationId_platform: { organizationId, platform: 'messenger' } },
+    create: { organizationId, platform: 'messenger', ...data },
+    update: data,
   })
 
   let subscribed = true
@@ -67,6 +60,29 @@ export async function saveManagedPage(
     console.error('[meta] subscribe page', (err as Error).message)
   }
   return { row, subscribed }
+}
+
+/** Instagram Login: the professional account connects on its own, no Facebook Page involved. */
+export async function saveInstagramAccount(
+  userId: string,
+  organizationId: string,
+  profile: InstagramProfile,
+  token: string,
+) {
+  const username = profile.username.replace(/^@/, '').slice(0, 64)
+  const data = {
+    userId,
+    pageId: profile.id,
+    pageName: (username || profile.id).slice(0, 255),
+    instagramId: profile.id,
+    instagramUsername: username || null,
+    tokenCipher: encryptMeta(token),
+  }
+  return prisma.metaPage.upsert({
+    where: { organizationId_platform: { organizationId, platform: 'instagram' } },
+    create: { organizationId, platform: 'instagram', ...data },
+    update: data,
+  })
 }
 
 export async function pageToken(row: { tokenCipher: string }) {

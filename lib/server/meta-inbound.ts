@@ -68,9 +68,9 @@ export async function acceptMetaEvent(event: MetaInbound) {
     if (dup) return
   }
 
-  const page = await findMetaPageByAccount(event.accountId)
+  const page = await findMetaPageByAccount(event.platform, event.accountId)
   if (!page) {
-    console.warn('[meta] no connected page for', event.platform, event.accountId)
+    console.warn('[meta] no connected account for', event.platform, event.accountId)
     return
   }
 

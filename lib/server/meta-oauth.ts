@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { metaAppId, metaRedirectUri } from './meta-graph'
+import { META_SCOPES, metaAppId, metaRedirectUri } from './meta-graph'
 import { encryptMeta, decryptMeta } from './meta-token'
 
 const STATE_COOKIE = 'meta_oauth_state'
@@ -80,15 +80,31 @@ export function facebookLoginUrl(req: Request, state: string) {
   url.searchParams.set('client_id', metaAppId())
   url.searchParams.set('redirect_uri', metaRedirectUri(req))
   url.searchParams.set('state', state)
-  url.searchParams.set('scope', [
-    'pages_show_list',
-    'pages_messaging',
-    'pages_manage_metadata',
-    'instagram_basic',
-    'instagram_manage_messages',
-    'business_management',
-  ].join(','))
+  url.searchParams.set('scope', META_SCOPES)
   url.searchParams.set('response_type', 'code')
   url.searchParams.set('auth_type', 'rerequest')
   return url.toString()
+}
+
+/**
+ * Connecting runs in a popup. Tell the dashboard how it went and close; if the
+ * popup was lost (or someone opened the URL directly) fall back to the page.
+ */
+export function finishPopup(origin: string, result: Record<string, string>, cookies: string[] = []) {
+  const payload = JSON.stringify({ source: 'meta-connect', ...result })
+  const target = `${origin}/dashboard/authenticate?${new URLSearchParams(result)}`
+  const html = `<!doctype html><meta charset="utf-8"><title>…</title><body style="background:#0b0b11"><script>
+(function () {
+  var payload = ${payload};
+  if (window.opener && !window.opener.closed) {
+    window.opener.postMessage(payload, ${JSON.stringify(origin)});
+    window.close();
+  } else {
+    window.location.replace(${JSON.stringify(target)});
+  }
+})();
+</script></body>`
+  const headers = new Headers({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+  for (const value of cookies) headers.append('Set-Cookie', value)
+  return new Response(html, { status: 200, headers })
 }

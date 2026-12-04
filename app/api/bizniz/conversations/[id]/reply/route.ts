@@ -23,8 +23,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!conversation) throw Object.assign(new Error('Conversation not found'), { status: 404 })
 
     if (conversation.platform === 'instagram' || conversation.platform === 'messenger') {
-      const page = await prisma.metaPage.findUnique({ where: { organizationId } })
-      if (!page) throw Object.assign(new Error('Connect Instagram and Messenger first'), { status: 409 })
+      const platform = conversation.platform
+      const page = await prisma.metaPage.findUnique({
+        where: { organizationId_platform: { organizationId, platform } },
+      })
+      if (!page) throw Object.assign(new Error(`Connect ${platform} first`), { status: 409 })
       await sendMetaText({
         platform: conversation.platform,
         pageId: page.pageId,

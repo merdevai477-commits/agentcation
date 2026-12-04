@@ -27,7 +27,7 @@ model User {
   memberships     OrganizationMembership[]
   whatsappSession WhatsAppSession?
   businessStory   BusinessStory?
-  metaPage        MetaPage?
+  metaPages       MetaPage[]
 
   @@map("users")
 }
@@ -46,7 +46,7 @@ model Organization {
   whatsappSession  WhatsAppSession?
   businessStory    BusinessStory?
   bizConversations BizConversation[]
-  metaPage         MetaPage?
+  metaPages        MetaPage[]
   daveIntegrations DaveIntegration[]
   daveRepos        DaveRepo[]
   daveIncidents    DaveIncident[]
@@ -161,11 +161,13 @@ model BusinessStory {
   @@map("business_stories")
 }
 
-/// صفحة فيسبوك مربوطة (ماسنجر + إنستجرام) — توكن الصفحة مشفّر
+/// قناة ميتا مربوطة — صف لإنستجرام وصف لماسنجر، والتوكن مشفّر
 model MetaPage {
   id                String   @id @default(uuid()) @db.Uuid
-  userId            String   @unique @map("user_id") @db.VarChar(255)
-  organizationId    String   @unique @map("organization_id") @db.Uuid
+  userId            String   @map("user_id") @db.VarChar(255)
+  organizationId    String   @map("organization_id") @db.Uuid
+  /// instagram | messenger
+  platform          String   @db.VarChar(16)
   pageId            String   @map("page_id") @db.VarChar(64)
   pageName          String   @map("page_name") @db.VarChar(255)
   instagramId       String?  @map("instagram_id") @db.VarChar(64)
@@ -177,6 +179,7 @@ model MetaPage {
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  @@unique([organizationId, platform])
   @@index([pageId])
   @@index([instagramId])
   @@map("meta_pages")
