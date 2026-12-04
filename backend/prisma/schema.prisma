@@ -27,6 +27,7 @@ model User {
   memberships     OrganizationMembership[]
   whatsappSession WhatsAppSession?
   businessStory   BusinessStory?
+  metaPage        MetaPage?
 
   @@map("users")
 }
@@ -45,6 +46,7 @@ model Organization {
   whatsappSession  WhatsAppSession?
   businessStory    BusinessStory?
   bizConversations BizConversation[]
+  metaPage         MetaPage?
   daveIntegrations DaveIntegration[]
   daveRepos        DaveRepo[]
   daveIncidents    DaveIncident[]
@@ -157,6 +159,27 @@ model BusinessStory {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("business_stories")
+}
+
+/// صفحة فيسبوك مربوطة (ماسنجر + إنستجرام) — توكن الصفحة مشفّر
+model MetaPage {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @map("user_id") @db.VarChar(255)
+  organizationId    String   @unique @map("organization_id") @db.Uuid
+  pageId            String   @map("page_id") @db.VarChar(64)
+  pageName          String   @map("page_name") @db.VarChar(255)
+  instagramId       String?  @map("instagram_id") @db.VarChar(64)
+  instagramUsername String?  @map("instagram_username") @db.VarChar(64)
+  tokenCipher       String   @map("token_cipher") @db.Text
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
+  @@index([instagramId])
+  @@map("meta_pages")
 }
 
 model BizConversation {

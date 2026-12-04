@@ -5,7 +5,7 @@ const en = {
   langToggle: 'العربية',
   eyebrow: 'Dev Business · Live workspace',
   newAutomation: 'New Automation',
-  demoBar: 'WhatsApp is live when linked — Instagram, Telegram and Messenger are coming soon.',
+  demoBar: 'WhatsApp, Instagram and Messenger reply when linked. Telegram is coming soon.',
   more: 'More',
   comingSoon: 'Coming soon',
   loading: 'Loading…',
@@ -123,7 +123,7 @@ const en = {
   authSub: 'Link WhatsApp for live AI replies and teach the agent your business.',
   authBanner:
     'WhatsApp links through a QR session (like WhatsApp Web) and replies using your Business Story.',
-  soonCard: 'This channel is coming soon. WhatsApp is the only live connector today.',
+  soonCard: 'Telegram is next. Instagram and Messenger connect from the card above.',
 
   // Settings
   settingsTitle: 'Settings',
@@ -153,7 +153,7 @@ const ar: Copy = {
   langToggle: 'English',
   eyebrow: 'Dev Business · مساحة عمل حية',
   newAutomation: 'أتمتة جديدة',
-  demoBar: 'واتساب شغال لايف بعد الربط — إنستجرام وتليجرام وماسنجر قريباً.',
+  demoBar: 'واتساب وإنستجرام وماسنجر بيردوا بعد الربط. تليجرام لسه قريباً.',
   more: 'المزيد',
   comingSoon: 'قريباً',
   loading: 'جاري التحميل…',
@@ -265,7 +265,7 @@ const ar: Copy = {
   authTitle: 'الربط',
   authSub: 'اربط واتساب عشان الردود الذكية الحية، وعرّف الوكيل على البيزنس بتاعك.',
   authBanner: 'واتساب بيتربط عن طريق QR (زي واتساب ويب) وبيرد حسب قصة البيزنس بتاعك.',
-  soonCard: 'القناة دي قريباً. واتساب هو الربط الحي الوحيد دلوقتي.',
+  soonCard: 'تيليجرام لسه قريباً. إنستجرام وماسنجر بيتربطوا من الكرت اللي فوق.',
 
   settingsTitle: 'الإعدادات',
   settingsSub: 'بيانات الحساب وتفضيلات مساحة العمل.',

@@ -1,3 +1,6 @@
+import { verifyMetaSignature } from '@/lib/server/meta-graph'
+import { acceptMetaEvent, parseMetaEvents } from '@/lib/server/meta-inbound'
+
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
@@ -18,15 +21,25 @@ export async function GET(req: Request) {
   return new Response('Forbidden', { status: 403 })
 }
 
-/** Incoming Messenger and Instagram events. Ack immediately so Meta does not retry. */
+/** Incoming Messenger and Instagram events. Ack immediately, then reply in the background. */
 export async function POST(req: Request) {
   const raw = await req.text()
-  let object = 'unknown'
-  try {
-    object = String((JSON.parse(raw) as { object?: string }).object || 'unknown')
-  } catch {
-    object = 'invalid'
+  if (!verifyMetaSignature(raw, req.headers.get('x-hub-signature-256'))) {
+    return new Response('Forbidden', { status: 403 })
   }
-  console.log('[meta/webhook]', object, 'bytes', raw.length)
+
+  let body: unknown = null
+  try {
+    body = JSON.parse(raw)
+  } catch {
+    body = null
+  }
+  const object = body && typeof body === 'object' && 'object' in body ? String((body as { object?: string }).object || 'unknown') : 'invalid'
+  const events = body ? parseMetaEvents(body) : []
+  console.log('[meta/webhook]', object, 'events', events.length, 'bytes', raw.length)
+
+  for (const event of events) {
+    void acceptMetaEvent(event).catch((err) => console.error('[meta/webhook]', (err as Error).message))
+  }
   return Response.json({ ok: true })
 }

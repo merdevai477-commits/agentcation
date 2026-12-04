@@ -4,13 +4,14 @@ import { PLATFORMS } from '@/lib/bizniz/platforms'
 import { BusinessStoryForm } from '@/components/bizniz/business-story-form'
 import { MotionIn } from '@/components/bizniz/motion-in'
 import { PlatformIcon } from '@/components/bizniz/platform-icon'
+import { MetaConnectCard } from '@/components/bizniz/meta-connect-card'
 import { WhatsAppSessionCard } from '@/components/bizniz/whatsapp-session-card'
 import { BiznizTopbar } from '@/components/bizniz/shell/topbar'
 import { useBizCopy } from '@/components/bizniz/use-biz-copy'
 
 export default function AuthenticatePage() {
   const { t } = useBizCopy()
-  const upcoming = PLATFORMS.filter((p) => !p.connectorAvailable)
+  const upcoming = PLATFORMS.filter((p) => p.id === 'telegram')
 
   return (
     <>
@@ -27,6 +28,12 @@ export default function AuthenticatePage() {
       <MotionIn delay={60} className="mb-3">
         <div className="bz-card bz-glass">
           <WhatsAppSessionCard professional />
+        </div>
+      </MotionIn>
+
+      <MotionIn delay={70} className="mb-3">
+        <div className="bz-card bz-glass">
+          <MetaConnectCard />
         </div>
       </MotionIn>
 

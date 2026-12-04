@@ -18,12 +18,12 @@ type PendingJob = {
 
 const pending = new Map<string, PendingJob>()
 
-function pendingKey(userId: string, remoteJid: string) {
-  return `${userId}:${remoteJid}`
+function pendingKey(userId: string, remoteJid: string, platform = 'whatsapp') {
+  return `${userId}:${platform}:${remoteJid}`
 }
 
-export function cancelPendingReply(userId: string, remoteJid: string) {
-  const key = pendingKey(userId, remoteJid)
+export function cancelPendingReply(userId: string, remoteJid: string, platform = 'whatsapp') {
+  const key = pendingKey(userId, remoteJid, platform)
   const job = pending.get(key)
   if (job) clearTimeout(job.timer)
   pending.delete(key)
@@ -34,14 +34,15 @@ async function upsertConversation(
   remoteJid: string,
   contactName: string | null,
   preview: string,
+  platform = 'whatsapp',
 ) {
   return prisma.bizConversation.upsert({
     where: {
-      organizationId_platform_remoteJid: { organizationId, platform: 'whatsapp', remoteJid },
+      organizationId_platform_remoteJid: { organizationId, platform, remoteJid },
     },
     create: {
       organizationId,
-      platform: 'whatsapp',
+      platform,
       remoteJid,
       contactName: contactName || null,
       preview: preview.slice(0, 500),
@@ -75,6 +76,7 @@ export async function handleIncomingText({
   contactName,
   text,
   waMessageId,
+  platform = 'whatsapp',
   sendText,
   simulateTyping,
   emit,
@@ -85,11 +87,12 @@ export async function handleIncomingText({
   contactName: string | null
   text: string
   waMessageId: string | null
+  platform?: 'whatsapp' | 'instagram' | 'messenger'
   sendText: (jid: string, body: string) => Promise<void>
   simulateTyping?: (jid: string, ms: number) => Promise<void>
   emit?: BizEmit
 }) {
-  const key = pendingKey(userId, remoteJid)
+  const key = pendingKey(userId, remoteJid, platform)
   const existing = pending.get(key)
   if (existing) clearTimeout(existing.timer)
 
@@ -103,6 +106,7 @@ export async function handleIncomingText({
         organizationId,
         userId,
         remoteJid,
+        platform,
         job,
         sendText,
         simulateTyping,
@@ -118,6 +122,7 @@ async function runReply({
   organizationId,
   userId,
   remoteJid,
+  platform,
   job,
   sendText,
   simulateTyping,
@@ -126,6 +131,7 @@ async function runReply({
   organizationId: string
   userId: string
   remoteJid: string
+  platform: string
   job: Omit<PendingJob, 'timer'>
   sendText: (jid: string, body: string) => Promise<void>
   simulateTyping?: (jid: string, ms: number) => Promise<void>
@@ -134,7 +140,7 @@ async function runReply({
   const merged = job.texts.join('\n').trim()
   if (!merged) return
 
-  const conversation = await upsertConversation(organizationId, remoteJid, job.contactName, merged)
+  const conversation = await upsertConversation(organizationId, remoteJid, job.contactName, merged, platform)
 
   await prisma.bizMessage.create({
     data: {
@@ -228,6 +234,7 @@ export async function recordOwnerMessage({
   remoteJid,
   text,
   waMessageId,
+  platform = 'whatsapp',
   emit,
 }: {
   organizationId: string
@@ -235,11 +242,12 @@ export async function recordOwnerMessage({
   remoteJid: string
   text: string
   waMessageId: string | null
+  platform?: 'whatsapp' | 'instagram' | 'messenger'
   emit?: BizEmit
 }) {
-  cancelPendingReply(userId, remoteJid)
+  cancelPendingReply(userId, remoteJid, platform)
 
-  const conversation = await upsertConversation(organizationId, remoteJid, null, text)
+  const conversation = await upsertConversation(organizationId, remoteJid, null, text, platform)
   const message = await prisma.bizMessage.create({
     data: { conversationId: conversation.id, role: 'owner', text, waMessageId },
   })

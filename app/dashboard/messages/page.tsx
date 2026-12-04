@@ -10,7 +10,7 @@ import {
   setConversationAi,
   type LiveConversation,
 } from '@/lib/bizniz/api'
-import { PLATFORMS, platformLabel } from '@/lib/bizniz/platforms'
+import { platformLabel } from '@/lib/bizniz/platforms'
 import { useBizEvents } from '@/lib/bizniz/use-biz-events'
 import { useLiveOverview } from '@/lib/bizniz/use-live-overview'
 import { BiznizTopbar } from '@/components/bizniz/shell/topbar'
@@ -26,6 +26,7 @@ function MessagesInner() {
   const { data: overview } = useLiveOverview()
 
   const [q, setQ] = useState('')
+  const [channel, setChannel] = useState<'all' | 'whatsapp' | 'instagram' | 'messenger'>('all')
   const [threads, setThreads] = useState<LiveConversation[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -44,7 +45,7 @@ function MessagesInner() {
       return
     }
     try {
-      setThreads(await fetchLiveConversations(tokenFn, 'whatsapp'))
+      setThreads(await fetchLiveConversations(tokenFn, 'all'))
       setError('')
     } catch (err) {
       setError((err as Error).message)
@@ -66,13 +67,14 @@ function MessagesInner() {
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    if (!needle) return threads
-    return threads.filter((c) =>
-      `${c.clientName} ${c.phone} ${c.preview} ${c.messages.map((m) => m.text).join(' ')}`
+    return threads.filter((c) => {
+      if (channel !== 'all' && c.platformId !== channel) return false
+      if (!needle) return true
+      return `${c.clientName} ${c.phone} ${c.preview} ${c.messages.map((m) => m.text).join(' ')}`
         .toLowerCase()
-        .includes(needle),
-    )
-  }, [q, threads])
+        .includes(needle)
+    })
+  }, [channel, q, threads])
 
   const selected = list.find((c) => c.id === selectedId) || list[0]
   const lastMessageId = selected?.messages[selected.messages.length - 1]?.id
@@ -84,6 +86,8 @@ function MessagesInner() {
 
   const agentPaused = overview?.whatsapp.autoReplyPaused ?? false
   const waLive = overview?.whatsapp.session.live ?? true
+  const metaThread = selected?.platformId === 'instagram' || selected?.platformId === 'messenger'
+  const canSend = metaThread || waLive
 
   async function send() {
     const text = draft.trim()
@@ -150,17 +154,19 @@ function MessagesInner() {
       </MotionIn>
 
       <MotionIn delay={50} className="mb-4 flex flex-wrap gap-1.5">
-        {PLATFORMS.map((p) =>
-          p.connectorAvailable ? (
-            <span key={p.id} className="bz-pill is-active inline-flex items-center gap-1">
-              <PlatformIcon id={p.id} size={11} /> {p.name}
-            </span>
-          ) : (
-            <button key={p.id} type="button" className="bz-pill" disabled title={t.comingSoon}>
-              {p.name} · {t.comingSoon}
-            </button>
-          ),
-        )}
+        {(['all', 'whatsapp', 'instagram', 'messenger'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={cn('bz-pill', channel === id && 'is-active')}
+            onClick={() => setChannel(id)}
+          >
+            {id === 'all' ? (lang === 'ar' ? 'الكل' : 'All') : platformLabel(id)}
+          </button>
+        ))}
+        <button type="button" className="bz-pill" disabled title={t.comingSoon}>
+          {platformLabel('telegram')} · {t.comingSoon}
+        </button>
       </MotionIn>
 
       {error ? (
@@ -291,8 +297,16 @@ function MessagesInner() {
                 <textarea
                   rows={1}
                   value={draft}
-                  placeholder={waLive ? t.composerPlaceholder : t.connectWaEmpty}
-                  disabled={!waLive}
+                  placeholder={
+                    metaThread
+                      ? lang === 'ar'
+                        ? 'اكتب رد — هيتبعت من الصفحة المربوطة'
+                        : 'Write a reply — it sends from the connected page'
+                      : waLive
+                        ? t.composerPlaceholder
+                        : t.connectWaEmpty
+                  }
+                  disabled={!canSend}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -304,7 +318,7 @@ function MessagesInner() {
                 <button
                   type="submit"
                   className="bz-btn bz-btn--primary"
-                  disabled={!draft.trim() || sending || !waLive}
+                  disabled={!draft.trim() || sending || !canSend}
                   aria-label={t.send}
                 >
                   {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} className="rtl:-scale-x-100" />}

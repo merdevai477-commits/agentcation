@@ -28,12 +28,14 @@ export async function GET(req: Request) {
 
     const conversations = rows.map((c) => {
       const contact = contactLabel(c.remoteJid, c.contactName)
+      const isPhone = c.platform === 'whatsapp'
+      const channelName = c.platform === 'instagram' ? 'Instagram' : c.platform === 'messenger' ? 'Messenger' : contact.name
       return {
         id: c.id,
         platformId: c.platform as 'whatsapp' | 'instagram' | 'telegram' | 'messenger',
         remoteJid: c.remoteJid,
-        clientName: contact.name,
-        phone: `+${contact.phone}`,
+        clientName: c.contactName || (isPhone ? contact.name : channelName),
+        phone: isPhone ? `+${contact.phone}` : c.remoteJid,
         initials: contact.initials,
         preview: c.preview || '',
         updatedAt: c.updatedAt.toISOString(),
