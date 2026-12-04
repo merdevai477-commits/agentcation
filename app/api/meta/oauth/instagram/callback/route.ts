@@ -1,15 +1,19 @@
 import { auth } from '@clerk/nextjs/server'
 import { publicOrigin } from '@/lib/server/dave/http'
-import { exchangeInstagramCode, instagramProfile, instagramRedirectUri } from '@/lib/server/meta-graph'
-import { clearOauthCookies, finishPopup, readCookie, readOauthState } from '@/lib/server/meta-oauth'
+import {
+  exchangeInstagramCode,
+  instagramRedirectUri,
+  listAssignedInstagramAccounts,
+} from '@/lib/server/meta-graph'
+import { clearOauthCookies, finishPopup, pickCookie, readCookie, readOauthState } from '@/lib/server/meta-oauth'
 import { saveInstagramAccount } from '@/lib/server/meta-page'
 import { ensureUserOrg } from '@/lib/server/org'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-function done(origin: string, result: Record<string, string>) {
-  return finishPopup(origin, { platform: 'instagram', ...result }, clearOauthCookies())
+function done(origin: string, result: Record<string, string>, cookies: string[] = clearOauthCookies()) {
+  return finishPopup(origin, { platform: 'instagram', ...result }, cookies)
 }
 
 export async function GET(req: Request) {
@@ -27,15 +31,20 @@ export async function GET(req: Request) {
     return done(origin, { meta: 'error', reason: 'state' })
   }
 
-  // Instagram appends #_ to the redirect, so the code can arrive with a trailing fragment marker.
-  const code = url.searchParams.get('code')?.replace(/#_$/, '')
+  const code = url.searchParams.get('code')
   if (!code) return done(origin, { meta: 'error', reason: 'code' })
 
   try {
     const { organizationId } = await ensureUserOrg(userId)
     const token = await exchangeInstagramCode(code, instagramRedirectUri(req))
-    const profile = await instagramProfile(token)
-    await saveInstagramAccount(userId, organizationId, profile, token)
+    const accounts = await listAssignedInstagramAccounts(token)
+    if (accounts.length === 0) return done(origin, { meta: 'error', reason: 'no_accounts' })
+
+    if (accounts.length > 1) {
+      return done(origin, { meta: 'choose' }, [clearOauthCookies()[0]!, pickCookie(token)])
+    }
+
+    await saveInstagramAccount(userId, organizationId, accounts[0]!, token)
     return done(origin, { meta: 'connected' })
   } catch (err) {
     console.error('[meta/oauth instagram]', (err as Error).message)

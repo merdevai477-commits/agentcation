@@ -84,11 +84,14 @@ export function MetaConnectCard() {
     void load().catch((err) => setError((err as Error).message))
   }, [load])
 
-  const loadPages = useCallback(async () => {
-    const token = await getToken()
-    const data = (await authed('/api/meta/pages', token)) as { pages: PageChoice[] }
-    setPages(data.pages || [])
-  }, [getToken])
+  const loadPages = useCallback(
+    async (platform: Platform) => {
+      const token = await getToken()
+      const data = (await authed(`/api/meta/pages?platform=${platform}`, token)) as { pages: PageChoice[] }
+      setPages(data.pages || [])
+    },
+    [getToken],
+  )
 
   // The connect popup reports back here, then closes itself.
   useEffect(() => {
@@ -107,8 +110,8 @@ export function MetaConnectCard() {
       }
       setError('')
       if (data.meta === 'choose') {
-        setOpen('messenger')
-        void loadPages().catch((err) => setError((err as Error).message))
+        setOpen(platform)
+        void loadPages(platform).catch((err) => setError((err as Error).message))
         return
       }
       if (data.meta === 'connected') {
@@ -150,14 +153,14 @@ export function MetaConnectCard() {
     }, 600)
   }
 
-  async function choose(pageId: string) {
+  async function choose(platform: Platform, pageId: string) {
     setBusy(pageId)
     setError('')
     try {
       const token = await getToken()
-      await authed('/api/meta/pages', token, { method: 'POST', body: JSON.stringify({ pageId }) })
+      await authed('/api/meta/pages', token, { method: 'POST', body: JSON.stringify({ pageId, platform }) })
       setPages([])
-      setConnectedJust('messenger')
+      setConnectedJust(platform)
       await load()
     } catch (err) {
       setError((err as Error).message)
@@ -249,10 +252,10 @@ export function MetaConnectCard() {
           busy={busy}
           error={error}
           justConnected={connectedJust === open}
-          pages={open === 'messenger' ? pages : []}
+          pages={pages}
           onConnect={() => connect(open)}
           onDisconnect={() => void disconnect(open)}
-          onChoose={(id) => void choose(id)}
+          onChoose={(id) => void choose(open, id)}
           onClose={() => {
             setOpen(null)
             setError('')
@@ -293,8 +296,8 @@ function ChannelModal({
   const hint =
     platform === 'instagram'
       ? ar
-        ? 'بتسجل دخول بحساب إنستجرام بتاعك. مش محتاج صفحة فيسبوك.'
-        : 'You log in with your Instagram account. No Facebook Page needed.'
+        ? 'بتسجل دخول بإنستجرام أو فيسبوك وتختار حساب إنستجرام. مش محتاج صفحة فيسبوك.'
+        : 'You log in with Instagram or Facebook and pick an Instagram account. No Facebook Page needed.'
       : ar
         ? 'بتسجل دخول بفيسبوك وتختار الصفحة اللي الأيجنت هيرد منها.'
         : 'You log in with Facebook and pick the Page the agent replies from.'
@@ -346,7 +349,15 @@ function ChannelModal({
 
           {pages.length > 0 ? (
             <div className="space-y-2">
-              <p className="text-xs text-slate-400">{ar ? 'اختار الصفحة' : 'Pick a Page'}</p>
+              <p className="text-xs text-slate-400">
+                {platform === 'instagram'
+                  ? ar
+                    ? 'اختار الحساب'
+                    : 'Pick an account'
+                  : ar
+                    ? 'اختار الصفحة'
+                    : 'Pick a Page'}
+              </p>
               {pages.map((page) => (
                 <button
                   key={page.id}
