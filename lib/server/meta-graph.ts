@@ -28,6 +28,15 @@ export function metaRedirectUri(req: Request) {
   return `${publicOrigin(req)}/api/meta/oauth/callback`
 }
 
+/** Whether the dashboard can offer this channel at all. Never reveals the values. */
+export function messengerConfigured() {
+  return Boolean(process.env.META_APP_ID?.trim() && process.env.META_APP_SECRET?.trim())
+}
+
+export function instagramConfigured() {
+  return Boolean(process.env.INSTAGRAM_APP_ID?.trim() && process.env.INSTAGRAM_APP_SECRET?.trim())
+}
+
 /** Instagram Login is a separate product with its own app id, secret and redirect URI. */
 export const INSTAGRAM_GRAPH = 'https://graph.instagram.com/v21.0'
 

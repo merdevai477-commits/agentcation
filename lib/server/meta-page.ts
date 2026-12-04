@@ -1,11 +1,18 @@
 import { prisma } from './prisma'
 import { decryptMeta, encryptMeta } from './meta-token'
-import { subscribePage, type InstagramProfile, type MetaPageAccount } from './meta-graph'
+import {
+  instagramConfigured,
+  messengerConfigured,
+  subscribePage,
+  type InstagramProfile,
+  type MetaPageAccount,
+} from './meta-graph'
 
 export type MetaPlatform = 'instagram' | 'messenger'
 
 export type MetaChannelPublic = {
   connected: boolean
+  available: boolean
   accountName?: string
   instagramUsername?: string | null
 }
@@ -17,16 +24,20 @@ type Row = {
 }
 
 export function publicMetaChannels(rows: Row[]) {
-  const pick = (platform: MetaPlatform): MetaChannelPublic => {
+  const pick = (platform: MetaPlatform, available: boolean): MetaChannelPublic => {
     const row = rows.find((r) => r.platform === platform)
-    if (!row) return { connected: false }
+    if (!row) return { connected: false, available }
     return {
       connected: true,
+      available,
       accountName: row.pageName,
       instagramUsername: row.instagramUsername,
     }
   }
-  return { instagram: pick('instagram'), messenger: pick('messenger') }
+  return {
+    instagram: pick('instagram', instagramConfigured()),
+    messenger: pick('messenger', messengerConfigured()),
+  }
 }
 
 export async function findMetaPageByAccount(platform: MetaPlatform, accountId: string) {

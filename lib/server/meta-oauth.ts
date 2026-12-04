@@ -93,17 +93,26 @@ export function facebookLoginUrl(req: Request, state: string) {
 export function finishPopup(origin: string, result: Record<string, string>, cookies: string[] = []) {
   const payload = JSON.stringify({ source: 'meta-connect', ...result })
   const target = `${origin}/dashboard/authenticate?${new URLSearchParams(result)}`
-  const html = `<!doctype html><meta charset="utf-8"><title>…</title><body style="background:#0b0b11"><script>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Agentication</title></head>
+<body style="background:#0b0b11;color:#94a3b8;font-family:system-ui,sans-serif;padding:24px"><script>
 (function () {
   var payload = ${payload};
-  if (window.opener && !window.opener.closed) {
-    window.opener.postMessage(payload, ${JSON.stringify(origin)});
-    window.close();
+  var target = ${JSON.stringify(target)};
+  var sent = false;
+  try {
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage(payload, ${JSON.stringify(origin)});
+      sent = true;
+    }
+  } catch (err) {}
+  if (sent) {
+    // Give the opener a tick to handle the message before this window disappears.
+    setTimeout(function () { window.close(); }, 150);
   } else {
-    window.location.replace(${JSON.stringify(target)});
+    window.location.replace(target);
   }
 })();
-</script></body>`
+</script></body></html>`
   const headers = new Headers({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
   for (const value of cookies) headers.append('Set-Cookie', value)
   return new Response(html, { status: 200, headers })

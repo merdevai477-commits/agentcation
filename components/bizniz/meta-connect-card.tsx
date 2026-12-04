@@ -10,6 +10,7 @@ type Platform = 'instagram' | 'messenger'
 
 type Channel = {
   connected: boolean
+  available: boolean
   accountName?: string
   instagramUsername?: string | null
 }
@@ -26,7 +27,10 @@ type PopupResult = {
   warn?: string
 }
 
-const EMPTY: Channels = { instagram: { connected: false }, messenger: { connected: false } }
+const EMPTY: Channels = {
+  instagram: { connected: false, available: false },
+  messenger: { connected: false, available: false },
+}
 
 async function authed(path: string, token: string | null, init?: RequestInit) {
   const res = await fetch(path, {
@@ -70,7 +74,10 @@ export function MetaConnectCard() {
     if (!isSignedIn) return
     const token = await getToken()
     const data = (await authed('/api/meta/connection', token)) as Channels
-    setChannels({ instagram: data.instagram || { connected: false }, messenger: data.messenger || { connected: false } })
+    setChannels({
+      instagram: data.instagram || EMPTY.instagram,
+      messenger: data.messenger || EMPTY.messenger,
+    })
   }, [getToken, isSignedIn])
 
   useEffect(() => {
@@ -118,6 +125,14 @@ export function MetaConnectCard() {
   function connect(platform: Platform) {
     setError('')
     setConnectedJust(null)
+    if (!channels[platform].available) {
+      setError(
+        ar
+          ? 'القناة دي لسه ناقصة مفاتيح على السيرفر.'
+          : 'This channel is still missing its server keys.',
+      )
+      return
+    }
     setBusy(platform)
     const popup = openConnectPopup(platform)
     if (!popup) {
@@ -157,7 +172,7 @@ export function MetaConnectCard() {
     try {
       const token = await getToken()
       await authed('/api/meta/connection', token, { method: 'DELETE', body: JSON.stringify({ platform }) })
-      setChannels((prev) => ({ ...prev, [platform]: { connected: false } }))
+      setChannels((prev) => ({ ...prev, [platform]: { ...prev[platform], connected: false } }))
       setConnectedJust(null)
     } catch (err) {
       setError((err as Error).message)
@@ -199,8 +214,22 @@ export function MetaConnectCard() {
                     </span>
                   ) : null}
                 </span>
-                <span className={`text-[10px] ${channel.connected ? 'text-emerald-300' : 'text-slate-400'}`}>
-                  {channel.connected ? (ar ? 'مربوط' : 'Connected') : ar ? 'اربط' : 'Connect'}
+                <span
+                  className={`text-[10px] ${
+                    channel.connected ? 'text-emerald-300' : channel.available ? 'text-slate-400' : 'text-amber-300/80'
+                  }`}
+                >
+                  {channel.connected
+                    ? ar
+                      ? 'مربوط'
+                      : 'Connected'
+                    : channel.available
+                      ? ar
+                        ? 'اربط'
+                        : 'Connect'
+                      : ar
+                        ? 'محتاج إعداد'
+                        : 'Needs setup'}
                 </span>
               </button>
             </li>
@@ -294,6 +323,14 @@ function ChannelModal({
         <div className="bz-modal__body space-y-3 text-sm">
           <p className="text-xs text-slate-400">{hint}</p>
 
+          {!channel.available ? (
+            <p className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+              {ar
+                ? 'القناة دي لسه ناقصة مفاتيح على السيرفر، فالربط متقفل.'
+                : 'This channel is missing its server keys, so connecting is off.'}
+            </p>
+          ) : null}
+
           {channel.connected ? (
             <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-slate-300" dir="ltr">
               {channel.accountName}
@@ -348,7 +385,7 @@ function ChannelModal({
             <button
               type="button"
               className="bz-btn bz-btn--primary"
-              disabled={busy === platform}
+              disabled={busy === platform || !channel.available}
               onClick={onConnect}
             >
               {busy === platform ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={14} />}
