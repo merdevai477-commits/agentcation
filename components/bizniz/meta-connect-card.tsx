@@ -237,34 +237,39 @@ export function MetaConnectCard() {
               className={`bz-meta__channel${channel.connected ? ' is-on' : ''}`}
               onClick={() => setOpen(platform)}
             >
-              <span className="bz-meta__channel-icon">
-                <PlatformIcon id={platform} size={17} />
-              </span>
-              <span className="bz-meta__channel-body">
-                <span className="bz-meta__channel-name">{name}</span>
-                <span className="bz-meta__channel-sub" dir={channel.connected ? 'ltr' : undefined}>
-                  {sub}
+              <span className="bz-meta__channel-top">
+                <span className="bz-meta__channel-icon">
+                  <PlatformIcon id={platform} size={17} />
+                </span>
+                <span className="bz-meta__channel-body">
+                  <span className="bz-meta__channel-name">{name}</span>
+                  <span className="bz-meta__channel-sub" dir={channel.connected ? 'ltr' : undefined}>
+                    {sub}
+                  </span>
+                </span>
+                <span
+                  className={`bz-meta__state${
+                    channel.connected ? ' is-on' : channel.available ? '' : ' is-todo'
+                  }`}
+                >
+                  {channel.connected ? <span className="bz-meta__dot" /> : null}
+                  {channel.connected
+                    ? ar
+                      ? 'مربوط'
+                      : 'Live'
+                    : channel.available
+                      ? ar
+                        ? 'جاهز'
+                        : 'Ready'
+                      : ar
+                        ? 'إعداد'
+                        : 'Setup'}
                 </span>
               </span>
-              <span
-                className={`bz-meta__state${
-                  channel.connected ? ' is-on' : channel.available ? '' : ' is-todo'
-                }`}
-              >
-                {channel.connected ? <span className="bz-meta__dot" /> : null}
-                {channel.connected
-                  ? ar
-                    ? 'مربوط'
-                    : 'Live'
-                  : channel.available
-                    ? ar
-                      ? 'اربط'
-                      : 'Connect'
-                    : ar
-                      ? 'إعداد'
-                      : 'Setup'}
+              <span className="bz-meta__channel-cta">
+                {channel.connected ? (ar ? 'إدارة القناة' : 'Manage channel') : ar ? 'اربط الحساب' : 'Connect account'}
+                <Chevron size={14} />
               </span>
-              <Chevron size={15} className="shrink-0 text-slate-600" />
             </button>
           )
         })}

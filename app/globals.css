@@ -3739,8 +3739,8 @@ textarea.bz-input { resize: vertical; line-height: 1.45; }
 .bz-meta__channel {
   --bz-ch: 148,163,184;
   position: relative; overflow: hidden;
-  display: flex; align-items: center; gap: 0.7rem; width: 100%; min-width: 0;
-  border-radius: 1rem; padding: 0.85rem 0.9rem; cursor: pointer; text-align: start;
+  display: grid; gap: 0.85rem; width: 100%; min-width: 0;
+  border-radius: 1.05rem; padding: 1rem; cursor: pointer; text-align: start;
   border: 1px solid rgba(255,255,255,0.08);
   background: linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.015));
   transition: transform .25s cubic-bezier(.2,.8,.2,1), border-color .25s, box-shadow .25s;
@@ -3759,6 +3759,7 @@ textarea.bz-input { resize: vertical; line-height: 1.45; }
 .bz-meta__channel[data-platform='instagram'] { --bz-ch: 225,48,108; }
 .bz-meta__channel[data-platform='messenger'] { --bz-ch: 0,132,255; }
 .bz-meta__channel.is-on { border-color: rgba(52,211,153,0.28); background: linear-gradient(160deg, rgba(16,185,129,0.1), rgba(255,255,255,0.02)); }
+.bz-meta__channel-top { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
 .bz-meta__channel-icon {
   display: grid; place-items: center; flex: none;
   width: 2.35rem; height: 2.35rem; border-radius: 0.8rem;
@@ -3766,8 +3767,24 @@ textarea.bz-input { resize: vertical; line-height: 1.45; }
   border: 1px solid rgba(var(--bz-ch), 0.3);
 }
 .bz-meta__channel-body { flex: 1; min-width: 0; }
-.bz-meta__channel-name { display: block; font-size: 0.85rem; font-weight: 600; color: #e2e8f0; }
-.bz-meta__channel-sub { display: block; margin-top: 0.15rem; font-size: 0.7rem; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bz-meta__channel-name { display: block; font-size: 0.88rem; font-weight: 600; color: #e2e8f0; }
+.bz-meta__channel-sub {
+  display: block; margin-top: 0.15rem; font-size: 0.72rem; color: #64748b;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bz-meta__channel-cta {
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+  border-radius: 0.75rem; padding: 0.5rem 0.75rem;
+  font-size: 0.78rem; font-weight: 600; color: #cbd5e1;
+  border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+  transition: border-color .2s, background .2s, color .2s;
+}
+.bz-meta__channel:hover .bz-meta__channel-cta {
+  border-color: rgba(var(--bz-ch), 0.45);
+  background: rgba(var(--bz-ch), 0.12);
+  color: #fff;
+}
+.bz-meta__channel.is-on .bz-meta__channel-cta { color: #a7f3d0; border-color: rgba(52,211,153,0.25); background: rgba(16,185,129,0.1); }
 .bz-meta__state {
   display: inline-flex; align-items: center; gap: 0.3rem; flex: none;
   border-radius: 999px; padding: 0.25rem 0.55rem; font-size: 0.68rem; font-weight: 600; white-space: nowrap;
@@ -6351,34 +6368,119 @@ html[data-bzTheme='light'] .bz-card__meta { color: #64748b; }
 .bz-studio-savebar.is-dirty { color: #fcd34d; }
 .bz-studio-savebar .bz-btn { display: inline-flex; align-items: center; gap: 0.4rem; }
 .bz-studio-savebar .bz-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.bz-studio-test { position: sticky; top: 1rem; display: flex; flex-direction: column; padding: 0; height: min(640px, calc(100vh - 2rem)); }
-.bz-studio-test__head {
-  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.85rem 1rem;
-  border-bottom: 1px solid rgba(148,163,184,0.12);
+/* ── Agent test: a real phone the owner can talk to ── */
+.bz-studio-test { position: sticky; top: 1rem; display: grid; gap: 0.6rem; justify-items: center; }
+.bz-studio-test__cap {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; width: 100%;
 }
-.bz-studio-test__head h3 { font-size: 0.88rem; font-weight: 600; color: #fff; }
-.bz-studio-test__avatar {
-  display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px;
-  color: #052e16; background: linear-gradient(135deg, #4ade80, #22c55e);
+.bz-studio-test__cap h3 { font-size: 0.85rem; font-weight: 600; color: #e2e8f0; }
+.bz-studio-test__cap p { margin-top: 0.1rem; font-size: 0.7rem; color: #64748b; }
+
+.bz-phone {
+  position: relative; width: 100%; max-width: 340px;
+  border-radius: 2.6rem; padding: 0.55rem;
+  background: linear-gradient(165deg, #2a2d3a, #101219 55%, #06070b);
+  box-shadow:
+    0 32px 70px rgba(0,0,0,0.55),
+    0 0 0 1px rgba(255,255,255,0.07),
+    inset 0 1px 0 rgba(255,255,255,0.14);
 }
-.bz-studio-test__body {
-  flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.45rem; padding: 1rem;
-  background: radial-gradient(circle at 20% 0%, rgba(34,197,94,0.06), transparent 60%);
+.bz-phone__screen {
+  position: relative; overflow: hidden; display: flex; flex-direction: column;
+  border-radius: 2.1rem; background: #0b141a;
+  height: min(600px, calc(100vh - 11rem)); min-height: 420px;
+}
+.bz-phone__notch {
+  position: absolute; top: 0.45rem; inset-inline-start: 50%; transform: translateX(-50%); z-index: 3;
+  width: 32%; height: 1.45rem; border-radius: 999px; background: #04060a;
+}
+[dir='rtl'] .bz-phone__notch { transform: translateX(50%); }
+.bz-phone__status {
+  position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  padding: 0.6rem 1.15rem 0.3rem; font-size: 0.68rem; font-weight: 600; color: #e9edef;
+  background: #1f2c34;
+}
+.bz-phone__status span { display: inline-flex; align-items: center; gap: 0.25rem; }
+
+.bz-phone__bar {
+  display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.8rem 0.65rem;
+  background: #1f2c34; color: #e9edef;
+}
+.bz-phone__avatar {
+  display: grid; place-items: center; flex: none; width: 2.1rem; height: 2.1rem; border-radius: 999px;
+  font-size: 0.82rem; font-weight: 700; color: #0b141a;
+  background: linear-gradient(135deg, #6ee7b7, #22c55e);
+}
+.bz-phone__who { flex: 1; min-width: 0; }
+.bz-phone__who strong { display: block; font-size: 0.82rem; font-weight: 600; }
+.bz-phone__who span {
+  display: block; font-size: 0.66rem; color: #8696a0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bz-phone__bar-icons { display: inline-flex; gap: 0.75rem; color: #8696a0; flex: none; }
+
+.bz-phone__chat {
+  flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem;
+  padding: 0.85rem 0.7rem;
+  background-color: #0b141a;
+  background-image:
+    radial-gradient(circle at 15% 12%, rgba(37,211,102,0.07), transparent 42%),
+    radial-gradient(circle at 85% 78%, rgba(37,211,102,0.05), transparent 45%);
+  scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.3) transparent;
+}
+.bz-phone__chat::-webkit-scrollbar { width: 4px; }
+.bz-phone__chat::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 999px; }
+.bz-phone__day {
+  align-self: center; margin-bottom: 0.3rem; border-radius: 0.5rem;
+  padding: 0.2rem 0.6rem; font-size: 0.62rem; color: #8696a0; background: rgba(31,44,52,0.85);
 }
 .bz-studio-bubble {
-  max-width: 85%; padding: 0.5rem 0.75rem; border-radius: 0.9rem; font-size: 0.84rem; line-height: 1.5;
-  white-space: pre-wrap; word-break: break-word;
+  position: relative; max-width: 82%;
+  padding: 0.4rem 0.6rem 0.95rem; border-radius: 0.6rem;
+  font-size: 0.8rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+  box-shadow: 0 1px 1px rgba(0,0,0,0.25);
 }
-.bz-studio-bubble.is-customer { align-self: flex-end; color: #f1f5f9; background: rgba(148,163,184,0.16); border-end-end-radius: 0.25rem; }
-.bz-studio-bubble.is-agent { align-self: flex-start; color: #ecfdf5; background: rgba(22,163,74,0.28); border-end-start-radius: 0.25rem; }
-.bz-studio-bubble.is-typing { display: inline-flex; align-items: center; gap: 0.4rem; color: #a7f3d0; }
-.bz-studio-error { font-size: 0.75rem; color: #fda4af; }
-.bz-studio-test__form { display: flex; gap: 0.5rem; padding: 0.75rem; border-top: 1px solid rgba(148,163,184,0.12); }
-.bz-studio-test__form .bz-btn { display: grid; place-items: center; padding-inline: 0.85rem; }
-.bz-studio-test__form .bz-btn:disabled { opacity: 0.45; }
+/* The owner types as the customer, so their messages sit where WhatsApp puts yours. */
+.bz-studio-bubble.is-customer { align-self: flex-end; color: #e9edef; background: #005c4b; border-end-end-radius: 0.15rem; }
+.bz-studio-bubble.is-agent { align-self: flex-start; color: #e9edef; background: #202c33; border-end-start-radius: 0.15rem; }
+.bz-studio-bubble__meta {
+  position: absolute; bottom: 0.25rem; inset-inline-end: 0.5rem;
+  display: inline-flex; align-items: center; gap: 0.2rem;
+  font-size: 0.6rem; color: rgba(233,237,239,0.55);
+}
+.bz-studio-bubble.is-customer .bz-studio-bubble__meta { color: rgba(167,243,208,0.75); }
+.bz-studio-bubble.is-typing {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.45rem 0.7rem; color: #8696a0;
+}
+.bz-studio-empty {
+  margin: auto; max-width: 15rem; text-align: center;
+  font-size: 0.75rem; line-height: 1.6; color: #8696a0;
+}
+.bz-studio-error {
+  align-self: center; border-radius: 0.6rem; padding: 0.4rem 0.6rem;
+  font-size: 0.7rem; color: #fda4af; background: rgba(244,63,94,0.12);
+}
+
+.bz-phone__compose { display: flex; align-items: center; gap: 0.45rem; padding: 0.5rem 0.6rem 0.7rem; background: #0b141a; }
+.bz-phone__input {
+  flex: 1; min-width: 0; border-radius: 999px; padding: 0.55rem 0.9rem;
+  font-size: 0.8rem; color: #e9edef; background: #202c33; border: 0; outline: none;
+}
+.bz-phone__input::placeholder { color: #8696a0; }
+.bz-phone__input:focus { box-shadow: 0 0 0 2px rgba(37,211,102,0.35); }
+.bz-phone__send {
+  display: grid; place-items: center; flex: none; width: 2.3rem; height: 2.3rem; border-radius: 999px;
+  color: #0b141a; background: #25d366; transition: opacity .2s, transform .15s;
+}
+.bz-phone__send:hover:not(:disabled) { transform: scale(1.05); }
+.bz-phone__send:disabled { opacity: 0.4; }
+[dir='rtl'] .bz-phone__send svg { transform: scaleX(-1); }
+
 @media (max-width: 1100px) {
   .bz-studio-grid { grid-template-columns: 1fr; }
-  .bz-studio-test { position: relative; top: 0; height: 520px; }
+  .bz-studio-test { position: relative; top: 0; }
+  .bz-phone__screen { height: 520px; }
 }
 @media (max-width: 760px) {
   .bz-studio-presets__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

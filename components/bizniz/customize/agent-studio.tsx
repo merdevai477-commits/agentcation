@@ -3,21 +3,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '@clerk/nextjs'
 import {
+  BatteryFull,
   BookOpen,
   Bot,
   Check,
+  CheckCheck,
+  ChevronLeft,
   GraduationCap,
   Loader2,
+  Phone,
   Plus,
   RotateCcw,
   Save,
   Search,
   Send,
   Settings2,
+  Signal,
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  Video,
   Wand2,
+  Wifi,
 } from 'lucide-react'
 import {
   EMPTY_STORY,
@@ -550,7 +557,11 @@ function PairList({
   )
 }
 
-type TestTurn = { role: 'user' | 'assistant'; content: string }
+type TestTurn = { role: 'user' | 'assistant'; content: string; at: string }
+
+function clockNow() {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
 
 function TestChat({ story, t, lang }: { story: BusinessStory; t: T; lang: Lang }) {
   const { getToken } = useAuth()
@@ -567,14 +578,18 @@ function TestChat({ story, t, lang }: { story: BusinessStory; t: T; lang: Lang }
   const send = async () => {
     const text = draft.trim()
     if (!text || busy) return
-    const next = [...turns, { role: 'user' as const, content: text }]
+    const next = [...turns, { role: 'user' as const, content: text, at: clockNow() }]
     setTurns(next)
     setDraft('')
     setBusy(true)
     setError(null)
     try {
-      const reply = await previewAgentReply(() => getToken(), story, next)
-      setTurns([...next, { role: 'assistant', content: reply }])
+      const reply = await previewAgentReply(
+        () => getToken(),
+        story,
+        next.map(({ role, content }) => ({ role, content })),
+      )
+      setTurns([...next, { role: 'assistant', content: reply, at: clockNow() }])
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -582,17 +597,16 @@ function TestChat({ story, t, lang }: { story: BusinessStory; t: T; lang: Lang }
     }
   }
 
+  const ar = lang === 'ar'
+  const brand = story.businessName.trim() || (ar ? 'البيزنس بتاعك' : 'Your business')
+  const presence = busy ? (ar ? 'بيكتب…' : 'typing…') : ar ? 'متصل الآن' : 'online'
+
   return (
-    <aside className="bz-card bz-glass bz-studio-test">
-      <div className="bz-studio-test__head">
-        <div className="flex items-center gap-2">
-          <span className="bz-studio-test__avatar">
-            <Bot size={16} />
-          </span>
-          <div>
-            <h3>{t.testTitle}</h3>
-            <p className="bz-hint">{t.testHint}</p>
-          </div>
+    <aside className="bz-studio-test">
+      <div className="bz-studio-test__cap">
+        <div>
+          <h3>{t.testTitle}</h3>
+          <p>{t.testHint}</p>
         </div>
         <button
           type="button"
@@ -607,33 +621,77 @@ function TestChat({ story, t, lang }: { story: BusinessStory; t: T; lang: Lang }
           {t.testReset}
         </button>
       </div>
-      <div className="bz-studio-test__body" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-        {turns.length === 0 ? <p className="bz-studio-empty">{t.testEmpty}</p> : null}
-        {turns.map((turn, i) => (
-          <div key={i} className={cn('bz-studio-bubble', turn.role === 'user' ? 'is-customer' : 'is-agent')}>
-            {turn.content}
+
+      <div className="bz-phone">
+        <div className="bz-phone__screen" dir={ar ? 'rtl' : 'ltr'}>
+          <span className="bz-phone__notch" aria-hidden />
+          <div className="bz-phone__status" aria-hidden>
+            <span>{clockNow()}</span>
+            <span>
+              <Signal size={11} />
+              <Wifi size={11} />
+              <BatteryFull size={13} />
+            </span>
           </div>
-        ))}
-        {busy ? (
-          <div className="bz-studio-bubble is-agent is-typing">
-            <Loader2 size={13} className="animate-spin" /> {t.thinking}
+
+          <div className="bz-phone__bar">
+            <ChevronLeft size={18} className={cn('text-[#8696a0]', ar && 'rotate-180')} aria-hidden />
+            <span className="bz-phone__avatar" aria-hidden>
+              {brand.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="bz-phone__who">
+              <strong>{brand}</strong>
+              <span>{presence}</span>
+            </span>
+            <span className="bz-phone__bar-icons" aria-hidden>
+              <Video size={15} />
+              <Phone size={15} />
+            </span>
           </div>
-        ) : null}
-        {error ? <p className="bz-studio-error">{error}</p> : null}
-        <div ref={endRef} />
+
+          <div className="bz-phone__chat">
+            {turns.length === 0 && !busy ? (
+              <p className="bz-studio-empty">{t.testEmpty}</p>
+            ) : (
+              <span className="bz-phone__day">{ar ? 'النهاردة' : 'Today'}</span>
+            )}
+            {turns.map((turn, i) => (
+              <div key={i} className={cn('bz-studio-bubble', turn.role === 'user' ? 'is-customer' : 'is-agent')}>
+                {turn.content}
+                <span className="bz-studio-bubble__meta">
+                  {turn.at}
+                  {turn.role === 'user' ? <CheckCheck size={12} /> : null}
+                </span>
+              </div>
+            ))}
+            {busy ? (
+              <div className="bz-studio-bubble is-agent is-typing">
+                <Loader2 size={13} className="animate-spin" /> {t.thinking}
+              </div>
+            ) : null}
+            {error ? <p className="bz-studio-error">{error}</p> : null}
+            <div ref={endRef} />
+          </div>
+
+          <form
+            className="bz-phone__compose"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void send()
+            }}
+          >
+            <input
+              className="bz-phone__input"
+              value={draft}
+              placeholder={t.testPh}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <button type="submit" className="bz-phone__send" disabled={busy || !draft.trim()} aria-label="Send">
+              <Send size={15} />
+            </button>
+          </form>
+        </div>
       </div>
-      <form
-        className="bz-studio-test__form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void send()
-        }}
-      >
-        <input className="bz-input" value={draft} placeholder={t.testPh} onChange={(e) => setDraft(e.target.value)} />
-        <button type="submit" className="bz-btn bz-btn--primary" disabled={busy || !draft.trim()} aria-label="Send">
-          <Send size={15} />
-        </button>
-      </form>
     </aside>
   )
 }

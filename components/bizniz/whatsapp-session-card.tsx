@@ -171,6 +171,9 @@ export function WhatsAppSessionCard({
   const shell = professional || compact
   const badgeWait = loading || waitingScan
   const durable = session?.sessionsDurable !== false
+  // Only a failed action or a session that needs the owner deserves the red treatment.
+  const notice = error || (status !== 'ready' ? session?.lastError : null)
+  const noticeBlocks = Boolean(error) || status === 'logged_out'
 
   return (
     <article className={cn(!shell && 'bz-card bz-glass', shell && 'bz-wa-pro')}>
@@ -303,9 +306,15 @@ export function WhatsAppSessionCard({
         </p>
       )}
 
-      {error || (session?.lastError && status !== 'ready') ? (
-        <p className="rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-100">
-          {error || session?.lastError}
+      {notice ? (
+        <p
+          className={
+            noticeBlocks
+              ? 'rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-100'
+              : 'bz-wa-pro__hint'
+          }
+        >
+          {notice}
         </p>
       ) : null}
 

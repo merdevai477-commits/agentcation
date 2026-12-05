@@ -214,6 +214,18 @@ function disconnectCode(err: unknown): number | undefined {
   return (err as { output?: { statusCode?: number } } | undefined)?.output?.statusCode
 }
 
+const MISSING_CREDS_ERROR = 'مفيش جلسة محفوظة على السيرفر — امسح QR مرة واحدة.'
+
+/**
+ * `lastError` is stored, so it outlives the problem it described. Report one only
+ * while it still matches reality, otherwise an old failure haunts a healthy session.
+ */
+function liveError(stored: string | null | undefined, live: boolean, creds: boolean) {
+  if (!stored || live) return null
+  if (creds && stored === MISSING_CREDS_ERROR) return null
+  return stored
+}
+
 function scheduleReconnect(userId: string, organizationId: string) {
   const rt = getRuntime(userId)
   if (!rt.shouldReconnect || rt.starting || rt.sock) return
@@ -221,7 +233,7 @@ function scheduleReconnect(userId: string, organizationId: string) {
     rt.shouldReconnect = false
     void persist(userId, organizationId, {
       status: 'logged_out',
-      lastError: 'Session files missing — scan QR again',
+      lastError: MISSING_CREDS_ERROR,
     })
     emit(userId, 'status', { status: 'logged_out' })
     return
@@ -272,7 +284,7 @@ export async function getSession(userId: string) {
     status,
     phoneE164: row?.phoneE164 || null,
     displayName: row?.displayName || null,
-    lastError: row?.lastError || null,
+    lastError: liveError(row?.lastError, live, creds),
     lastQrAt: row?.lastQrAt?.toISOString() || null,
     qrDataUrl: rt.qrDataUrl,
     linked: Boolean(row?.phoneE164) || creds,
