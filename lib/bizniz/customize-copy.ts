@@ -10,7 +10,7 @@ const en = {
     'Enterprise agent refinement — gaps, off-topic chats, moderation, and knowledge or pricing updates.',
   eyebrow: 'Agent operations',
   demoHint:
-    'Train your WhatsApp agent here. Devi Clerk extracts business facts and saves them into your Business Story for live replies.',
+    'Train your own agent here. Devi Clerk pulls the facts out of what you write and saves them to your Business Story, so live replies use them.',
   queueTitle: 'Refinement queue',
   queueMeta: 'Review and teach your Business Agent',
   tabAll: 'All workstreams',
@@ -62,7 +62,7 @@ const ar: Dict = {
     'تحسين وكيل الأعمال على مستوى المؤسسة — فجوات الرد، خارج السياق، الإشراف، وتحديث المعرفة أو الأسعار.',
   eyebrow: 'تشغيل الوكيل',
   demoHint:
-    'درّب وكيل واتساب من هنا. ديفي بيستخرج بيانات البيزنز ويحفظها في قصة البيزنز للردود الحية.',
+    'درّب الأيجينت بتاعك من هنا. ديفي بياخد المعلومات من كلامك ويحفظها في قصة البيزنز، والردود الحية بتستخدمها.',
   queueTitle: 'طابور التحسين',
   queueMeta: 'راجع ودرّب وكيل الأعمال',
   tabAll: 'كل المسارات',
