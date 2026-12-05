@@ -37,19 +37,22 @@ export default function AuthenticatePage() {
         </div>
       </MotionIn>
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+      <div className="mb-6 grid gap-3">
         {upcoming.map((p, i) => (
-          <MotionIn key={p.id} as="article" className="bz-card bz-glass opacity-70" delay={80 + i * 50}>
-            <div className="flex items-center gap-3">
-              <span className="bz-platform-card__icon">
-                <PlatformIcon id={p.id} size={20} />
-              </span>
-              <div>
-                <h2 className="font-medium text-white">{p.name}</h2>
-                <span className="bz-chip mt-1 inline-block">{t.comingSoon}</span>
-              </div>
+          <MotionIn
+            key={p.id}
+            as="article"
+            className="bz-card bz-glass flex items-center gap-3 opacity-60"
+            delay={80 + i * 50}
+          >
+            <span className="bz-platform-card__icon">
+              <PlatformIcon id={p.id} size={20} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-semibold tracking-tight text-white">{p.name}</h3>
+              <p className="mt-0.5 truncate text-xs text-slate-500">{t.soonCard}</p>
             </div>
-            <p className="mt-3 text-xs text-slate-500">{t.soonCard}</p>
+            <span className="bz-chip shrink-0">{t.comingSoon}</span>
           </MotionIn>
         ))}
       </div>

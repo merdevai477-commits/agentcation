@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '@clerk/nextjs'
-import { Link2, Link2Off, Loader2, X } from 'lucide-react'
+import { CheckCircle2, ChevronLeft, ChevronRight, Link2, Link2Off, Loader2, X } from 'lucide-react'
 import { PlatformIcon } from '@/components/bizniz/platform-icon'
 import { useBizCopy } from '@/components/bizniz/use-biz-copy'
 
@@ -188,59 +188,95 @@ export function MetaConnectCard() {
     { platform: 'instagram', name: 'Instagram' },
     { platform: 'messenger', name: 'Messenger' },
   ]
+  const liveCount = rows.filter(({ platform }) => channels[platform].connected).length
+  const Chevron = ar ? ChevronLeft : ChevronRight
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h2 className="font-medium text-white">{ar ? 'إنستجرام وماسنجر' : 'Instagram & Messenger'}</h2>
-        <p className="text-xs text-slate-400">
-          {ar
-            ? 'كل قناة بتتربط لوحدها، والأيجنت بيرد على رسايلها.'
-            : 'Each channel connects on its own, and the agent replies to its messages.'}
-        </p>
+    <div className="bz-meta">
+      <div className="bz-meta__hero">
+        <div className="bz-meta__brand">
+          <span className="bz-meta__stack">
+            <span>
+              <PlatformIcon id="instagram" size={20} />
+            </span>
+            <span>
+              <PlatformIcon id="messenger" size={20} />
+            </span>
+          </span>
+          <div className="min-w-0">
+            <p className="bz-meta__eyebrow">{ar ? 'قنوات ميتا · رد تلقائي' : 'Meta channels · auto reply'}</p>
+            <h3 className="bz-meta__title">Instagram &amp; Messenger</h3>
+          </div>
+        </div>
+        <span className={`bz-meta__count${liveCount > 0 ? ' is-on' : ''}`}>
+          {liveCount > 0 ? <CheckCircle2 size={14} /> : <Link2Off size={14} />}
+          {ar ? `${liveCount} من ${rows.length} مربوط` : `${liveCount} of ${rows.length} connected`}
+        </span>
       </div>
 
-      <ul className="space-y-1">
+      <div className="bz-meta__grid">
         {rows.map(({ platform, name }) => {
           const channel = channels[platform]
+          const sub = channel.connected
+            ? [channel.accountName, channel.instagramUsername ? `@${channel.instagramUsername}` : null]
+                .filter(Boolean)
+                .join(' · ')
+            : channel.available
+              ? ar
+                ? 'جاهز للربط'
+                : 'Ready to connect'
+              : ar
+                ? 'مفاتيح السيرفر ناقصة'
+                : 'Server keys missing'
+
           return (
-            <li key={platform}>
-              <button type="button" className="bz-row w-full" onClick={() => setOpen(platform)}>
-                <span className="bz-platform-card__icon bz-platform-card__icon--sm">
-                  <PlatformIcon id={platform} size={15} />
+            <button
+              key={platform}
+              type="button"
+              data-platform={platform}
+              className={`bz-meta__channel${channel.connected ? ' is-on' : ''}`}
+              onClick={() => setOpen(platform)}
+            >
+              <span className="bz-meta__channel-icon">
+                <PlatformIcon id={platform} size={17} />
+              </span>
+              <span className="bz-meta__channel-body">
+                <span className="bz-meta__channel-name">{name}</span>
+                <span className="bz-meta__channel-sub" dir={channel.connected ? 'ltr' : undefined}>
+                  {sub}
                 </span>
-                <span className="flex-1 text-start text-sm text-slate-200">
-                  {name}
-                  {channel.connected && channel.accountName ? (
-                    <span className="mt-0.5 block truncate text-[10px] text-slate-500" dir="ltr">
-                      {channel.accountName}
-                    </span>
-                  ) : null}
-                </span>
-                <span
-                  className={`text-[10px] ${
-                    channel.connected ? 'text-emerald-300' : channel.available ? 'text-slate-400' : 'text-amber-300/80'
-                  }`}
-                >
-                  {channel.connected
+              </span>
+              <span
+                className={`bz-meta__state${
+                  channel.connected ? ' is-on' : channel.available ? '' : ' is-todo'
+                }`}
+              >
+                {channel.connected ? <span className="bz-meta__dot" /> : null}
+                {channel.connected
+                  ? ar
+                    ? 'مربوط'
+                    : 'Live'
+                  : channel.available
                     ? ar
-                      ? 'مربوط'
-                      : 'Connected'
-                    : channel.available
-                      ? ar
-                        ? 'اربط'
-                        : 'Connect'
-                      : ar
-                        ? 'محتاج إعداد'
-                        : 'Needs setup'}
-                </span>
-              </button>
-            </li>
+                      ? 'اربط'
+                      : 'Connect'
+                    : ar
+                      ? 'إعداد'
+                      : 'Setup'}
+              </span>
+              <Chevron size={15} className="shrink-0 text-slate-600" />
+            </button>
           )
         })}
-      </ul>
+      </div>
 
-      {error ? (
+      <p className="bz-wa-pro__hint">
+        {ar
+          ? 'كل قناة بتتربط لوحدها. بعد الربط الأيجنت بيرد على الرسايل الجديدة على طول.'
+          : 'Each channel connects on its own. Once linked, the agent replies to new messages right away.'}
+      </p>
+
+      {error && !open ? (
         <p className="rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-100">{error}</p>
       ) : null}
 
@@ -293,26 +329,44 @@ function ChannelModal({
   onClose: () => void
 }) {
   const name = platform === 'instagram' ? 'Instagram' : 'Messenger'
-  const hint =
+  const steps =
     platform === 'instagram'
       ? ar
-        ? 'بتسجل دخول بإنستجرام أو فيسبوك وتختار حساب إنستجرام. مش محتاج صفحة فيسبوك.'
-        : 'You log in with Instagram or Facebook and pick an Instagram account. No Facebook Page needed.'
+        ? [
+            'حساب إنستجرام لازم يكون بروفيشنال (Business أو Creator) ومضاف لمحفظة الأعمال.',
+            'من إعدادات إنستجرام فعّل «السماح بالوصول للرسائل» في الأدوات المتصلة.',
+            'دوس ربط، سجّل دخول، واختار الحساب — والأيجنت يبدأ يرد.',
+          ]
+        : [
+            'The Instagram account must be Professional (Business or Creator) and in your business portfolio.',
+            'In Instagram settings, turn on “Allow access to messages” under connected tools.',
+            'Hit connect, log in, pick the account — the agent starts replying.',
+          ]
       : ar
-        ? 'بتسجل دخول بفيسبوك وتختار الصفحة اللي الأيجنت هيرد منها.'
-        : 'You log in with Facebook and pick the Page the agent replies from.'
+        ? [
+            'لازم تكون أدمن على صفحة الفيسبوك اللي عايز الأيجنت يرد منها.',
+            'دوس ربط وسجّل دخول بفيسبوك.',
+            'اختار الصفحة — والأيجنت يبدأ يرد على رسايل الماسنجر.',
+          ]
+        : [
+            'You need admin access on the Facebook Page the agent will reply from.',
+            'Hit connect and log in with Facebook.',
+            'Pick the Page — the agent starts replying to Messenger messages.',
+          ]
 
   return (
     <div className="bz-modal-root" role="dialog" aria-modal="true" aria-labelledby="meta-modal-title">
       <button type="button" className="bz-modal-backdrop" aria-label="Close" onClick={onClose} />
-      <div className="bz-modal">
+      <div className="bz-modal bz-meta__modal" data-platform={platform}>
         <div className="bz-modal__head">
-          <div className="flex items-center gap-3">
-            <PlatformIcon id={platform} size={22} />
-            <div>
-              <h2 id="meta-modal-title" className="text-lg font-semibold tracking-tight text-white">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="bz-meta__modal-icon">
+              <PlatformIcon id={platform} size={20} />
+            </span>
+            <div className="min-w-0">
+              <h3 id="meta-modal-title" className="text-base font-semibold tracking-tight text-white">
                 {name}
-              </h2>
+              </h3>
               <p className="text-[11px] text-slate-500">
                 {channel.connected ? (ar ? 'مربوط' : 'Connected') : ar ? 'غير مربوط' : 'Not connected'}
               </p>
@@ -324,7 +378,21 @@ function ChannelModal({
         </div>
 
         <div className="bz-modal__body space-y-3 text-sm">
-          <p className="text-xs text-slate-400">{hint}</p>
+          {channel.connected ? (
+            <div className="bz-meta__account">
+              <CheckCircle2 size={16} className="shrink-0 text-emerald-300" />
+              <div className="min-w-0" dir="ltr">
+                <strong className="truncate">{channel.accountName}</strong>
+                {channel.instagramUsername ? <span>@{channel.instagramUsername}</span> : null}
+              </div>
+            </div>
+          ) : (
+            <ol className="bz-meta__steps">
+              {steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          )}
 
           {!channel.available ? (
             <p className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
@@ -332,13 +400,6 @@ function ChannelModal({
                 ? 'القناة دي لسه ناقصة مفاتيح على السيرفر، فالربط متقفل.'
                 : 'This channel is missing its server keys, so connecting is off.'}
             </p>
-          ) : null}
-
-          {channel.connected ? (
-            <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-slate-300" dir="ltr">
-              {channel.accountName}
-              {channel.instagramUsername ? ` · @${channel.instagramUsername}` : ''}
-            </div>
           ) : null}
 
           {justConnected ? (
@@ -362,15 +423,19 @@ function ChannelModal({
                 <button
                   key={page.id}
                   type="button"
-                  className="bz-btn bz-btn--ghost w-full justify-between"
+                  className="bz-meta__pick"
                   disabled={Boolean(busy)}
                   onClick={() => onChoose(page.id)}
                 >
-                  <span>
+                  <span className="min-w-0 truncate" dir="ltr">
                     {page.name}
                     {page.instagramUsername ? ` · @${page.instagramUsername}` : ''}
                   </span>
-                  {busy === page.id ? <Loader2 size={14} className="animate-spin" /> : null}
+                  {busy === page.id ? (
+                    <Loader2 size={14} className="shrink-0 animate-spin" />
+                  ) : (
+                    <Link2 size={14} className="shrink-0 text-slate-500" />
+                  )}
                 </button>
               ))}
             </div>

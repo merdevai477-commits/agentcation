@@ -88,7 +88,7 @@ export function BusinessStoryForm() {
   return (
     <form onSubmit={(e) => void onSave(e)} className="bz-card bz-glass space-y-4">
       <div>
-        <h2 className="font-medium text-white">قصة البيزنز + برومبت الوكيل</h2>
+        <h2 className="text-sm font-semibold tracking-tight text-white">قصة البيزنز + برومبت الوكيل</h2>
         <p className="mt-1 text-xs text-slate-400">
           أي برومبت طويل تلصقه هنا أو في Devi بيتخزن كامل ويبقا ملزم لردود واتساب.
         </p>

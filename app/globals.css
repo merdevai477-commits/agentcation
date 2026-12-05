@@ -3503,6 +3503,8 @@ textarea.bz-input { resize: vertical; line-height: 1.45; }
   display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;
   margin-bottom: 0.95rem;
 }
+/* The marketing `h2` clamp must not leak into the dashboard. */
+.bz-shell :where(h1, h2, h3, h4) { font-size: inherit; line-height: inherit; font-weight: inherit; letter-spacing: inherit; }
 .bz-card__head h2 { font-size: 0.98rem; font-weight: 650; color: white; letter-spacing: -0.01em; }
 .bz-card__meta { margin-top: 0.2rem; font-size: 0.72rem; color: #64748b; }
 .bz-chip {
@@ -3702,6 +3704,124 @@ textarea.bz-input { resize: vertical; line-height: 1.45; }
   padding: 0.9rem 1rem;
 }
 .bz-wa-pro__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* ── Meta channels (Instagram + Messenger) ── */
+.bz-meta { display: grid; gap: 0.9rem; }
+.bz-meta__hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.bz-meta__brand { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.bz-meta__stack { position: relative; width: 3.4rem; height: 2.75rem; flex: none; }
+.bz-meta__stack span {
+  position: absolute; top: 0; display: grid; place-items: center;
+  width: 2.75rem; height: 2.75rem; border-radius: 0.95rem;
+  background: linear-gradient(145deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.bz-meta__stack span:first-child {
+  inset-inline-start: 0; z-index: 2;
+  background: linear-gradient(145deg, rgba(225,48,108,0.26), rgba(252,175,69,0.12));
+  border-color: rgba(225,48,108,0.32);
+}
+.bz-meta__stack span:last-child {
+  inset-inline-start: 0.65rem; z-index: 1;
+  background: linear-gradient(145deg, rgba(0,132,255,0.26), rgba(99,102,241,0.12));
+  border-color: rgba(0,132,255,0.3);
+}
+.bz-meta__eyebrow { margin: 0; font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: #c4b5fd; }
+.bz-meta__title { margin: 0.15rem 0 0; font-size: 1.05rem; font-weight: 650; color: #fff; letter-spacing: -0.02em; }
+.bz-meta__count {
+  display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;
+  border-radius: 999px; padding: 0.35rem 0.65rem; font-size: 0.72rem; font-weight: 600;
+  background: rgba(148,163,184,0.08); color: #94a3b8; border: 1px solid rgba(148,163,184,0.18);
+}
+.bz-meta__count.is-on { background: rgba(16,185,129,0.14); color: #6ee7b7; border-color: rgba(52,211,153,0.28); }
+
+.bz-meta__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.bz-meta__channel {
+  --bz-ch: 148,163,184;
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; gap: 0.7rem; width: 100%; min-width: 0;
+  border-radius: 1rem; padding: 0.85rem 0.9rem; cursor: pointer; text-align: start;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.015));
+  transition: transform .25s cubic-bezier(.2,.8,.2,1), border-color .25s, box-shadow .25s;
+}
+.bz-meta__channel:before {
+  content: ''; position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 2px;
+  background: rgb(var(--bz-ch)); opacity: 0; transition: opacity .25s;
+}
+.bz-meta__channel:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--bz-ch), 0.4);
+  box-shadow: 0 14px 32px rgba(0,0,0,0.3), 0 0 22px rgba(var(--bz-ch), 0.12);
+}
+.bz-meta__channel:hover:before { opacity: 0.8; }
+.bz-meta__channel:focus-visible { outline: 2px solid rgba(var(--bz-ch), 0.6); outline-offset: 2px; }
+.bz-meta__channel[data-platform='instagram'] { --bz-ch: 225,48,108; }
+.bz-meta__channel[data-platform='messenger'] { --bz-ch: 0,132,255; }
+.bz-meta__channel.is-on { border-color: rgba(52,211,153,0.28); background: linear-gradient(160deg, rgba(16,185,129,0.1), rgba(255,255,255,0.02)); }
+.bz-meta__channel-icon {
+  display: grid; place-items: center; flex: none;
+  width: 2.35rem; height: 2.35rem; border-radius: 0.8rem;
+  background: linear-gradient(145deg, rgba(var(--bz-ch), 0.22), rgba(255,255,255,0.03));
+  border: 1px solid rgba(var(--bz-ch), 0.3);
+}
+.bz-meta__channel-body { flex: 1; min-width: 0; }
+.bz-meta__channel-name { display: block; font-size: 0.85rem; font-weight: 600; color: #e2e8f0; }
+.bz-meta__channel-sub { display: block; margin-top: 0.15rem; font-size: 0.7rem; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bz-meta__state {
+  display: inline-flex; align-items: center; gap: 0.3rem; flex: none;
+  border-radius: 999px; padding: 0.25rem 0.55rem; font-size: 0.68rem; font-weight: 600; white-space: nowrap;
+  background: rgba(148,163,184,0.1); color: #94a3b8; border: 1px solid rgba(148,163,184,0.18);
+}
+.bz-meta__state.is-on { background: rgba(16,185,129,0.14); color: #6ee7b7; border-color: rgba(52,211,153,0.28); }
+.bz-meta__state.is-todo { background: rgba(251,191,36,0.1); color: #fcd34d; border-color: rgba(251,191,36,0.26); }
+.bz-meta__dot { width: 0.4rem; height: 0.4rem; border-radius: 999px; background: currentColor; box-shadow: 0 0 0 0 currentColor; animation: bz-meta-pulse 2.2s infinite; }
+@keyframes bz-meta-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(52,211,153,0.5); }
+  70% { box-shadow: 0 0 0 5px rgba(52,211,153,0); }
+  100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); }
+}
+
+.bz-meta__modal { --bz-ch: 0,132,255; width: min(480px, 100%); }
+.bz-meta__modal[data-platform='instagram'] { --bz-ch: 225,48,108; }
+.bz-meta__modal {
+  border-color: rgba(var(--bz-ch), 0.2);
+  background:
+    radial-gradient(520px 220px at 12% -10%, rgba(var(--bz-ch), 0.16), transparent 55%),
+    linear-gradient(165deg, rgba(22,24,34,0.98), rgba(10,12,18,0.99));
+}
+.bz-meta__modal-icon {
+  display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 0.85rem; flex: none;
+  background: linear-gradient(145deg, rgba(var(--bz-ch), 0.24), rgba(255,255,255,0.03));
+  border: 1px solid rgba(var(--bz-ch), 0.3);
+}
+.bz-meta__steps { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; counter-reset: bz-step; }
+.bz-meta__steps li {
+  display: flex; align-items: flex-start; gap: 0.55rem;
+  font-size: 0.76rem; line-height: 1.5; color: #94a3b8;
+}
+.bz-meta__steps li:before {
+  counter-increment: bz-step; content: counter(bz-step);
+  display: grid; place-items: center; flex: none;
+  width: 1.25rem; height: 1.25rem; margin-top: 0.05rem; border-radius: 999px;
+  background: rgba(var(--bz-ch), 0.14); border: 1px solid rgba(var(--bz-ch), 0.3);
+  font-size: 0.62rem; font-weight: 700; color: #e2e8f0;
+}
+.bz-meta__account {
+  display: flex; align-items: center; gap: 0.6rem;
+  border-radius: 0.85rem; border: 1px solid rgba(52,211,153,0.22); background: rgba(16,185,129,0.08);
+  padding: 0.7rem 0.8rem;
+}
+.bz-meta__account strong { display: block; font-size: 0.82rem; font-weight: 600; color: #e2e8f0; }
+.bz-meta__account span { display: block; margin-top: 0.1rem; font-size: 0.7rem; color: #6ee7b7; }
+.bz-meta__pick {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; width: 100%;
+  border-radius: 0.85rem; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.03);
+  padding: 0.65rem 0.8rem; font-size: 0.8rem; color: #e2e8f0; cursor: pointer; text-align: start;
+  transition: border-color .2s, background .2s;
+}
+.bz-meta__pick:hover:not(:disabled) { border-color: rgba(var(--bz-ch), 0.45); background: rgba(var(--bz-ch), 0.08); }
+.bz-meta__pick:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .bz-devi__typing { display: inline-flex; gap: 0.28rem; align-items: center; min-width: 3rem; }
 .bz-devi__typing span {
@@ -5862,6 +5982,10 @@ html[data-bzTheme='light'] .bz-card__meta { color: #64748b; }
   .bz-wa-pro__qr { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .bz-wa-pro__actions .bz-btn { flex: 1 1 100%; }
   .bz-modal--pro { width: min(100%, 100vw - 1rem); max-height: 92dvh; }
+  .bz-meta__grid { grid-template-columns: 1fr; }
+  .bz-meta__modal { width: min(100%, 100vw - 1rem); max-height: 92dvh; }
+  .bz-meta__hero { flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+  .bz-meta__title { font-size: 0.98rem; }
   .bz-devi__panel {
     width: min(100vw - 1.25rem, 22rem);
     right: 0.5rem;
