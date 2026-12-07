@@ -77,7 +77,23 @@ function MessagesInner() {
   }, [channel, q, threads])
 
   const selected = list.find((c) => c.id === selectedId) || list[0]
-  const lastMessageId = selected?.messages[selected.messages.length - 1]?.id
+  const shown = !selected
+    ? []
+    : selected.messages.length
+      ? selected.messages
+      : selected.preview
+        ? [
+            {
+              id: `${selected.id}-preview`,
+              role: 'customer' as const,
+              senderLabel: selected.clientName,
+              text: selected.preview,
+              at: selected.updatedAt,
+              isFallback: false,
+            },
+          ]
+        : []
+  const lastMessageId = shown[shown.length - 1]?.id
 
   useEffect(() => {
     const el = scrollRef.current
@@ -260,7 +276,7 @@ function MessagesInner() {
               </div>
 
               <div ref={scrollRef} className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
-                {selected.messages.map((m, i) => (
+                {shown.map((m, i) => (
                   <div
                     key={m.id}
                     className={cn(

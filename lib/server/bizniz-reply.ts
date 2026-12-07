@@ -55,6 +55,19 @@ async function upsertConversation(
   })
 }
 
+/** Persist the customer line. A too-long platform id must not drop the text or the reply. */
+async function storeCustomerMessage(conversationId: string, text: string, waMessageId: string | null) {
+  const data = { conversationId, role: 'customer', text, waMessageId }
+  try {
+    await prisma.bizMessage.create({ data })
+  } catch (err) {
+    const tooLong = /too long for the column/i.test((err as Error).message || '')
+    if (!tooLong || !waMessageId) throw err
+    console.error('[bizniz/reply] message id too long, saving the text without it')
+    await prisma.bizMessage.create({ data: { ...data, waMessageId: null } })
+  }
+}
+
 /** Why the AI must stay quiet in this chat right now, or null if it may reply. */
 export async function aiBlockReason(userId: string, conversationId: string) {
   const [session, conversation] = await Promise.all([
@@ -143,14 +156,7 @@ async function runReply({
 
   const conversation = await upsertConversation(organizationId, remoteJid, job.contactName, merged, platform)
 
-  await prisma.bizMessage.create({
-    data: {
-      conversationId: conversation.id,
-      role: 'customer',
-      text: merged,
-      waMessageId: job.waMessageId || null,
-    },
-  })
+  await storeCustomerMessage(conversation.id, merged, job.waMessageId || null)
   emit?.('message', { conversationId: conversation.id, role: 'customer' })
 
   const blocked = await aiBlockReason(userId, conversation.id)

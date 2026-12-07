@@ -244,7 +244,8 @@ model BizMessage {
   /// customer | assistant | owner
   role           String   @db.VarChar(16)
   text           String   @db.Text
-  waMessageId    String?  @map("wa_message_id") @db.VarChar(128)
+  /// WhatsApp ids are short. Instagram mids are long and were being rejected at 128.
+  waMessageId    String?  @map("wa_message_id") @db.Text
   /// Assistant reply was the canned fallback because the LLM failed
   isFallback     Boolean  @default(false) @map("is_fallback")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)

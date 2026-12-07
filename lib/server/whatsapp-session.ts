@@ -5,6 +5,7 @@ import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
   generateMessageIDV2,
+  makeCacheableSignalKeyStore,
   useMultiFileAuthState,
   type proto,
   type WASocket,
@@ -21,6 +22,17 @@ const logger = pino({ level: 'silent' })
  * upserts; anything fromMe that is NOT in here was typed by the owner on their phone.
  */
 const appSentIds = new Set<string>()
+/** Plaintext we already decoded, so a retry from the phone can be answered instead of dropped. */
+const recentMessages = new Map<string, proto.IMessage>()
+
+function rememberMessage(id: string | null | undefined, message: proto.IMessage | null | undefined) {
+  if (!id || !message) return
+  recentMessages.set(id, message)
+  if (recentMessages.size > 300) {
+    const oldest = recentMessages.keys().next().value
+    if (oldest) recentMessages.delete(oldest)
+  }
+}
 
 function rememberAppSent(id: string) {
   appSentIds.add(id)
@@ -327,11 +339,15 @@ export async function startSession(userId: string, organizationId: string) {
     const { version } = await fetchLatestBaileysVersion()
     const sock = makeWASocket({
       version,
-      auth: state,
+      auth: {
+        creds: state.creds,
+        keys: makeCacheableSignalKeyStore(state.keys, logger),
+      },
       logger,
       printQRInTerminal: false,
       syncFullHistory: false,
       markOnlineOnConnect: false,
+      getMessage: async (key) => (key.id ? recentMessages.get(key.id) : undefined),
       // Keep connection healthier on cloud hosts
       keepAliveIntervalMs: 20_000,
       connectTimeoutMs: 60_000,
@@ -437,6 +453,7 @@ export async function startSession(userId: string, organizationId: string) {
         if (!remoteJid || remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') continue
         if (remoteJid.endsWith('@newsletter') || remoteJid.endsWith('@broadcast')) continue
 
+        rememberMessage(msg.key.id, msg.message)
         const text = messageText(msg.message)
         if (!text) continue
 
