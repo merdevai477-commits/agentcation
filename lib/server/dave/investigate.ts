@@ -261,10 +261,11 @@ async function runInvestigation(incidentId: string) {
     .join('\n')
 
   const reply = await chatCompletion({
-    model: process.env.DAVE_MODEL?.trim() || undefined,
+    model: process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0',
     title: 'Agentication Dev Doctor',
     temperature: 0.1,
     maxTokens: 3000,
+    timeoutMs: 90_000,
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: `<evidence>\n${redact(evidenceText)}\n</evidence>` },

@@ -21,10 +21,8 @@ import {
 } from 'lucide-react'
 import { daveCopy } from '@/lib/dave/copy'
 import { doctorCopy } from '@/lib/dave/doctor-copy'
-import { WORKSPACES } from '@/lib/dave/fixtures'
 import { useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
 import { useDoctorWorkspace } from '@/components/dave/workspace-context'
-import { DoctorSelect } from '@/components/dave/ui/kit'
 import { AccountMenu } from './menus'
 import { cn } from '@/lib/utils'
 
@@ -64,7 +62,7 @@ export function DaveSidebar() {
   const { lang } = useBiznizLang()
   const t = daveCopy(lang)
   const copy = doctorCopy(lang)
-  const { workspaceId, setWorkspaceId } = useDoctorWorkspace()
+  const { companyName, userName } = useDoctorWorkspace()
   const Nav = (
     <>
       <Link href="/dashboard" className="dv-sidebar__brand" onClick={() => setOpen(false)}>
@@ -78,14 +76,8 @@ export function DaveSidebar() {
       </Link>
 
       <div className="dv-ws">
-        <DoctorSelect
-          label={copy.workspace}
-          value={workspaceId}
-          onChange={setWorkspaceId}
-          fullWidth
-          className="dv-hu-select--ws"
-          options={WORKSPACES.map((workspace) => ({ value: workspace.id, label: workspace.name }))}
-        />
+        <p className="dv-form-hint">{copy.workspace}</p>
+        <strong>{companyName || userName}</strong>
       </div>
 
       <nav className="dv-sidebar__nav" aria-label={t.brandTitle}>

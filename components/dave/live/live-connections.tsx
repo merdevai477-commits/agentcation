@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { Alert, Chip } from '@heroui/react'
 import { PlatformLogo } from '@/components/brands/platform-logo'
@@ -19,16 +20,16 @@ function StateChip({ state, t }: { state: 'connected' | 'error' | 'off'; t: Retu
 
 function RepoRow({ repo, t, onSaved }: { repo: DaveRepoLive; t: ReturnType<typeof liveCopy>['connections']; onSaved: (msg: string) => void }) {
   const [enabled, setEnabled] = useState(repo.enabled)
-  const [project, setProject] = useState(repo.sentryProject ?? '')
   const [busy, setBusy] = useState(false)
-  const dirty = enabled !== repo.enabled || project.trim() !== (repo.sentryProject ?? '')
 
-  async function save(next: { enabled?: boolean; sentryProject?: string | null }) {
+  async function save(next: boolean) {
+    setEnabled(next)
     setBusy(true)
     try {
-      await daveApi.updateRepo(repo.id, next)
+      await daveApi.updateRepo(repo.id, { enabled: next })
       onSaved(t.saved)
     } catch (err) {
+      setEnabled(!next)
       onSaved((err as Error).message)
     } finally {
       setBusy(false)
@@ -41,33 +42,9 @@ function RepoRow({ repo, t, onSaved }: { repo: DaveRepoLive; t: ReturnType<typeo
         {repo.fullName} <span className="text-slate-500">· {repo.defaultBranch}</span>
       </span>
       <label>
-        <input
-          type="checkbox"
-          checked={enabled}
-          disabled={busy}
-          onChange={(e) => {
-            setEnabled(e.target.checked)
-            void save({ enabled: e.target.checked })
-          }}
-        />
+        <input type="checkbox" checked={enabled} disabled={busy} onChange={(e) => void save(e.target.checked)} />
         {t.enabled}
       </label>
-      <input
-        className="dv-field"
-        dir="ltr"
-        value={project}
-        placeholder={t.sentryProject}
-        aria-label={`${t.sentryProject} — ${repo.fullName}`}
-        onChange={(e) => setProject(e.target.value)}
-      />
-      <button
-        type="button"
-        className="dv-btn dv-btn--ghost"
-        disabled={busy || !dirty}
-        onClick={() => void save({ sentryProject: project.trim() || null })}
-      >
-        {t.save}
-      </button>
     </li>
   )
 }
@@ -77,16 +54,20 @@ export function LiveConnections({ status, refresh }: { status: DaveStatus; refre
   const t = liveCopy(lang).connections
   const { pushToast } = useDoctorWorkspace()
   const [busy, setBusy] = useState<string | null>(null)
-  const [sentryForm, setSentryForm] = useState({ orgSlug: '', authToken: '', clientSecret: '', baseUrl: '' })
-  const [sentryError, setSentryError] = useState('')
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const result = params.get('github')
-    if (!result) return
-    const key = result === 'connected' ? 'connected' : params.get('reason') || 'failed'
-    setNotice({ ok: result === 'connected', text: t.githubResult[key] || t.githubResult.failed })
+    const github = params.get('github')
+    const railway = params.get('railway')
+    if (!github && !railway) return
+    if (railway) {
+      const key = railway === 'connected' ? 'connected' : params.get('reason') || 'failed'
+      setNotice({ ok: railway === 'connected', text: t.railwayResult[key] || t.railwayResult.failed })
+    } else if (github) {
+      const key = github === 'connected' ? 'connected' : params.get('reason') || 'failed'
+      setNotice({ ok: github === 'connected', text: t.githubResult[key] || t.githubResult.failed })
+    }
     window.history.replaceState(null, '', window.location.pathname)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -104,23 +85,8 @@ export function LiveConnections({ status, refresh }: { status: DaveStatus; refre
     }
   }
 
-  async function connectSentry() {
-    setSentryError('')
-    setBusy('sentry')
-    try {
-      await daveApi.saveSentry({ ...sentryForm, baseUrl: sentryForm.baseUrl.trim() || undefined })
-      setSentryForm({ orgSlug: '', authToken: '', clientSecret: '', baseUrl: '' })
-      pushToast(t.sentryConnected)
-      await refresh()
-    } catch (err) {
-      setSentryError((err as Error).message)
-    } finally {
-      setBusy(null)
-    }
-  }
-
   const gh = status.github
-  const se = status.sentry
+  const rw = status.railway
 
   return (
     <Panel title={t.title} action={<Chip size="sm" variant="soft" color="success">{liveCopy(lang).liveTag}</Chip>}>
@@ -200,80 +166,59 @@ export function LiveConnections({ status, refresh }: { status: DaveStatus; refre
 
         <li className="dv-int-row">
           <span className="dv-int-mark" aria-hidden>
-            <PlatformLogo name="sentry" size={18} title="Sentry" />
+            <PlatformLogo name="railway" size={18} title="Railway" />
           </span>
           <div className="dv-int-copy">
             <strong>
-              Sentry{se ? <span>{se.account || se.orgSlug}</span> : null}
+              Railway{rw?.account ? <span>{rw.account}</span> : null}
             </strong>
-            <span>{t.sentryDesc}</span>
-            {se?.lastError ? <span className="dv-form-error">{se.lastError}</span> : null}
+            <span>{status.railwayAppConfigured ? t.railwayDesc : t.railwaySetup}</span>
+            {rw?.lastError ? <span className="dv-form-error">{rw.lastError}</span> : null}
           </div>
-          <StateChip state={se ? (se.status === 'error' ? 'error' : 'connected') : 'off'} t={t} />
+          {status.railwayAppConfigured ? (
+            <StateChip state={rw ? (rw.status === 'error' ? 'error' : 'connected') : 'off'} t={t} />
+          ) : (
+            <Chip size="sm" variant="soft">{t.notConfigured}</Chip>
+          )}
           <div className="dv-actions">
-            {se ? (
+            {rw ? (
               <button
                 type="button"
                 className="dv-btn dv-btn--ghost"
                 disabled={busy !== null}
-                onClick={() => window.confirm(t.confirmDisconnect) && void run('se-off', () => daveApi.disconnect('sentry'))}
+                onClick={() => window.confirm(t.confirmDisconnect) && void run('rw-off', () => daveApi.disconnect('railway'))}
               >
                 {t.disconnect}
               </button>
+            ) : status.railwayAppConfigured && status.encryptionConfigured ? (
+              <a className="dv-btn dv-btn--primary" href="/api/dave/railway/start">
+                {t.connect}
+              </a>
             ) : null}
           </div>
         </li>
 
-        <li className="py-2">
-          {se ? (
-            <>
-              <p className="dv-form-hint">{t.webhookUrl}</p>
-              <div className="dv-copyline" dir="ltr">
-                <code>{se.webhookUrl}</code>
-                <button
-                  type="button"
-                  className="dv-btn dv-btn--ghost"
-                  onClick={() => void navigator.clipboard.writeText(se.webhookUrl).then(() => pushToast(t.copied))}
-                >
-                  {t.copy}
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="dv-form-hint">{t.sentryHowTo}</p>
-              <form
-                className="dv-mcp-form mt-2"
-                autoComplete="off"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void connectSentry()
-                }}
-              >
-                <label>
-                  {t.orgSlug}
-                  <input className="dv-field" dir="ltr" required value={sentryForm.orgSlug} onChange={(e) => setSentryForm((f) => ({ ...f, orgSlug: e.target.value }))} placeholder="my-org" />
-                </label>
-                <label>
-                  {t.authToken}
-                  <input className="dv-field" dir="ltr" required type="password" value={sentryForm.authToken} onChange={(e) => setSentryForm((f) => ({ ...f, authToken: e.target.value }))} />
-                </label>
-                <label>
-                  {t.clientSecret}
-                  <input className="dv-field" dir="ltr" required type="password" value={sentryForm.clientSecret} onChange={(e) => setSentryForm((f) => ({ ...f, clientSecret: e.target.value }))} />
-                </label>
-                <label>
-                  {t.baseUrl}
-                  <input className="dv-field" dir="ltr" value={sentryForm.baseUrl} onChange={(e) => setSentryForm((f) => ({ ...f, baseUrl: e.target.value }))} placeholder="https://sentry.io" />
-                </label>
-                <button type="submit" className="dv-btn dv-btn--primary" disabled={busy !== null || !status.encryptionConfigured}>
-                  {t.connectSentry}
-                </button>
-              </form>
-              {sentryError ? <p className="dv-form-error">{sentryError}</p> : null}
-            </>
-          )}
-        </li>
+        {rw ? (
+          <li className="py-2">
+            {rw.projects.length === 0 ? (
+              <p className="dv-form-hint">{t.railwayEmpty}</p>
+            ) : (
+              <ul className="dv-int-list">
+                {rw.projects.map((project) => (
+                  <li key={project.id} className="dv-int-row">
+                    <div className="dv-int-copy">
+                      <strong>{project.name}</strong>
+                      <span>{project.workspaceName} · {project.services.length}</span>
+                    </div>
+                    <Link className="dv-btn dv-btn--ghost" href={`/dashboard/projects/${project.id}`}>
+                      {liveCopy(lang).board.open}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ) : null}
       </ul>
     </Panel>
   )

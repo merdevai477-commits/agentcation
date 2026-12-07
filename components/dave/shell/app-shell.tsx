@@ -1,9 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { BiznizLangProvider } from '@/components/bizniz/use-bizniz-lang'
-import { daveCopy } from '@/lib/dave/copy'
-import { useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
+import { BiznizLangProvider, useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
 import { DoctorWorkspaceProvider } from '@/components/dave/workspace-context'
 import { DaveSidebar } from './sidebar'
 
@@ -11,17 +9,6 @@ type Props = {
   userName: string
   companyName?: string
   children: ReactNode
-}
-
-function DemoBar() {
-  const { lang } = useBiznizLang()
-  const t = daveCopy(lang)
-  return (
-    <div className="dv-demo-bar" role="status">
-      <span className="dv-demo-bar__pulse" />
-      {t.demoBar}
-    </div>
-  )
 }
 
 function ShellFrame({ children }: { children: ReactNode }) {
@@ -46,7 +33,6 @@ export function DaveAppShell({ userName, companyName, children }: Props) {
         <ShellFrame>
           <DaveSidebar />
           <div className="dv-main">
-            <DemoBar />
             <div className="dv-main__inner">{children}</div>
           </div>
         </ShellFrame>

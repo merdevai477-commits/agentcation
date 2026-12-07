@@ -2,6 +2,7 @@ import { prisma } from '@/lib/server/prisma'
 import { jsonError, requireUserContext } from '@/lib/server/require-user'
 import { githubAppConfig } from '@/lib/server/dave/github'
 import { publicOrigin } from '@/lib/server/dave/http'
+import { loadRailwayProjects, railwayOAuthConfigured, type RailwayProject } from '@/lib/server/dave/railway'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -17,11 +18,24 @@ export async function GET(req: Request) {
     ])
     const github = integrations.find((i) => i.provider === 'github')
     const sentry = integrations.find((i) => i.provider === 'sentry')
+    const railway = integrations.find((i) => i.provider === 'railway')
+    let railwayProjects: RailwayProject[] = []
+    let railwayError = railway?.lastError ?? null
+    if (railway) {
+      try {
+        railwayProjects = await loadRailwayProjects(organizationId)
+        railwayError = null
+      } catch (err) {
+        railwayError = (err as Error).message
+      }
+    }
 
     return Response.json({
       success: true,
-      live: Boolean(github || sentry),
+      live: Boolean(github || sentry || railway),
+      daveModel: process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0',
       githubAppConfigured: Boolean(githubAppConfig()),
+      railwayAppConfigured: railwayOAuthConfigured(),
       encryptionConfigured: (process.env.DAVE_ENCRYPTION_KEY?.trim().length ?? 0) >= 32,
       github: github
         ? { id: github.id, account: github.accountLabel, status: github.status, lastError: github.lastError }
@@ -35,6 +49,15 @@ export async function GET(req: Request) {
             status: sentry.status,
             lastError: sentry.lastError,
             webhookUrl: `${publicOrigin(req)}/api/dave/sentry/webhook/${sentry.id}`,
+          }
+        : null,
+      railway: railway
+        ? {
+            id: railway.id,
+            account: railway.accountLabel,
+            status: railwayError ? 'error' : railway.status,
+            lastError: railwayError,
+            projects: railwayProjects,
           }
         : null,
       repos: repos.map((r) => ({

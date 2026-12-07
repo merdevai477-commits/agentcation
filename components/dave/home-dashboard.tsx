@@ -1,3 +1,3 @@
 'use client'
 
-export { OverviewPage as DaveHomeDashboard } from './pages/overview-page'
+export { LiveOverview as DaveHomeDashboard } from './live/live-overview'

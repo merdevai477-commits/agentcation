@@ -11,9 +11,29 @@ export type DaveRepoLive = {
   sentryProject: string | null
 }
 
+export type RailwayServiceLive = {
+  id: string
+  name: string
+  environment: string | null
+  deploymentId: string | null
+  deploymentStatus: string | null
+  deploymentAt: string | null
+  url: string | null
+}
+
+export type RailwayProjectLive = {
+  id: string
+  name: string
+  workspaceId: string
+  workspaceName: string
+  services: RailwayServiceLive[]
+}
+
 export type DaveStatus = {
   live: boolean
+  daveModel: string
   githubAppConfigured: boolean
+  railwayAppConfigured: boolean
   encryptionConfigured: boolean
   github: { id: string; account: string | null; status: string; lastError: string | null } | null
   sentry: {
@@ -24,6 +44,13 @@ export type DaveStatus = {
     status: string
     lastError: string | null
     webhookUrl: string
+  } | null
+  railway: {
+    id: string
+    account: string | null
+    status: string
+    lastError: string | null
+    projects: RailwayProjectLive[]
   } | null
   repos: DaveRepoLive[]
   counts: { openIncidents: number; pendingApprovals: number }
@@ -108,10 +135,16 @@ export const daveApi = {
   syncRepos: () => daveFetch<{ count: number }>('/api/dave/github/sync', { method: 'POST' }),
   updateRepo: (id: string, patch: { enabled?: boolean; sentryProject?: string | null }) =>
     daveFetch(`/api/dave/repos/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }),
-  disconnect: (provider: 'github' | 'sentry') =>
+  disconnect: (provider: 'github' | 'sentry' | 'railway') =>
     daveFetch(`/api/dave/integrations/${provider}`, { method: 'DELETE' }),
   saveSentry: (body: { orgSlug: string; authToken: string; clientSecret: string; baseUrl?: string }) =>
     daveFetch('/api/dave/sentry', { method: 'POST', body: JSON.stringify(body) }),
+  railwayLogs: (deploymentId: string) =>
+    daveFetch<{ lines: { timestamp: string | null; message: string; severity: string | null }[] }>(
+      `/api/dave/railway/logs?deploymentId=${encodeURIComponent(deploymentId)}`,
+    ),
+  askLogs: (body: { deploymentId: string; serviceName: string; projectName: string }) =>
+    daveFetch<{ summary: string; model: string }>('/api/dave/agent/logs', { method: 'POST', body: JSON.stringify(body) }),
   incidents: () => daveFetch<{ incidents: LiveIncident[] }>('/api/dave/incidents').then((d) => d.incidents),
   incident: (id: string) =>
     daveFetch<{ incident: LiveIncidentDetail }>(`/api/dave/incidents/${encodeURIComponent(id)}`).then(

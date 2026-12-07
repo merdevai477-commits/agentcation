@@ -22,8 +22,6 @@ import { UserButton } from '@clerk/nextjs'
 import { Button, Chip, Label, Modal, Separator, Switch, Tabs } from '@heroui/react'
 import { daveCopy } from '@/lib/dave/copy'
 import { doctorCopy } from '@/lib/dave/doctor-copy'
-import { NOTIFICATIONS } from '@/lib/dave/fixtures'
-import { formatStamp } from '@/lib/dave/format'
 import { useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
 import { useDoctorWorkspace } from '@/components/dave/workspace-context'
 import { DoctorSelect } from '@/components/dave/ui/kit'
@@ -31,8 +29,7 @@ import { DoctorSelect } from '@/components/dave/ui/kit'
 export function NotificationButton() {
   const { lang } = useBiznizLang()
   const copy = doctorCopy(lang)
-  const { readNotes, markNotesRead } = useDoctorWorkspace()
-  const unread = NOTIFICATIONS.filter((note) => !readNotes.includes(note.id))
+  const { markNotesRead } = useDoctorWorkspace()
 
   return (
     <Modal>
@@ -44,7 +41,6 @@ export function NotificationButton() {
         variant="secondary"
       >
         <Bell size={15} strokeWidth={1.85} />
-        {unread.length > 0 ? <span className="dv-count">{unread.length}</span> : null}
       </Button>
       <Modal.Backdrop variant="blur" className="dv-hu-modal-backdrop">
         <Modal.Container placement="center">
@@ -57,21 +53,7 @@ export function NotificationButton() {
               <Modal.Heading>{copy.notifications}</Modal.Heading>
             </Modal.Header>
             <Modal.Body className="pt-1">
-              {NOTIFICATIONS.length === 0 ? (
-                <p className="dv-menu__empty">{copy.noneNotes}</p>
-              ) : (
-                <ul className="dv-hu-note-list">
-                  {NOTIFICATIONS.map((note) => (
-                    <li key={note.id}>
-                      <a href={note.href} className="dv-hu-note">
-                        <span>{note.title}</span>
-                        <small>{note.body}</small>
-                        <time dateTime={note.at}>{formatStamp(note.at)}</time>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <p className="dv-menu__empty">{copy.noneNotes}</p>
             </Modal.Body>
             <Modal.Footer>
               <Button slot="close" size="sm" variant="tertiary">

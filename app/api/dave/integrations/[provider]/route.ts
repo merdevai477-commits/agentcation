@@ -10,7 +10,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ prov
   try {
     const { organizationId } = await requireUserContext()
     const { provider } = await params
-    if (provider !== 'github' && provider !== 'sentry') throw httpError('Unknown provider', 400)
+    if (provider !== 'github' && provider !== 'sentry' && provider !== 'railway') throw httpError('Unknown provider', 400)
     await prisma.daveIntegration.deleteMany({ where: { organizationId, provider } })
     return Response.json({ success: true })
   } catch (err) {
