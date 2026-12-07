@@ -137,9 +137,20 @@ function MessagesInner() {
     setTogglingAi(true)
     setError('')
     try {
-      const aiState = await setConversationAi(tokenFn, selected.id, aiPaused)
+      const result = await setConversationAi(tokenFn, selected.id, aiPaused)
+      if (result.replyError) setError(result.replyError)
       setThreads((prev) =>
-        prev.map((c) => (c.id === selected.id ? { ...c, aiState, humanUntil: null } : c)),
+        prev.map((c) =>
+          c.id === selected.id
+            ? {
+                ...c,
+                aiState: result.aiState,
+                humanUntil: null,
+                preview: result.message?.text || c.preview,
+                messages: result.message ? [...c.messages, result.message] : c.messages,
+              }
+            : c,
+        ),
       )
     } catch (err) {
       setError((err as Error).message)
@@ -249,7 +260,13 @@ function MessagesInner() {
                   <p className="truncate font-medium text-white">{selected.clientName}</p>
                   <p className="flex items-center gap-1 text-xs text-slate-500">
                     <PlatformIcon id={selected.platformId} size={12} />
-                    {platformLabel(selected.platformId)} · <span dir="ltr">{selected.phone}</span>
+                    {platformLabel(selected.platformId)}
+                    {selected.phone ? (
+                      <>
+                        {' '}
+                        · <span dir="ltr">{selected.phone}</span>
+                      </>
+                    ) : null}
                   </p>
                 </div>
                 {selected.aiState === 'on' ? (
@@ -301,7 +318,14 @@ function MessagesInner() {
                 ))}
               </div>
 
-              <p className="border-t border-white/8 px-4 py-2 text-[11px] text-slate-500">{aiNote}</p>
+              <p
+                className={cn(
+                  'border-t border-white/8 px-4 py-2 text-xs',
+                  selected.aiState === 'on' ? 'text-slate-500' : 'bg-amber-500/10 text-amber-100',
+                )}
+              >
+                {aiNote}
+              </p>
 
               <form
                 className="bz-composer"

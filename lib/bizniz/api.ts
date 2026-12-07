@@ -193,12 +193,11 @@ export async function fetchLiveConversations(getToken: TokenFn, platform = 'what
 }
 
 export async function setConversationAi(getToken: TokenFn, conversationId: string, aiPaused: boolean) {
-  const data = await apiFetch<{ success: boolean; aiState: AiState }>(
+  return apiFetch<{ success: boolean; aiState: AiState; message?: LiveMessage | null; replyError?: string }>(
     `/api/bizniz/conversations/${encodeURIComponent(conversationId)}`,
     getToken,
     { method: 'PATCH', body: JSON.stringify({ aiPaused }) },
   )
-  return data.aiState
 }
 
 export async function sendManualReply(getToken: TokenFn, conversationId: string, text: string) {

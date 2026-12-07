@@ -557,6 +557,17 @@ export async function setAutoReplyPaused(userId: string, organizationId: string,
   return getSession(userId)
 }
 
+/** Send an agent reply without counting it as the owner taking over the chat. */
+export async function sendAgentText(userId: string, remoteJid: string, text: string) {
+  const rt = getRuntime(userId)
+  if (!rt.sock) {
+    throw Object.assign(new Error('WhatsApp is not connected right now — reconnect from Authenticate.'), {
+      status: 409,
+    })
+  }
+  await sendTracked(rt.sock, remoteJid, text)
+}
+
 /** Send a manual reply from the dashboard through the owner's linked WhatsApp. */
 export async function sendOwnerMessage(
   userId: string,

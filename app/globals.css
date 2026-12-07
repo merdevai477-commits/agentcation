@@ -3922,18 +3922,21 @@ textarea.bz-input { resize: vertical; line-height: 1.45; }
   animation: bz-pulse 2s ease-out infinite;
 }
 .bz-bubble {
-  max-width: 85%; border-radius: 1rem; padding: 0.7rem 0.85rem;
+  width: fit-content; max-width: min(85%, 28rem); align-self: flex-start;
+  border-radius: 1rem; padding: 0.7rem 0.85rem;
   font-size: 0.85rem; line-height: 1.45;
   animation: bz-fade-up .35s ease both;
 }
 .bz-bubble--customer { background: rgba(28,28,40,0.95); color: #e2e8f0; border-bottom-left-radius: 0.3rem; }
 .bz-bubble--ai {
+  align-self: flex-end;
   background: linear-gradient(135deg, rgba(124,107,240,0.28), rgba(99,102,241,0.18));
-  color: #ede9fe; border-bottom-right-radius: 0.3rem; margin-inline-start: auto;
+  color: #ede9fe; border-bottom-right-radius: 0.3rem;
 }
 .bz-bubble--owner {
+  align-self: flex-end;
   background: linear-gradient(135deg, rgba(16,185,129,0.24), rgba(20,184,166,0.14));
-  color: #d1fae5; border-bottom-right-radius: 0.3rem; margin-inline-start: auto;
+  color: #d1fae5; border-bottom-right-radius: 0.3rem;
 }
 .bz-pill:disabled { opacity: 0.45; cursor: not-allowed; }
 .bz-composer {

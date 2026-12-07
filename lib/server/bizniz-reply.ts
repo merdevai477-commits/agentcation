@@ -159,10 +159,45 @@ async function runReply({
   await storeCustomerMessage(conversation.id, merged, job.waMessageId || null)
   emit?.('message', { conversationId: conversation.id, role: 'customer' })
 
-  const blocked = await aiBlockReason(userId, conversation.id)
+  await deliverReply({
+    organizationId,
+    userId,
+    conversationId: conversation.id,
+    remoteJid,
+    contactName: job.contactName,
+    customerText: merged,
+    sendText,
+    simulateTyping,
+    emit,
+  })
+}
+
+/** Reply to a customer message that is already stored, when the AI is allowed to speak. */
+async function deliverReply({
+  organizationId,
+  userId,
+  conversationId,
+  remoteJid,
+  contactName,
+  customerText,
+  sendText,
+  simulateTyping,
+  emit,
+}: {
+  organizationId: string
+  userId: string
+  conversationId: string
+  remoteJid: string
+  contactName: string | null
+  customerText: string
+  sendText: (jid: string, body: string) => Promise<void>
+  simulateTyping?: (jid: string, ms: number) => Promise<void>
+  emit?: BizEmit
+}) {
+  const blocked = await aiBlockReason(userId, conversationId)
   if (blocked) {
     console.log('[bizniz/reply] skipped', { userId, reason: blocked })
-    return
+    return null
   }
 
   const storyRow =
@@ -171,7 +206,7 @@ async function runReply({
   const story = normalizeStory(storyRow?.payload)
 
   const recent = await prisma.bizMessage.findMany({
-    where: { conversationId: conversation.id },
+    where: { conversationId },
     orderBy: { createdAt: 'desc' },
     take: 12,
   })
@@ -184,7 +219,7 @@ async function runReply({
 
   // The same question arrives in a dozen wordings. If the owner already
   // approved an answer for it, that answer is the source of truth.
-  const approved = await findApproved(organizationId, merged).catch(() => null)
+  const approved = await findApproved(organizationId, customerText).catch(() => null)
 
   let replyText: string
   let isFallback = false
@@ -197,7 +232,7 @@ async function runReply({
           {
             role: 'system',
             content: buildSystemPrompt(story, {
-              customerName: job.contactName,
+              customerName: contactName,
               firstContact,
               approvedAnswer: approved?.answer,
             }),
@@ -225,35 +260,69 @@ async function runReply({
   }
 
   // The owner may have paused or jumped in while the model was thinking.
-  if (await aiBlockReason(userId, conversation.id)) {
+  if (await aiBlockReason(userId, conversationId)) {
     console.log('[bizniz/reply] dropped after generation', { userId })
-    return
+    return null
   }
 
   await sendText(remoteJid, replyText)
 
-  await prisma.bizMessage.create({
+  const message = await prisma.bizMessage.create({
     data: {
-      conversationId: conversation.id,
+      conversationId,
       role: 'assistant',
       text: replyText,
       isFallback,
     },
   })
   await prisma.bizConversation.update({
-    where: { id: conversation.id },
+    where: { id: conversationId },
     data: { preview: replyText.slice(0, 500) },
   })
-  emit?.('message', { conversationId: conversation.id, role: 'assistant' })
+  emit?.('message', { conversationId, role: 'assistant' })
 
   // A fallback is not an answer, so it must never become one the owner reviews.
   if (approved) {
     await countHit(approved.id)
   } else if (!isFallback) {
-    await recordQuestion(organizationId, merged, replyText).catch((err) =>
+    await recordQuestion(organizationId, customerText, replyText).catch((err) =>
       console.error('[bizniz/reply] recordQuestion', (err as Error).message),
     )
   }
+
+  return message
+}
+
+/** After the owner lets the AI speak again, answer the customer message that was left waiting. */
+export async function answerWaitingCustomer({
+  organizationId,
+  userId,
+  conversationId,
+  sendText,
+}: {
+  organizationId: string
+  userId: string
+  conversationId: string
+  sendText: (jid: string, body: string) => Promise<void>
+}) {
+  const conversation = await prisma.bizConversation.findFirst({
+    where: { id: conversationId, organizationId },
+  })
+  if (!conversation) return null
+  const last = await prisma.bizMessage.findFirst({
+    where: { conversationId },
+    orderBy: { createdAt: 'desc' },
+  })
+  if (!last || last.role !== 'customer') return null
+  return deliverReply({
+    organizationId,
+    userId,
+    conversationId,
+    remoteJid: conversation.remoteJid,
+    contactName: conversation.contactName,
+    customerText: last.text,
+    sendText,
+  })
 }
 
 /** Store a message the owner sent (from the phone or the dashboard) and hand the chat to the human. */
