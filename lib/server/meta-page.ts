@@ -3,6 +3,7 @@ import { decryptMeta, encryptMeta } from './meta-token'
 import {
   instagramConfigured,
   messengerConfigured,
+  subscribeInstagram,
   subscribePage,
   type InstagramProfile,
   type MetaPageAccount,
@@ -89,11 +90,33 @@ export async function saveInstagramAccount(
     instagramUsername: username || null,
     tokenCipher: encryptMeta(token),
   }
-  return prisma.metaPage.upsert({
+  const row = await prisma.metaPage.upsert({
     where: { organizationId_platform: { organizationId, platform: 'instagram' } },
     create: { organizationId, platform: 'instagram', ...data },
     update: data,
   })
+
+  let subscribed = true
+  try {
+    await subscribeInstagram(profile.id, token)
+  } catch (err) {
+    subscribed = false
+    console.error('[meta] subscribe instagram', (err as Error).message)
+  }
+  return { row, subscribed }
+}
+
+/** Existing connections never called subscribed_apps. Safe to POST again. */
+export async function ensureInstagramSubscription(row: {
+  platform: string
+  pageId: string
+  instagramId: string | null
+  tokenCipher: string
+}) {
+  if (row.platform !== 'instagram') return
+  const igId = row.instagramId || row.pageId
+  if (!igId) return
+  await subscribeInstagram(igId, decryptMeta(row.tokenCipher))
 }
 
 export async function pageToken(row: { tokenCipher: string }) {

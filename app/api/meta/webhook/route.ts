@@ -1,5 +1,5 @@
 import { verifyMetaSignature } from '@/lib/server/meta-graph'
-import { acceptMetaEvent, parseMetaEvents } from '@/lib/server/meta-inbound'
+import { acceptMetaEvent, parseMetaEvents, webhookShape } from '@/lib/server/meta-inbound'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   }
   const object = body && typeof body === 'object' && 'object' in body ? String((body as { object?: string }).object || 'unknown') : 'invalid'
   const events = body ? parseMetaEvents(body) : []
-  console.log('[meta/webhook]', object, 'events', events.length, 'bytes', raw.length)
+  console.log('[meta/webhook]', object, 'events', events.length, 'bytes', raw.length, webhookShape(body))
 
   for (const event of events) {
     void acceptMetaEvent(event).catch((err) => console.error('[meta/webhook]', (err as Error).message))

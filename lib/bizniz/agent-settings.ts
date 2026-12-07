@@ -13,6 +13,11 @@ export type AgentSettings = {
   sharePrices: boolean
   useCustomerName: boolean
   replySpeed: 'instant' | 'natural'
+  /**
+   * Send an approved answer word for word instead of letting the model rephrase
+   * it. Costs nothing and replies instantly, but ignores conversation context.
+   */
+  instantAnswers: boolean
 }
 
 export type TrainingExample = { customer: string; reply: string }
@@ -31,6 +36,7 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   sharePrices: true,
   useCustomerName: true,
   replySpeed: 'instant',
+  instantAnswers: false,
 }
 
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -55,6 +61,7 @@ export function normalizeAgentSettings(input: unknown): AgentSettings {
     sharePrices: bool(s.sharePrices, d.sharePrices),
     useCustomerName: bool(s.useCustomerName, d.useCustomerName),
     replySpeed: pick(s.replySpeed, ['instant', 'natural'] as const, d.replySpeed),
+    instantAnswers: bool(s.instantAnswers, d.instantAnswers),
   }
 }
 

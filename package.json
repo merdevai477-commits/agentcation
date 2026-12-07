@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "prisma generate --schema=backend/prisma/schema.prisma && next build",
     "start": "node scripts/start.mjs",
+    "test": "node --experimental-strip-types --import ./scripts/register-test-hooks.mjs --test lib/server/intent.test.ts lib/server/meta-inbound.test.ts lib/server/agent-guard.test.ts",
     "postinstall": "prisma generate --schema=backend/prisma/schema.prisma"
   },
   "prisma": {

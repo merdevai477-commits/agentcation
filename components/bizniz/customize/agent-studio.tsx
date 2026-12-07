@@ -68,6 +68,7 @@ const copy = {
     tUpsell: 'Suggest related products or services',
     tPrices: 'Share prices written in Knowledge',
     tName: 'Call customers by their WhatsApp name',
+    tInstant: 'Send approved answers word for word (instant, but ignores chat context)',
     businessName: 'Business name',
     hours: 'Working hours',
     hoursPh: 'e.g. Sat–Thu, 10am–10pm',
@@ -139,6 +140,7 @@ const copy = {
     tUpsell: 'اقترح منتجات أو خدمات مرتبطة',
     tPrices: 'اذكر الأسعار المكتوبة في المعلومات',
     tName: 'نادي العميل باسمه على واتساب',
+    tInstant: 'ابعت الإجابة المعتمدة زي ما هي (رد فوري، بس من غير مراعاة سياق الكلام)',
     businessName: 'اسم النشاط',
     hours: 'مواعيد العمل',
     hoursPh: 'مثال: السبت للخميس، من 10 الصبح لـ 10 بالليل',
@@ -920,6 +922,7 @@ export function AgentStudio({ lang, externalStory }: { lang: Lang; externalStory
                     <Toggle label={t.tUpsell} checked={story.settings.upsell} onChange={(v) => setOpt('upsell', v)} />
                     <Toggle label={t.tPrices} checked={story.settings.sharePrices} onChange={(v) => setOpt('sharePrices', v)} />
                     <Toggle label={t.tName} checked={story.settings.useCustomerName} onChange={(v) => setOpt('useCustomerName', v)} />
+                    <Toggle label={t.tInstant} checked={story.settings.instantAnswers} onChange={(v) => setOpt('instantAnswers', v)} />
                   </div>
                 </>
               ) : null}

@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/server/prisma'
 import { jsonError, requireUserContext } from '@/lib/server/require-user'
-import { publicMetaChannels } from '@/lib/server/meta-page'
+import { ensureInstagramSubscription, publicMetaChannels } from '@/lib/server/meta-page'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -10,8 +10,21 @@ export async function GET() {
     const { organizationId } = await requireUserContext()
     const rows = await prisma.metaPage.findMany({
       where: { organizationId },
-      select: { platform: true, pageName: true, instagramUsername: true },
+      select: {
+        platform: true,
+        pageName: true,
+        instagramUsername: true,
+        pageId: true,
+        instagramId: true,
+        tokenCipher: true,
+      },
     })
+    const ig = rows.find((row) => row.platform === 'instagram')
+    if (ig) {
+      void ensureInstagramSubscription(ig).catch((err) =>
+        console.error('[meta] resubscribe instagram', (err as Error).message),
+      )
+    }
     return Response.json({ success: true, ...publicMetaChannels(rows) })
   } catch (err) {
     return jsonError(err)

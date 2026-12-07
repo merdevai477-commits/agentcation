@@ -233,6 +233,50 @@ export type LiveClient = {
   aiState: AiState
 }
 
+export type AnswerEntry = {
+  id: string
+  intent: string
+  key: string
+  question: string
+  answer: string
+  status: 'pending' | 'approved' | 'rejected'
+  hits: number
+  variants: string[]
+  updatedAt: string
+}
+
+export async function fetchAnswers(getToken: TokenFn) {
+  const data = await apiFetch<{ success: boolean; answers: AnswerEntry[] }>(
+    '/api/bizniz/answers',
+    getToken,
+  )
+  return data.answers
+}
+
+export async function createAnswer(getToken: TokenFn, question: string, answer: string) {
+  return apiFetch<{ success: boolean; id: string }>('/api/bizniz/answers', getToken, {
+    method: 'POST',
+    body: JSON.stringify({ question, answer }),
+  })
+}
+
+export async function updateAnswer(
+  getToken: TokenFn,
+  id: string,
+  patch: { answer?: string; status?: AnswerEntry['status'] },
+) {
+  return apiFetch<{ success: boolean }>(`/api/bizniz/answers/${encodeURIComponent(id)}`, getToken, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  })
+}
+
+export async function deleteAnswer(getToken: TokenFn, id: string) {
+  return apiFetch<{ success: boolean }>(`/api/bizniz/answers/${encodeURIComponent(id)}`, getToken, {
+    method: 'DELETE',
+  })
+}
+
 export async function fetchClients(getToken: TokenFn) {
   const data = await apiFetch<{ success: boolean; clients: LiveClient[] }>('/api/bizniz/clients', getToken)
   return data.clients

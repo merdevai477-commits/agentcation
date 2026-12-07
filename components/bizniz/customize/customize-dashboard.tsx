@@ -20,6 +20,7 @@ import { useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
 import { cn } from '@/lib/utils'
 import type { BusinessStory } from '@/lib/bizniz/api'
 import { AgentStudio } from './agent-studio'
+import { AnswerBank } from './answer-bank'
 import { DeviClerk } from './devi-clerk'
 
 type Tab = 'all' | CustomizeKind
@@ -138,6 +139,10 @@ export function CustomizeDashboard() {
 
       <MotionIn delay={40} className="mb-4">
         <p className="bz-cz-banner max-w-3xl">{t.demoHint}</p>
+      </MotionIn>
+
+      <MotionIn delay={45} className="mb-6">
+        <AnswerBank lang={lang} />
       </MotionIn>
 
       <div className="bz-cz-ws">

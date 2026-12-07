@@ -1,6 +1,7 @@
 import { prisma } from './prisma'
 import { chatCompletion, buildSystemPrompt, replyTokenBudget } from './openrouter'
 import { normalizeStory } from './story'
+import { countHit, findApproved, recordQuestion } from './answer-bank'
 
 /** After the owner replies by hand, the AI stays quiet in that chat for this long. */
 export const HUMAN_TAKEOVER_MS = 30 * 60 * 1000
@@ -174,24 +175,37 @@ async function runReply({
   }))
 
   const firstContact = !recent.some((m) => m.role !== 'customer')
+
+  // The same question arrives in a dozen wordings. If the owner already
+  // approved an answer for it, that answer is the source of truth.
+  const approved = await findApproved(organizationId, merged).catch(() => null)
+
   let replyText: string
   let isFallback = false
-  try {
-    replyText = await chatCompletion({
-      messages: [
-        {
-          role: 'system',
-          content: buildSystemPrompt(story, { customerName: job.contactName, firstContact }),
-        },
-        ...history,
-      ],
-      maxTokens: replyTokenBudget(story),
-      temperature: 0.3,
-    })
-  } catch (err) {
-    console.error('[bizniz/reply]', (err as Error).message)
-    replyText = FALLBACK_REPLY
-    isFallback = true
+  if (approved && story.settings.instantAnswers) {
+    replyText = approved.answer
+  } else {
+    try {
+      replyText = await chatCompletion({
+        messages: [
+          {
+            role: 'system',
+            content: buildSystemPrompt(story, {
+              customerName: job.contactName,
+              firstContact,
+              approvedAnswer: approved?.answer,
+            }),
+          },
+          ...history,
+        ],
+        maxTokens: replyTokenBudget(story),
+        temperature: 0.3,
+      })
+    } catch (err) {
+      console.error('[bizniz/reply]', (err as Error).message)
+      replyText = FALLBACK_REPLY
+      isFallback = true
+    }
   }
 
   const typingMs =
@@ -225,6 +239,15 @@ async function runReply({
     data: { preview: replyText.slice(0, 500) },
   })
   emit?.('message', { conversationId: conversation.id, role: 'assistant' })
+
+  // A fallback is not an answer, so it must never become one the owner reviews.
+  if (approved) {
+    await countHit(approved.id)
+  } else if (!isFallback) {
+    await recordQuestion(organizationId, merged, replyText).catch((err) =>
+      console.error('[bizniz/reply] recordQuestion', (err as Error).message),
+    )
+  }
 }
 
 /** Store a message the owner sent (from the phone or the dashboard) and hand the chat to the human. */

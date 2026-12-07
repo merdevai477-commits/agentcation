@@ -52,7 +52,7 @@ export async function POST(req: Request) {
       const accounts = await listAssignedInstagramAccounts(token)
       const account = accounts.find((a) => a.id === pageId)
       if (!account) throw Object.assign(new Error('That Instagram account is not on this login'), { status: 404 })
-      await saveInstagramAccount(userId, organizationId, account, token)
+      ;({ subscribed } = await saveInstagramAccount(userId, organizationId, account, token))
     } else {
       const pages = await listManagedPages(token)
       const page = pages.find((p) => p.id === pageId)

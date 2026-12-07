@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useAuth, useUser } from '@clerk/nextjs'
 import { Loader2 } from 'lucide-react'
 import { setAutoReplyPaused } from '@/lib/bizniz/api'
+import { AccountCard } from '@/components/account/account-card'
 import { useLiveOverview } from '@/lib/bizniz/use-live-overview'
 import { BiznizTopbar } from '@/components/bizniz/shell/topbar'
 import { MotionIn } from '@/components/bizniz/motion-in'
@@ -145,6 +146,10 @@ export default function SettingsPage() {
             </button>
           </div>
         </MotionIn>
+
+        <MotionIn className="lg:col-span-2" delay={210}>
+          <AccountCard className="bz-glass" />
+        </MotionIn>
       </div>
     </>
   )
@@ -152,9 +157,9 @@ export default function SettingsPage() {
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-white/5 py-2 text-sm">
-      <span className="text-slate-500">{label}</span>
-      <span className="text-slate-200" dir="auto">
+    <div className="flex items-start justify-between gap-3 border-b border-white/5 py-2 text-sm">
+      <span className="shrink-0 text-slate-500">{label}</span>
+      <span className="min-w-0 text-end break-words text-slate-200" dir="auto">
         {value}
       </span>
     </div>

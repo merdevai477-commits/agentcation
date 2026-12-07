@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useUser } from '@clerk/nextjs'
 import {
   Bot,
   ChevronRight,
@@ -28,8 +29,13 @@ export function BiznizSidebar({ userName, companyName }: Props) {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const { lang } = useBiznizLang()
+  const { user } = useUser()
   const nav = BIZNIZ_NAV[lang]
-  const initial = userName.trim().charAt(0).toUpperCase() || 'U'
+  const stored = user?.unsafeMetadata?.fullName
+  const displayName =
+    (typeof stored === 'string' && stored.trim()) || user?.fullName?.trim() || userName
+  const initial = displayName.trim().charAt(0).toUpperCase() || 'U'
+  const photo = user?.hasImage ? user.imageUrl : null
   const NAV = [
     { href: '/dashboard', label: nav.home, icon: Home, exact: true },
     { href: '/dashboard/clients', label: nav.clients, icon: Users },
@@ -77,9 +83,11 @@ export function BiznizSidebar({ userName, companyName }: Props) {
 
       <div className="bz-sidebar__footer">
         <Link href="/dashboard/settings" className="bz-user-chip bz-glass" onClick={() => setOpen(false)}>
-          <span className="bz-avatar">{initial}</span>
+          <span className="bz-avatar">
+            {photo ? <img src={photo} alt="" /> : initial}
+          </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-white">{userName}</p>
+            <p className="truncate text-sm font-medium text-white">{displayName}</p>
             <p className="truncate text-[11px] text-slate-500">
               {companyName ? `${companyName} · ${nav.owner}` : nav.owner}
             </p>

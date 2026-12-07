@@ -50,7 +50,7 @@ export default function AuthenticatePage() {
             </span>
             <div className="min-w-0 flex-1">
               <h3 className="text-sm font-semibold tracking-tight text-white">{p.name}</h3>
-              <p className="mt-0.5 truncate text-xs text-slate-500">{t.soonCard}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-500 break-words">{t.soonCard}</p>
             </div>
             <span className="bz-chip shrink-0">{t.comingSoon}</span>
           </MotionIn>

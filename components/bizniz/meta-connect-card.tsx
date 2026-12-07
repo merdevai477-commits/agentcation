@@ -67,6 +67,7 @@ export function MetaConnectCard() {
   const [open, setOpen] = useState<Platform | null>(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
   const [connectedJust, setConnectedJust] = useState<Platform | null>(null)
   const popupRef = useRef<Window | null>(null)
 
@@ -74,6 +75,7 @@ export function MetaConnectCard() {
     if (!isSignedIn) return
     const token = await getToken()
     const data = (await authed('/api/meta/connection', token)) as Channels
+    setLoadFailed(false)
     setChannels({
       instagram: data.instagram || EMPTY.instagram,
       messenger: data.messenger || EMPTY.messenger,
@@ -81,7 +83,10 @@ export function MetaConnectCard() {
   }, [getToken, isSignedIn])
 
   useEffect(() => {
-    void load().catch((err) => setError((err as Error).message))
+    void load().catch((err) => {
+      setLoadFailed(true)
+      setError((err as Error).message)
+    })
   }, [load])
 
   const loadPages = useCallback(
@@ -128,6 +133,13 @@ export function MetaConnectCard() {
   function connect(platform: Platform) {
     setError('')
     setConnectedJust(null)
+    if (loadFailed) {
+      setError(
+        error ||
+          (ar ? 'تعذر التحقق من الربط. حدّث الصفحة وجرب تاني.' : 'Could not check the connection. Refresh and try again.'),
+      )
+      return
+    }
     if (!channels[platform].available) {
       setError(
         ar
@@ -221,6 +233,10 @@ export function MetaConnectCard() {
             ? [channel.accountName, channel.instagramUsername ? `@${channel.instagramUsername}` : null]
                 .filter(Boolean)
                 .join(' · ')
+            : loadFailed
+              ? ar
+                ? 'تعذر التحقق من الربط'
+                : 'Could not check the connection'
             : channel.available
               ? ar
                 ? 'جاهز للربط'

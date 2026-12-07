@@ -7,6 +7,7 @@ import { useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
 import { useDoctorWorkspace } from '@/components/dave/workspace-context'
 import { DoctorPage } from '@/components/dave/ui/doctor-page'
 import { ConfirmDialog, Panel, SelectField, TabBar } from '@/components/dave/ui/kit'
+import { AccountCard } from '@/components/account/account-card'
 
 type Section =
   | 'workspace'
@@ -17,6 +18,7 @@ type Section =
   | 'retention'
   | 'team'
   | 'security'
+  | 'account'
 
 const AUDIT = [
   { at: '21 Oct 2026 14:39', actor: 'Sample on-call', event: 'Viewed PR #482. No approval recorded.' },
@@ -57,6 +59,7 @@ export function SettingsPage() {
           { id: 'retention', label: 'Data retention' },
           { id: 'team', label: 'Team access' },
           { id: 'security', label: 'Security & audit' },
+          { id: 'account', label: lang === 'ar' ? 'الحساب' : 'Account' },
         ]}
       />
       {section === 'workspace' ? (
@@ -194,7 +197,8 @@ export function SettingsPage() {
           </ul>
         </Panel>
       ) : null}
-      {section !== 'team' && section !== 'security' ? (
+      {section === 'account' ? <AccountCard /> : null}
+      {section !== 'team' && section !== 'security' && section !== 'account' ? (
         <button type="button" className="dv-btn dv-btn--primary mt-4" onClick={() => setConfirm(true)}>
           {copy.save}
         </button>

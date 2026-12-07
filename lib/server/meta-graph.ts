@@ -167,6 +167,12 @@ export async function subscribePage(pageId: string, pageToken: string) {
   await graph(`/${pageId}/subscribed_apps?subscribed_fields=${fields}`, pageToken, { method: 'POST' })
 }
 
+/** Unified Login: each connected IG account must opt in or Meta never sends DMs. */
+export async function subscribeInstagram(instagramId: string, token: string) {
+  const fields = 'messages,messaging_postbacks,messaging_seen,messaging_referral,message_reactions'
+  await graph(`/${instagramId}/subscribed_apps?subscribed_fields=${fields}`, token, { method: 'POST' })
+}
+
 export async function sendMetaText({
   platform,
   pageId,

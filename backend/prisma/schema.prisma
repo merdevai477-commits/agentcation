@@ -50,8 +50,39 @@ model Organization {
   daveIntegrations DaveIntegration[]
   daveRepos        DaveRepo[]
   daveIncidents    DaveIncident[]
+  answerEntries    AnswerEntry[]
 
   @@map("organizations")
+}
+
+/// بنك الإجابات — سؤال متكرر (بكل صيغه) + الإجابة اللي اعتمدها المالك
+model AnswerEntry {
+  /// المعرف
+  id             String   @id @default(uuid()) @db.Uuid
+  /// معرف_المنظمة
+  organizationId String   @map("organization_id") @db.Uuid
+  /// price | hours | location | delivery | payment | contact | availability | custom
+  intent         String   @db.VarChar(32)
+  /// اسم النية، أو "custom:<fingerprint>" للأسئلة خارج القواميس
+  key            String   @db.VarChar(160)
+  /// أول صيغة اتسأل بيها السؤال
+  question       String   @db.Text
+  /// الإجابة المحفوظة
+  answer         String   @db.Text
+  /// pending | approved | rejected
+  status         String   @default("pending") @db.VarChar(16)
+  /// عدد المرات اللي اتسأل فيها
+  hits           Int      @default(0)
+  /// الصيغ المختلفة اللي العملاء كتبوها
+  variants       Json
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, key])
+  @@index([organizationId, status])
+  @@map("answer_entries")
 }
 
 /// عضوية_المنظمة

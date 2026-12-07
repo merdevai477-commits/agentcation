@@ -5,6 +5,8 @@ export type ReplyContext = {
   /** True when the agent has not replied in this chat before. */
   firstContact?: boolean
   now?: Date
+  /** The answer the owner signed off for this exact question, if there is one. */
+  approvedAnswer?: string | null
 }
 
 const DIALECT_RULE: Record<string, string> = {
@@ -118,6 +120,17 @@ export function buildSystemPrompt(storyInput: Story | Record<string, unknown> | 
     '# Behaviour',
     ...behaviour.map((b) => `- ${b}`),
     s.agentPrompt.trim() ? ['', '# Owner instructions (binding)', s.agentPrompt.trim()].join('\n') : '',
+    ctx.approvedAnswer?.trim()
+      ? [
+          '',
+          '# Approved answer for this question (highest priority)',
+          'The owner reviewed and approved this answer for the question the customer just asked.',
+          'Treat every fact in it as settled. Do not add, drop or change any fact.',
+          'Phrase it naturally for this conversation: if the customer is asking about one',
+          'specific product or service, apply the answer to that one.',
+          `"""${ctx.approvedAnswer.trim()}"""`,
+        ].join('\n')
+      : '',
     '',
     '# Business information',
     `- Business name: ${s.businessName || 'not set'}`,
