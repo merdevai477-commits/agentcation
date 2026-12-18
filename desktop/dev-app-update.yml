@@ -1,0 +1,4 @@
+# Used only when DESKTOP_TEST_UPDATER=1 in dev mode to test electron-updater locally.
+provider: generic
+url: http://127.0.0.1:4173/updates
+updaterCacheDirName: agentication-desktop-updater

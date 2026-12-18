@@ -1,0 +1,125 @@
+name: Desktop (Windows)
+
+on:
+  push:
+    tags: ['desktop-v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish installer + latest.yml to GitHub Releases'
+        type: boolean
+        default: false
+        required: false
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install desktop deps
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+
+      - name: Sync shared constants & Clerk hosts
+        working-directory: desktop
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          DESKTOP_CLERK_FRONTEND_HOST: ${{ vars.DESKTOP_CLERK_FRONTEND_HOST }}
+          DESKTOP_CLERK_ACCOUNTS_HOST: ${{ vars.DESKTOP_CLERK_ACCOUNTS_HOST }}
+          IS_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/desktop-v') }}
+        run: |
+          FLAGS="--require"
+          if [ "$IS_RELEASE_TAG" = "true" ]; then
+            FLAGS="$FLAGS --require-live"
+          fi
+          npm run sync:shared -- $FLAGS
+
+      - name: Build icons (verifies .ico sizes + protocol scheme)
+        working-directory: desktop
+        run: npm run build:icons
+
+      - name: Build TypeScript
+        working-directory: desktop
+        run: npm run build:ts
+
+      - name: Unit tests (shared validator + desktop)
+        run: |
+          node --experimental-strip-types --import ./scripts/register-test-hooks.mjs --test lib/desktop-constants.test.ts lib/server/rate-limit.test.ts
+          npm --prefix desktop test
+
+      - name: Build (and conditionally sign / publish) installer
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/desktop-v') }}
+          SHOULD_PUBLISH: ${{ github.event_name == 'push' || inputs.publish == true }}
+          ALLOW_UNSIGNED_RELEASE: ${{ vars.ALLOW_UNSIGNED_RELEASE }}
+          # Azure Trusted Signing (preferred). All values live in CI secrets only.
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TS_ENDPOINT: ${{ secrets.AZURE_TS_ENDPOINT }}
+          AZURE_TS_ACCOUNT: ${{ secrets.AZURE_TS_ACCOUNT }}
+          AZURE_TS_PROFILE: ${{ secrets.AZURE_TS_PROFILE }}
+          AZURE_TS_PUBLISHER: ${{ vars.AZURE_TS_PUBLISHER }}
+          # Alternative: OV/EV certificate (PFX, base64) instead of Azure.
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          PUBLISH_FLAG="--publish never"
+          if [ "$SHOULD_PUBLISH" = "true" ]; then
+            PUBLISH_FLAG="--publish always"
+          fi
+
+          HAS_AZURE="false"
+          if [ -n "$AZURE_TS_ENDPOINT" ] && [ -n "$AZURE_TS_ACCOUNT" ] && [ -n "$AZURE_TS_PROFILE" ]; then
+            HAS_AZURE="true"
+          fi
+
+          if [ "$HAS_AZURE" = "true" ]; then
+            EXTRA_ARGS=""
+            if [ -n "$AZURE_TS_PUBLISHER" ]; then
+              EXTRA_ARGS="-c.win.signtoolOptions.publisherName=$AZURE_TS_PUBLISHER"
+            fi
+            npx electron-builder --win $PUBLISH_FLAG \
+              -c.win.azureSignOptions.endpoint="$AZURE_TS_ENDPOINT" \
+              -c.win.azureSignOptions.codeSigningAccountName="$AZURE_TS_ACCOUNT" \
+              -c.win.azureSignOptions.certificateProfileName="$AZURE_TS_PROFILE" \
+              $EXTRA_ARGS
+          elif [ -n "$CSC_LINK" ]; then
+            npx electron-builder --win $PUBLISH_FLAG
+          else
+            if [ "$IS_RELEASE_TAG" = "true" ] && [ "$ALLOW_UNSIGNED_RELEASE" != "true" ]; then
+              echo "::error::Release tags (desktop-v*) require Azure Trusted Signing or CSC_LINK signing secrets (set repo variable ALLOW_UNSIGNED_RELEASE=true to override)."
+              exit 1
+            fi
+            echo "::warning::No signing secrets configured — built an UNSIGNED Windows installer."
+            echo "### ⚠️ Unsigned Installer" >> "$GITHUB_STEP_SUMMARY"
+            echo "Neither Azure Trusted Signing nor \`CSC_LINK\` secrets are configured. End users will see a Windows SmartScreen warning." >> "$GITHUB_STEP_SUMMARY"
+            npx electron-builder --win $PUBLISH_FLAG
+          fi
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agentication-windows
+          path: |
+            desktop/release/*.exe
+            desktop/release/latest.yml

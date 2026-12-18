@@ -1,0 +1,40 @@
+{
+  "name": "agentication-desktop",
+  "productName": "Agentication",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agentication desktop app for Windows — AI agents for customer support and incident response",
+  "author": {
+    "name": "Agentication",
+    "url": "https://agintication.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/scoobar1/agentcation.git"
+  },
+  "main": "dist/main.js",
+  "scripts": {
+    "sync:shared": "node scripts/sync-shared.mjs",
+    "build:icons": "node scripts/generate-icons.mjs",
+    "build:ts": "npm run sync:shared && tsc -p tsconfig.json",
+    "test": "npm run build:ts && node --test \"dist/**/*.test.js\"",
+    "dev": "npm run build:ts && cross-env DESKTOP_SERVER_URL=http://localhost:3000 electron .",
+    "send-link": "node scripts/send-deep-link.mjs",
+    "predist:win": "npm run build:icons && npm run build:ts",
+    "dist:win": "electron-builder --win --publish never",
+    "release:win": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-log": "^5.2.4",
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "jimp": "^1.6.0",
+    "png-to-ico": "^2.1.8",
+    "typescript": "^5.7.3"
+  }
+}

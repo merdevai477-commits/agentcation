@@ -25,3 +25,10 @@ node_modules
 backend/node_modules/
 *.tsbuildinfo
 .wa-sessions/
+
+# Desktop (Electron)
+desktop/node_modules/
+desktop/dist/
+desktop/release/
+desktop/build/
+desktop/src/shared/

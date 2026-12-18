@@ -1,0 +1,51 @@
+appId: com.agentication.desktop
+productName: Agentication
+copyright: Copyright © Agentication
+
+directories:
+  output: release
+  buildResources: build
+
+# Only what the packaged app needs.
+files:
+  - dist/**
+  - renderer/**
+  - build/**
+  - package.json
+  - "!**/*.test.js"
+  - "!**/*.map"
+
+asar: true
+
+# Single source of truth: PROTOCOL_SCHEME in lib/desktop-constants.ts (verified by build:icons).
+protocols:
+  - name: Agentication
+    schemes:
+      - agentcation
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+  # Code signing runs in CI only (see .github/workflows/desktop-windows.yml).
+  # Azure Trusted Signing is configured via env/secrets there, never in this file.
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  artifactName: Agentication-Setup-${version}.${ext}
+
+# Default: GitHub Releases. Alternative (S3 / R2) — replace the block below with:
+#   publish:
+#     provider: s3
+#     bucket: <bucket>
+#     endpoint: <https://<account>.r2.cloudflarestorage.com>   # R2 only
+publish:
+  provider: github
+  releaseType: release
