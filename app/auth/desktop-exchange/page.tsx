@@ -2,11 +2,10 @@
 
 import { useSignIn } from '@clerk/nextjs'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { validateSafeRelativePath } from '@/lib/desktop-constants'
 
-/** Runs inside Electron: redeems the single-use ticket handed over by the deep link. */
-export default function DesktopExchangePage() {
+function DesktopExchangeInner() {
   const { signIn } = useSignIn()
   const params = useSearchParams()
   const router = useRouter()
@@ -58,5 +57,20 @@ export default function DesktopExchangePage() {
         <p className="text-sm text-muted-foreground">Signing you in…</p>
       )}
     </main>
+  )
+}
+
+/** Runs inside Electron: redeems the single-use ticket handed over by the deep link. */
+export default function DesktopExchangePage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen flex-col items-center justify-center bg-background p-6 text-center text-foreground">
+          <p className="text-sm text-muted-foreground">Signing you in…</p>
+        </main>
+      }
+    >
+      <DesktopExchangeInner />
+    </Suspense>
   )
 }
