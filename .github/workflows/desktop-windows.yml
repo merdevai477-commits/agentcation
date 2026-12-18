@@ -70,7 +70,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IS_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/desktop-v') }}
           SHOULD_PUBLISH: ${{ github.event_name == 'push' || inputs.publish == true }}
-          ALLOW_UNSIGNED_RELEASE: ${{ vars.ALLOW_UNSIGNED_RELEASE }}
+          ALLOW_UNSIGNED_RELEASE: ${{ vars.ALLOW_UNSIGNED_RELEASE || secrets.ALLOW_UNSIGNED_RELEASE }}
           # Azure Trusted Signing (preferred). All values live in CI secrets only.
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
