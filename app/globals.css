@@ -6579,3 +6579,31 @@ html[data-bz-theme='light'] .bz-tabbar a.is-active { color: #4338ca; }
 }
 .bz-devi__learned-item button:hover:not(:disabled) { color: #fda4af; background: rgba(244,63,94,0.14); }
 .bz-devi__learned-item button:disabled { opacity: 0.5; }
+
+/* ── Agentication Desktop (Electron integrated titlebar & smooth transitions) ── */
+.desktop-titlebar-drag { -webkit-app-region: drag; }
+.desktop-titlebar-nodrag { -webkit-app-region: no-drag; }
+body.is-desktop-app {
+  padding-top: 38px;
+}
+@keyframes desktopRouteEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.desktop-route-enter {
+  animation: desktopRouteEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes desktopProgressSlide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.desktop-progress-bar {
+  animation: desktopProgressSlide 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes desktopPopoverIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.desktop-popover-in {
+  animation: desktopPopoverIn 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}

@@ -3,6 +3,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Arabic } from 'next/font/google'
 import { clerkAppearance } from '@/lib/clerk-appearance'
+import { DesktopShellChrome } from '@/components/desktop-shell-chrome'
 import './globals.css'
 
 const plexArabic = IBM_Plex_Sans_Arabic({
@@ -81,7 +82,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className={`${plexArabic.variable} ${plex.variable} ${plexMono.variable} antialiased`}>
         <ClerkProvider appearance={clerkAppearance}>
-          {children}
+          <DesktopShellChrome>{children}</DesktopShellChrome>
           {process.env.NODE_ENV === 'production' && <Analytics />}
         </ClerkProvider>
       </body>

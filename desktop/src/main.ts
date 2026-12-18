@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Notification, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, session, shell, type IpcMainInvokeEvent } from 'electron'
 import path from 'node:path'
 import { AuthStateStore } from './auth-state'
 import {
@@ -24,6 +24,7 @@ const POLICY = createOriginPolicy(SERVER_URL)
 const authState = new AuthStateStore()
 
 let mainWindow: BrowserWindow | null = null
+let splashWindow: BrowserWindow | null = null
 let tray: Electron.Tray | null = null
 let isQuitting = false
 let pendingDeepLink: string | null = null
@@ -141,7 +142,37 @@ function showWindow() {
   mainWindow.focus()
 }
 
+function closeSplash() {
+  if (splashWindow && !splashWindow.isDestroyed()) {
+    splashWindow.close()
+  }
+  splashWindow = null
+}
+
+function createSplashWindow() {
+  splashWindow = new BrowserWindow({
+    width: 360,
+    height: 250,
+    frame: false,
+    resizable: false,
+    movable: true,
+    center: true,
+    show: true,
+    skipTaskbar: true,
+    backgroundColor: '#07080d',
+    icon: path.join(__dirname, '..', 'build', 'icon.ico'),
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webviewTag: false,
+    },
+  })
+  void splashWindow.loadFile(path.join(__dirname, '..', 'renderer', 'splash.html'))
+}
+
 function createWindow() {
+  if (!splashWindow && !mainWindow) createSplashWindow()
   const state = loadWindowState()
   const win = new BrowserWindow({
     x: state.x,
@@ -154,6 +185,12 @@ function createWindow() {
     backgroundColor: '#09090b',
     title: 'Agentication',
     icon: path.join(__dirname, '..', 'build', 'icon.ico'),
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#09090b',
+      symbolColor: '#a1a1aa',
+      height: 38,
+    },
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -168,8 +205,41 @@ function createWindow() {
   win.removeMenu()
   trackWindowState(win)
   win.once('ready-to-show', () => {
+    closeSplash()
     if (state.isMaximized) win.maximize()
     win.show()
+  })
+
+  // Native right-click menu (Copy / Paste / Cut / Select All)
+  win.webContents.on('context-menu', (_event, params) => {
+    const items: Electron.MenuItemConstructorOptions[] = []
+    if (params.isEditable) {
+      items.push(
+        { role: 'cut', enabled: params.editFlags.canCut },
+        { role: 'copy', enabled: params.editFlags.canCopy },
+        { role: 'paste', enabled: params.editFlags.canPaste },
+        { type: 'separator' },
+        { role: 'selectAll', enabled: params.editFlags.canSelectAll },
+      )
+    } else if (params.selectionText.trim().length > 0) {
+      items.push({ role: 'copy' })
+    }
+    if (items.length > 0) Menu.buildFromTemplate(items).popup({ window: win })
+  })
+
+  // Desktop navigation keyboard shortcuts (Alt+Left, Alt+Right, F5)
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return
+    if (input.alt && input.key === 'ArrowLeft' && win.webContents.navigationHistory.canGoBack()) {
+      event.preventDefault()
+      win.webContents.navigationHistory.goBack()
+    } else if (input.alt && input.key === 'ArrowRight' && win.webContents.navigationHistory.canGoForward()) {
+      event.preventDefault()
+      win.webContents.navigationHistory.goForward()
+    } else if (input.key === 'F5' || ((input.control || input.meta) && input.key.toLowerCase() === 'r')) {
+      event.preventDefault()
+      win.webContents.reload()
+    }
   })
 
   win.on('close', (e) => {
@@ -202,12 +272,15 @@ function createWindow() {
 
   wc.on('did-fail-load', (_e, errorCode, errorDescription, _url, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return // sub-frames and ABORTED are not outages
+    closeSplash()
     logger.warn(`[load] main frame failed: ${errorCode} ${errorDescription}`)
     const offline = path.join(__dirname, '..', 'renderer', 'offline.html')
-    void win.loadFile(offline, { query: { target: SERVER_URL, code: String(errorCode) } })
+    void win.loadFile(offline, { query: { target: `${SERVER_URL}/dashboard`, code: String(errorCode) } })
+    if (!win.isVisible()) win.show()
   })
 
-  void win.loadURL(SERVER_URL)
+  // Open straight into the workspace (/dashboard -> /sign-in if logged out), never the marketing landing page.
+  void win.loadURL(`${SERVER_URL}/dashboard`)
 }
 
 function openExternalSafe(url: string) {
