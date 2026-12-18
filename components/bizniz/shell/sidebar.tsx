@@ -4,33 +4,40 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import {
-  Bot,
   ChevronRight,
   Home,
-  KeyRound,
   Menu,
   MessageSquare,
+  Plug,
   Settings,
   SlidersHorizontal,
   Users,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BIZNIZ_NAV } from '@/lib/bizniz/customize-copy'
+import { isDesktopApp } from '@/lib/desktop-bridge'
 import { useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
 import { cn } from '@/lib/utils'
 
 type Props = {
   userName: string
   companyName?: string
+  unreadCount?: number
 }
 
-export function BiznizSidebar({ userName, companyName }: Props) {
+export function BiznizSidebar({ userName, companyName, unreadCount = 0 }: Props) {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
+  const [inDesktop, setInDesktop] = useState(false)
   const { lang } = useBiznizLang()
   const { user } = useUser()
   const nav = BIZNIZ_NAV[lang]
+
+  useEffect(() => {
+    setInDesktop(isDesktopApp())
+  }, [])
+
   const stored = user?.unsafeMetadata?.fullName
   const displayName =
     (typeof stored === 'string' && stored.trim()) || user?.fullName?.trim() || userName
@@ -38,11 +45,10 @@ export function BiznizSidebar({ userName, companyName }: Props) {
   const photo = user?.hasImage ? user.imageUrl : null
   const NAV = [
     { href: '/dashboard', label: nav.home, icon: Home, exact: true },
+    { href: '/dashboard/messages', label: nav.messages, icon: MessageSquare, badge: unreadCount },
     { href: '/dashboard/clients', label: nav.clients, icon: Users },
     { href: '/dashboard/customize', label: nav.customize, icon: SlidersHorizontal },
-    { href: '/dashboard/automations', label: nav.automations, icon: Bot },
-    { href: '/dashboard/messages', label: nav.messages, icon: MessageSquare },
-    { href: '/dashboard/authenticate', label: nav.authenticate, icon: KeyRound },
+    { href: '/dashboard/authenticate', label: nav.authenticate, icon: Plug },
     { href: '/dashboard/settings', label: nav.settings, icon: Settings },
   ]
 
@@ -74,7 +80,12 @@ export function BiznizSidebar({ userName, companyName }: Props) {
               <span className="bz-nav-link__icon">
                 <Icon size={16} strokeWidth={active ? 2.25 : 1.85} />
               </span>
-              <span>{item.label}</span>
+              <span className="flex-1 truncate">{item.label}</span>
+              {item.badge && item.badge > 0 ? (
+                <span className="inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-sky-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                  {item.badge > 99 ? '99+' : item.badge}
+                </span>
+              ) : null}
               {active ? <span className="bz-nav-link__glow" aria-hidden /> : null}
             </Link>
           )
@@ -94,18 +105,20 @@ export function BiznizSidebar({ userName, companyName }: Props) {
           </div>
           <ChevronRight size={14} className="text-slate-500 rtl:rotate-180" />
         </Link>
-        <Link href="/" className="bz-back-site" onClick={() => setOpen(false)}>
-          {nav.backSite}
-        </Link>
+        {!inDesktop ? (
+          <Link href="/" className="bz-back-site" onClick={() => setOpen(false)}>
+            {nav.backSite}
+          </Link>
+        ) : null}
       </div>
     </>
   )
 
   const tabs = [
     { href: '/dashboard', label: nav.home, icon: Home, exact: true },
-    { href: '/dashboard/clients', label: nav.clients, icon: Users },
     { href: '/dashboard/messages', label: nav.messages, icon: MessageSquare },
-    { href: '/dashboard/authenticate', label: nav.authenticate, icon: KeyRound },
+    { href: '/dashboard/clients', label: nav.clients, icon: Users },
+    { href: '/dashboard/authenticate', label: nav.authenticate, icon: Plug },
   ]
 
   return (

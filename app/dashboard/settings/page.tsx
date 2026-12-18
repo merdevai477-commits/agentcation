@@ -147,6 +147,36 @@ export default function SettingsPage() {
           </div>
         </MotionIn>
 
+        <MotionIn as="section" className="bz-card bz-glass space-y-3" delay={190}>
+          <h2 className="text-sm font-semibold text-white">
+            {lang === 'ar' ? 'الاستهلاك والخطة' : 'Usage & Plan'}
+          </h2>
+          <Field
+            label={lang === 'ar' ? 'الخطة الحالية' : 'Current plan'}
+            value={lang === 'ar' ? 'وكلاء الأعمال · نشط' : 'Business Agents · Active'}
+          />
+          <Field
+            label={lang === 'ar' ? 'رسائل هذا الشهر' : 'Messages this month'}
+            value={loading ? '…' : (wa?.messagesThisMonth ?? 0).toLocaleString()}
+          />
+          <Field
+            label={lang === 'ar' ? 'حالة الرد التلقائي' : 'Auto-reply status'}
+            value={
+              !wa?.linked
+                ? lang === 'ar'
+                  ? 'غير مربوط'
+                  : 'Disconnected'
+                : paused
+                  ? lang === 'ar'
+                    ? 'متوقف مؤقتًا'
+                    : 'Paused'
+                  : lang === 'ar'
+                    ? 'يعمل الآن'
+                    : 'Active'
+            }
+          />
+        </MotionIn>
+
         <MotionIn className="lg:col-span-2" delay={210}>
           <AccountCard className="bz-glass" />
         </MotionIn>

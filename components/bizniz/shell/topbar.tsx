@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Languages, Plus, Sparkles } from 'lucide-react'
+import { Languages, Plug, Sparkles } from 'lucide-react'
 import { useBizCopy } from '@/components/bizniz/use-biz-copy'
 
 type Props = {
@@ -12,7 +12,7 @@ type Props = {
 }
 
 export function BiznizTopbar({ title, subtitle, eyebrow, showNewAutomation = true }: Props) {
-  const { t, toggle } = useBizCopy()
+  const { t, lang, toggle } = useBizCopy()
   return (
     <header className="bz-topbar bz-glass">
       <div className="min-w-0">
@@ -29,9 +29,9 @@ export function BiznizTopbar({ title, subtitle, eyebrow, showNewAutomation = tru
           {t.langToggle}
         </button>
         {showNewAutomation ? (
-          <Link href="/dashboard/automations?new=1" className="bz-btn bz-btn--primary bz-btn--glow">
-            <Plus size={15} />
-            {t.newAutomation}
+          <Link href="/dashboard/authenticate" className="bz-btn bz-btn--primary bz-btn--glow">
+            <Plug size={15} />
+            {lang === 'ar' ? 'ربط قناة' : 'Connect channel'}
           </Link>
         ) : null}
       </div>

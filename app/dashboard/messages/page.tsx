@@ -26,7 +26,7 @@ function MessagesInner() {
   const { data: overview } = useLiveOverview()
 
   const [q, setQ] = useState('')
-  const [channel, setChannel] = useState<'all' | 'whatsapp' | 'instagram' | 'messenger'>('all')
+  const [channel, setChannel] = useState<'all' | 'needs_human' | 'whatsapp' | 'instagram' | 'messenger'>('all')
   const [threads, setThreads] = useState<LiveConversation[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -65,10 +65,24 @@ function MessagesInner() {
     if (type === 'message') void load()
   })
 
+  const needsHumanCount = useMemo(
+    () =>
+      threads.filter(
+        (c) => c.aiState === 'human' || c.aiState === 'chat_paused' || c.messages.some((m) => m.isFallback),
+      ).length,
+    [threads],
+  )
+
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase()
     return threads.filter((c) => {
-      if (channel !== 'all' && c.platformId !== channel) return false
+      if (channel === 'needs_human') {
+        const needs =
+          c.aiState === 'human' || c.aiState === 'chat_paused' || c.messages.some((m) => m.isFallback)
+        if (!needs) return false
+      } else if (channel !== 'all' && c.platformId !== channel) {
+        return false
+      }
       if (!needle) return true
       return `${c.clientName} ${c.phone} ${c.preview} ${c.messages.map((m) => m.text).join(' ')}`
         .toLowerCase()
@@ -181,19 +195,31 @@ function MessagesInner() {
       </MotionIn>
 
       <MotionIn delay={50} className="mb-4 flex flex-wrap gap-1.5">
-        {(['all', 'whatsapp', 'instagram', 'messenger'] as const).map((id) => (
+        {(['all', 'needs_human', 'whatsapp', 'instagram', 'messenger'] as const).map((id) => (
           <button
             key={id}
             type="button"
-            className={cn('bz-pill', channel === id && 'is-active')}
+            className={cn('bz-pill inline-flex items-center gap-1.5', channel === id && 'is-active')}
             onClick={() => setChannel(id)}
           >
-            {id === 'all' ? (lang === 'ar' ? 'الكل' : 'All') : platformLabel(id)}
+            <span>
+              {id === 'all'
+                ? lang === 'ar'
+                  ? 'الكل'
+                  : 'All'
+                : id === 'needs_human'
+                  ? lang === 'ar'
+                    ? 'محتاج رد بشري'
+                    : 'Needs human'
+                  : platformLabel(id)}
+            </span>
+            {id === 'needs_human' && needsHumanCount > 0 ? (
+              <span className="inline-flex min-w-[1.15rem] items-center justify-center rounded-full bg-amber-400/20 px-1.5 py-0.2 text-[10px] font-bold text-amber-300">
+                {needsHumanCount}
+              </span>
+            ) : null}
           </button>
         ))}
-        <button type="button" className="bz-pill" disabled title={t.comingSoon}>
-          {platformLabel('telegram')} · {t.comingSoon}
-        </button>
       </MotionIn>
 
       {error ? (
