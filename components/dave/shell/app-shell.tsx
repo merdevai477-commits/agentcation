@@ -1,8 +1,11 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BiznizLangProvider, useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
 import { DoctorWorkspaceProvider } from '@/components/dave/workspace-context'
+import { useDaveStatus } from '@/lib/dave/live-api'
+import { isDesktopApp, sendDesktopNotification } from '@/lib/desktop-bridge'
+import { DaveCommandPalette } from './command-palette'
 import { DaveSidebar } from './sidebar'
 
 type Props = {
@@ -12,7 +15,59 @@ type Props = {
 }
 
 function ShellFrame({ children }: { children: ReactNode }) {
-  const { isRtl } = useBiznizLang()
+  const { lang, isRtl } = useBiznizLang()
+  const { data: status, refresh } = useDaveStatus()
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const prevCounts = useRef<{ incidents: number; approvals: number } | null>(null)
+
+  // Ctrl+K / Cmd+K Command Palette shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Background status refresh every 60s so badges & desktop alerts stay live
+  useEffect(() => {
+    const timer = window.setInterval(() => void refresh(), 60_000)
+    return () => window.clearInterval(timer)
+  }, [refresh])
+
+  // Native Windows notifications when a new Incident or PR Proposal arrives
+  useEffect(() => {
+    if (!status) return
+    const next = {
+      incidents: status.counts.openIncidents,
+      approvals: status.counts.pendingApprovals,
+    }
+    const prev = prevCounts.current
+    prevCounts.current = next
+    if (!prev || !isDesktopApp()) return
+
+    if (next.approvals > prev.approvals) {
+      void sendDesktopNotification(
+        lang === 'ar' ? 'مقترح PR جديد جاهز للمراجعة' : 'New PR fix ready for review',
+        lang === 'ar'
+          ? 'Dev Doctor جهّز تعديل كود جديد — اضغط لمراجعة الـ Diff.'
+          : 'Dev Doctor prepared a code fix — click to review the diff.',
+        '/dashboard/approvals',
+      )
+    } else if (next.incidents > prev.incidents) {
+      void sendDesktopNotification(
+        lang === 'ar' ? 'تم رصد خطأ جديد في الإنتاج' : 'New production incident detected',
+        lang === 'ar'
+          ? 'وصل تنبيه جديد من Sentry — اضغط لفتح الحوادث.'
+          : 'A new Sentry incident arrived — click to investigate.',
+        '/dashboard/incidents',
+      )
+    }
+  }, [lang, status])
+
   return (
     <div className="dv-shell dark" data-theme="dark" dir={isRtl ? 'rtl' : 'ltr'}>
       <div className="dv-ambiance" aria-hidden>
@@ -21,7 +76,11 @@ function ShellFrame({ children }: { children: ReactNode }) {
         <span className="dv-ambiance__orb dv-ambiance__orb--deep" />
         <span className="dv-ambiance__grid" />
       </div>
-      {children}
+      <DaveSidebar status={status} onOpenCommandPalette={() => setPaletteOpen(true)} />
+      <div className="dv-main">
+        <div className="dv-main__inner">{children}</div>
+      </div>
+      <DaveCommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   )
 }
@@ -30,12 +89,7 @@ export function DaveAppShell({ userName, companyName, children }: Props) {
   return (
     <BiznizLangProvider>
       <DoctorWorkspaceProvider userName={userName} companyName={companyName}>
-        <ShellFrame>
-          <DaveSidebar />
-          <div className="dv-main">
-            <div className="dv-main__inner">{children}</div>
-          </div>
-        </ShellFrame>
+        <ShellFrame>{children}</ShellFrame>
       </DoctorWorkspaceProvider>
     </BiznizLangProvider>
   )
