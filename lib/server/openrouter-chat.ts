@@ -1,5 +1,18 @@
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
 
+type OpenRouterResponse = {
+  error?: { message?: string }
+  message?: string
+  choices?: {
+    message?: {
+      content?: string | null
+      reasoning?: string | null
+    }
+  }[]
+}
+
+const MANDATORY_REASONING_RE = /(?:^|\/)(?:ergo|o1|o3|o4|deepseek-r1|qwq)|reasoning|thinking/i
+
 export async function chatCompletion({
   messages,
   temperature = 0.35,
@@ -20,50 +33,55 @@ export async function chatCompletion({
 
   const base = (process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, '')
   const model = modelOverride || process.env.OPENROUTER_MODEL || 'qwen/qwen3.7-flash'
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
 
-  let res: Response
-  try {
-    res = await fetch(`${base}/chat/completions`, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://agintication.com',
-        'X-Title': title,
-      },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature,
-        max_tokens: maxTokens,
-        reasoning: { effort: 'none' },
-      }),
-    })
-  } catch (err) {
-    if (controller.signal.aborted) throw new Error('OpenRouter timed out')
-    throw err
-  } finally {
-    clearTimeout(timer)
+  const send = async (disableReasoning: boolean): Promise<{ ok: boolean; statusText: string; data: OpenRouterResponse }> => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    const body: Record<string, unknown> = {
+      model,
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+    }
+    if (disableReasoning) {
+      body.reasoning = { effort: 'none' }
+    }
+    try {
+      const res = await fetch(`${base}/chat/completions`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://agintication.com',
+          'X-Title': title,
+        },
+        body: JSON.stringify(body),
+      })
+      const data = (await res.json().catch(() => ({}))) as OpenRouterResponse
+      return { ok: res.ok, statusText: res.statusText, data }
+    } catch (err) {
+      if (controller.signal.aborted) throw new Error('OpenRouter timed out')
+      throw err
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
-  const data = (await res.json().catch(() => ({}))) as {
-    error?: { message?: string }
-    message?: string
-    choices?: {
-      message?: {
-        content?: string | null
-        reasoning?: string | null
-      }
-    }[]
-  }
-  if (!res.ok) {
-    throw new Error(`OpenRouter error: ${data?.error?.message || data?.message || res.statusText}`)
+  const preferDisable = !MANDATORY_REASONING_RE.test(model)
+  let result = await send(preferDisable)
+
+  // Automatic fallback if any other endpoint rejects disabled reasoning
+  const errMsg = result.data?.error?.message || result.data?.message || ''
+  if (!result.ok && preferDisable && /reasoning.*mandatory|cannot be disabled/i.test(errMsg)) {
+    result = await send(false)
   }
 
-  const msg = data?.choices?.[0]?.message
+  if (!result.ok) {
+    throw new Error(`OpenRouter error: ${result.data?.error?.message || result.data?.message || result.statusText}`)
+  }
+
+  const msg = result.data?.choices?.[0]?.message
   const text = (msg?.content || msg?.reasoning || '').trim()
   if (!text) {
     throw new Error('OpenRouter returned an empty reply (no content/reasoning)')
