@@ -6607,3 +6607,199 @@ body.is-desktop-app {
 .desktop-popover-in {
   animation: desktopPopoverIn 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   World-Class SaaS Design System Polish (Dev Business .bz-* & Dev Doctor .dv-*)
+   Inspired by Linear / Vercel / Raycast: obsidian depth, 1px specular borders,
+   tabular metrics, snappy 320ms motion, and zero-clutter visual hierarchy.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Sleek native-feeling thin scrollbars (replaces default chunky Windows bar in Electron) */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.38); background-clip: content-box; }
+
+/* Desktop integrated titlebar offset so sidebars fit 100% cleanly with zero bottom clipping */
+body.is-desktop-app .bz-shell,
+body.is-desktop-app .dv-shell {
+  min-height: calc(100vh - 38px);
+}
+body.is-desktop-app .bz-sidebar,
+body.is-desktop-app .dv-sidebar {
+  top: 38px;
+  height: calc(100vh - 38px);
+}
+
+/* ── Dev Business (.bz-*) Flagship Surfaces & Typography ── */
+.bz-shell {
+  --bz-bg: #06070b;
+  --bz-panel: #0c0e14;
+  --bz-panel-2: #11141d;
+  --bz-border: rgba(255, 255, 255, 0.08);
+  grid-template-columns: 244px 1fr;
+  background:
+    radial-gradient(900px 420px at 20% -12%, rgba(99, 102, 241, 0.13), transparent 58%),
+    radial-gradient(640px 360px at 88% -6%, rgba(56, 189, 248, 0.07), transparent 52%),
+    var(--bz-bg);
+}
+.bz-ambiance__orb { opacity: 0.26; filter: blur(95px); }
+.bz-ambiance__grid { opacity: 0.45; background-size: 64px 64px; }
+
+.bz-glass {
+  background: linear-gradient(180deg, rgba(20, 23, 34, 0.88) 0%, rgba(12, 14, 21, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.065),
+    0 12px 36px -12px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: border-color 180ms ease, box-shadow 220ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bz-card.bz-glass:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 18px 44px -14px rgba(0, 0, 0, 0.65);
+}
+
+.bz-glass-side {
+  background: linear-gradient(180deg, rgba(10, 11, 17, 0.96) 0%, rgba(7, 8, 13, 0.98) 100%);
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.07);
+}
+.bz-sidebar { padding: 1rem 0.75rem; }
+.bz-sidebar__brand { padding: 0.35rem 0.5rem 1rem; }
+.bz-nav-link {
+  border-radius: 0.68rem;
+  padding: 0.56rem 0.7rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #94a3b8;
+  transition: color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+.bz-nav-link:hover {
+  background: rgba(255, 255, 255, 0.045);
+  color: #f1f5f9;
+  transform: none;
+}
+.bz-nav-link.is-active {
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.18), rgba(99, 102, 241, 0.11));
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 0 1px rgba(139, 92, 246, 0.28);
+}
+
+/* Snappier, zero-blur Linear-style motion */
+.bz-motion {
+  transform: translate3d(0, 10px, 0);
+  filter: none;
+  transition:
+    opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bz-demo-bar {
+  background: rgba(99, 102, 241, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: #a5b4fc;
+  font-size: 0.72rem;
+  letter-spacing: 0.01em;
+}
+.bz-main__inner { padding: 1.5rem 1.75rem 3rem; max-width: 1380px; width: 100%; margin: 0 auto; }
+
+.bz-topbar {
+  border-radius: 1rem;
+  padding: 1.15rem 1.35rem;
+  margin-bottom: 1.25rem;
+}
+.bz-topbar__title {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  background: linear-gradient(180deg, #ffffff 20%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bz-btn {
+  border-radius: 0.7rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.bz-btn--primary {
+  background: linear-gradient(180deg, #818cf8 0%, #6366f1 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 8px 24px -6px rgba(99, 102, 241, 0.55);
+}
+.bz-btn--primary:hover {
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 12px 28px -6px rgba(99, 102, 241, 0.65);
+}
+.bz-btn--ghost {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.bz-btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.075);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.bz-card { border-radius: 1rem; font-variant-numeric: tabular-nums; }
+.bz-card__head h2 {
+  font-size: 0.92rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: #f8fafc;
+}
+.bz-chip {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.04);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Dev Doctor (.dv-*) Flagship Polish (Integrations, Incidents, Repos) ── */
+.dv-shell {
+  background:
+    radial-gradient(880px 400px at 18% -10%, rgba(56, 189, 248, 0.09), transparent 56%),
+    radial-gradient(640px 360px at 88% -4%, rgba(99, 102, 241, 0.08), transparent 52%),
+    #06070b;
+}
+.dv-panel {
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: linear-gradient(180deg, rgba(18, 21, 30, 0.9) 0%, rgba(11, 13, 19, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 12px 34px -14px rgba(0, 0, 0, 0.55);
+  transition: border-color 180ms ease, box-shadow 200ms ease;
+}
+.dv-panel:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.dv-int-row {
+  border-radius: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.02);
+  padding: 0.85rem 1rem;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.dv-int-row:hover {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.dv-int-mark {
+  border-radius: 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
