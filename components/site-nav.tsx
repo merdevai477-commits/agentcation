@@ -1,13 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, BookOpen, BriefcaseBusiness, Code2, LayoutDashboard, Layers, Sparkles } from 'lucide-react'
+import { ArrowRight, BookOpen, BriefcaseBusiness, Code2, Download, LayoutDashboard, Layers, Sparkles } from 'lucide-react'
 import { UserButton, useAuth } from '@clerk/nextjs'
 import { BrandLogo } from '@/components/brand-logo'
 import { LiquidGlass } from '@/components/fx/liquid-glass'
 import { LangSwitch, useI18n } from '@/components/i18n'
 
-const navIcons = [Layers, Code2, BriefcaseBusiness, Sparkles, BookOpen]
+const navIcons = [Layers, Code2, BriefcaseBusiness, Sparkles, BookOpen, Download]
 
 function HeaderAuth({ compact = false }: { compact?: boolean }) {
   const { isLoaded, isSignedIn } = useAuth()
