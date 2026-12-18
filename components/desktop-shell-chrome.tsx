@@ -270,9 +270,7 @@ export function DesktopShellChrome({ children }: { children: React.ReactNode }) 
         )}
       </header>
 
-      <div key={pathname} className="desktop-route-enter">
-        {children}
-      </div>
+      {children}
     </>
   )
 }

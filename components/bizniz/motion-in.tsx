@@ -3,7 +3,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-/** Lightweight entrance motion — CSS only after one IntersectionObserver tick. */
+/** Lightweight, zero-stall entrance motion — reveals immediately on mount without IntersectionObserver deadlocks. */
 export function MotionIn({
   children,
   className,
@@ -20,27 +20,16 @@ export function MotionIn({
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const frame = window.requestAnimationFrame(() => {
       el.classList.add('is-in')
-      return
-    }
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          el.classList.add('is-in')
-          io.disconnect()
-        }
-      },
-      { threshold: 0.08, rootMargin: '0px 0px -6% 0px' },
-    )
-    io.observe(el)
-    return () => io.disconnect()
+    })
+    return () => window.cancelAnimationFrame(frame)
   }, [])
 
-  const style = { transitionDelay: `${delay}ms` } satisfies CSSProperties
+  const cappedDelay = Math.min(delay, 90)
+  const style = { transitionDelay: `${cappedDelay}ms` } satisfies CSSProperties
   const cls = cn('bz-motion', className)
 
-  // Single element type keeps ref typing simple; semantic tags via role when needed.
   if (as === 'section') {
     return (
       <section ref={ref as never} className={cls} style={style}>
