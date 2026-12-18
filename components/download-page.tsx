@@ -167,31 +167,22 @@ function DownloadContent({
               {release ? (
                 <a
                   href="/api/download/windows"
+                  download
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-slate-200"
                 >
                   <Download size={16} />
                   <span>{c.downloadWin}</span>
                 </a>
               ) : (
-                <a
-                  href={releasesUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/15"
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-slate-400"
                 >
                   <Download size={16} />
                   <span>{c.comingSoonBtn}</span>
-                </a>
+                </button>
               )}
-              <a
-                href={release?.releaseUrl ?? releasesUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-slate-400 transition hover:text-white"
-              >
-                <span>{c.viewReleases}</span>
-                <ArrowRight size={13} />
-              </a>
             </div>
           </div>
 

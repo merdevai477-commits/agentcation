@@ -43,10 +43,11 @@ jobs:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
           DESKTOP_CLERK_FRONTEND_HOST: ${{ vars.DESKTOP_CLERK_FRONTEND_HOST }}
           DESKTOP_CLERK_ACCOUNTS_HOST: ${{ vars.DESKTOP_CLERK_ACCOUNTS_HOST }}
+          ALLOW_UNSIGNED_RELEASE: ${{ vars.ALLOW_UNSIGNED_RELEASE || secrets.ALLOW_UNSIGNED_RELEASE }}
           IS_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/desktop-v') }}
         run: |
           FLAGS="--require"
-          if [ "$IS_RELEASE_TAG" = "true" ]; then
+          if [ "$IS_RELEASE_TAG" = "true" ] && [ "$ALLOW_UNSIGNED_RELEASE" != "true" ]; then
             FLAGS="$FLAGS --require-live"
           fi
           npm run sync:shared -- $FLAGS
