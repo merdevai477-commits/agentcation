@@ -1,5 +1,6 @@
 import { auth } from '@clerk/nextjs/server'
 import { isWellFormedState, validateSafeRelativePath } from '@/lib/desktop-constants'
+import { publicOrigin } from '@/lib/server/dave/http'
 import { desktopAuthLimiter, getClientIp, rateLimitResponse } from '@/lib/server/rate-limit'
 
 export const runtime = 'nodejs'
@@ -21,6 +22,6 @@ export async function GET(req: Request) {
   const target = userId ? complete : `/sign-in?${new URLSearchParams({ redirect_url: complete })}`
   return new Response(null, {
     status: 302,
-    headers: { Location: new URL(target, url.origin).toString(), 'Cache-Control': 'no-store' },
+    headers: { Location: new URL(target, publicOrigin(req)).toString(), 'Cache-Control': 'no-store' },
   })
 }
