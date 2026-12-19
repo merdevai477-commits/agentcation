@@ -4,20 +4,27 @@ import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
+  Copy,
   FileCode2,
   FileText,
   FolderGit2,
+  GitPullRequest,
   Loader2,
+  MessageSquare,
   Play,
   Radar,
   RefreshCw,
+  Rocket,
+  Send,
   ShieldCheck,
   Sparkles,
   Square,
+  Terminal,
 } from 'lucide-react'
 import { useBiznizLang } from '@/components/bizniz/use-bizniz-lang'
 import { useDoctorWorkspace } from '@/components/dave/workspace-context'
@@ -41,6 +48,7 @@ import { isDesktopApp, sendDesktopNotification } from '@/lib/desktop-bridge'
 import { deployLabel, deployTone } from './live-overview'
 
 type Row = RailwayServiceLive & { project: { id: string; name: string } }
+type MentorMessage = { role: 'user' | 'assistant'; content: string; inspectedFiles?: string[] }
 
 const DURATION_OPTIONS = [1, 2, 4, 8, 12, 24] as const
 const INTERVAL_OPTIONS = [2, 5, 15, 30] as const
@@ -91,6 +99,189 @@ function notifyIfSummary(summary: WatchSessionSummary | null | undefined) {
   if (!isDesktopApp()) return
   const payload = claimWatchSummaryNotification(summary)
   if (payload) void sendDesktopNotification(payload.title, payload.body, payload.route)
+}
+
+function EditorPromptBox({ prompt, ar }: { prompt: string; ar: boolean }) {
+  const [copied, setCopied] = useState(false)
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      /* ignore clipboard denial */
+    }
+  }
+
+  return (
+    <div className="min-w-0 overflow-hidden rounded-xl border border-indigo-400/25 bg-[#090c16]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-indigo-500/[0.08] px-3 py-2">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-indigo-200">
+          <Terminal size={12} className="text-indigo-400" />
+          {ar ? 'برومبت جاهز لمحرر الكود · Cursor / Antigravity / Copilot' : 'AI Code Editor Prompt · Cursor / Antigravity / Copilot'}
+        </span>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="inline-flex items-center gap-1 rounded-md border border-indigo-400/30 bg-indigo-500/20 px-2.5 py-1 text-[11px] font-medium text-indigo-100 transition hover:bg-indigo-500/30 active:scale-[0.98]"
+        >
+          {copied ? <Check size={12} className="text-emerald-300" /> : <Copy size={12} />}
+          <span>{copied ? (ar ? 'تم النسخ ✓' : 'Copied ✓') : ar ? 'نسخ البرومبت' : 'Copy Prompt'}</span>
+        </button>
+      </div>
+      <pre
+        className="dv-mono max-h-56 max-w-full overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words p-3 text-[11px] leading-relaxed text-slate-200"
+        dir="ltr"
+      >
+        {prompt}
+      </pre>
+    </div>
+  )
+}
+
+function MentorChatPanel({
+  latestReportId,
+  ar,
+}: {
+  latestReportId?: string
+  ar: boolean
+}) {
+  const [messages, setMessages] = useState<MentorMessage[]>([])
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const quickPrompts = ar
+    ? [
+        'اشرح لي آخر تقرير ببساطة',
+        'فين الملف اللي محتاج أعدّله في الريبو؟',
+        'اكتب لي برومبت احترافي لـ Cursor لإصلاح المشكلة',
+      ]
+    : [
+        'Explain the latest report clearly',
+        'Which file in the repo should I check first?',
+        'Write a concise Cursor prompt to fix or improve this',
+      ]
+
+  async function send(text: string) {
+    const q = text.trim()
+    if (!q || busy) return
+    const nextHistory = messages.map((m) => ({ role: m.role, content: m.content }))
+    setMessages((prev) => [...prev, { role: 'user', content: q }])
+    setDraft('')
+    setBusy(true)
+    setError('')
+    try {
+      const res = await daveApi.chatWatch({
+        question: q,
+        reportId: latestReportId,
+        history: nextHistory,
+      })
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: res.reply, inspectedFiles: res.inspectedFiles },
+      ])
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="min-w-0 space-y-3 border-t border-white/[0.08] pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-300">
+          <MessageSquare size={13} className="text-sky-400" />
+          {ar ? 'اسأل Dev Doctor (الـ Mentor الذكي)' : 'Ask Dev Doctor (Engineering Mentor)'}
+        </h3>
+        <span className="text-[11px] text-slate-500">
+          {ar ? 'بيفهم التقرير وملفات الريبو' : 'Grounded in reports & repo code'}
+        </span>
+      </div>
+
+      {/* Quick prompt chips */}
+      <div className="flex flex-wrap gap-1.5">
+        {quickPrompts.map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            disabled={busy}
+            onClick={() => void send(chip)}
+            className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] text-slate-300 transition hover:border-sky-400/40 hover:bg-sky-500/10 hover:text-sky-100 active:scale-[0.98]"
+          >
+            {chip}
+          </button>
+        ))}
+      </div>
+
+      {messages.length > 0 ? (
+        <div className="max-h-80 space-y-2.5 overflow-y-auto rounded-xl border border-white/[0.07] bg-black/30 p-3">
+          {messages.map((m, i) => (
+            <div
+              key={`${i}-${m.role}`}
+              className={`dv-card-in rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                m.role === 'user'
+                  ? 'ms-auto max-w-[85%] border border-sky-400/25 bg-sky-500/15 text-sky-100'
+                  : 'me-auto max-w-[95%] border border-white/[0.08] bg-white/[0.03] text-slate-200'
+              }`}
+            >
+              <p className="whitespace-pre-wrap break-words">{m.content}</p>
+              {m.inspectedFiles && m.inspectedFiles.length > 0 ? (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {m.inspectedFiles.map((f) => (
+                    <code
+                      key={f}
+                      className="rounded border border-sky-400/20 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] text-sky-200"
+                    >
+                      {f}
+                    </code>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ))}
+          {busy ? (
+            <div className="inline-flex items-center gap-2 text-xs text-slate-400">
+              <Loader2 size={13} className="animate-spin text-sky-400" />
+              <span>{ar ? 'جاري التفكير وفحص الكود…' : 'Thinking & checking repo…'}</span>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {error ? <p className="dv-form-error break-words">{error}</p> : null}
+
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void send(draft)
+        }}
+      >
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          disabled={busy}
+          placeholder={
+            ar
+              ? 'اسأل أي سؤال عن اللوجات، السبب، أو اطلب برومبت لـ Cursor…'
+              : 'Ask about the logs, root cause, file path, or request an editor prompt…'
+          }
+          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-sky-400/50 focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={busy || !draft.trim()}
+          className="dv-btn dv-btn--primary inline-flex shrink-0 items-center gap-1.5 active:scale-[0.98]"
+        >
+          {busy ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+          <span>{ar ? 'إرسال' : 'Ask'}</span>
+        </button>
+      </form>
+    </div>
+  )
 }
 
 function LiveScanStepper({ busy, ar }: { busy: 'start' | 'scan'; ar: boolean }) {
@@ -191,7 +382,6 @@ function LiveWatchDeck({
   const healthyScans = totalScans - errorScans
   const healthPct = totalScans === 0 ? 100 : Math.round((healthyScans / totalScans) * 100)
 
-  // SVG circular countdown ring geometry (112x112)
   const radius = 47
   const circumference = 2 * Math.PI * radius
   const dashOffset = circumference * progress
@@ -199,7 +389,6 @@ function LiveWatchDeck({
   return (
     <div className="dv-card-in relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] via-[#0c1018] to-sky-500/[0.07] p-4 sm:p-5">
       <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
-        {/* Circular Countdown Ring */}
         <div className="relative flex h-[112px] w-[112px] shrink-0 items-center justify-center">
           <svg width="112" height="112" viewBox="0 0 112 112" className="-rotate-90">
             <defs>
@@ -232,19 +421,23 @@ function LiveWatchDeck({
           </div>
         </div>
 
-        {/* Status, Radar & 4 KPI Mini-Tiles */}
         <div className="min-w-0 flex-1 space-y-3.5 text-center sm:text-start">
           <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-between">
             <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
-              {/* Animated radar sweep + pulse dot */}
               <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/10">
                 <span className="dv-pulse-ring absolute inset-0 rounded-full bg-emerald-400/30" />
-                <Radar size={14} className={`relative text-emerald-300 ${scanning ? 'dv-radar-sweep' : 'dv-radar-sweep'}`} />
+                <Radar size={14} className="dv-radar-sweep relative text-emerald-300" />
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 {scanning ? (ar ? 'جاري الفحص الآن' : 'SCANNING NOW') : ar ? 'مراقبة حية' : 'WATCHING LIVE'}
               </span>
+              {session.postDeployGuard !== false ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] text-sky-200">
+                  <Rocket size={10} />
+                  Post-Deploy Guard
+                </span>
+              ) : null}
               <span className="truncate text-xs font-medium text-slate-200">
                 {session.projectName} / {session.serviceName}
               </span>
@@ -396,6 +589,8 @@ function FinalSummaryCard({ summary, ar }: { summary: WatchSessionSummary; ar: b
             </div>
           ) : null}
         </div>
+
+        {summary.editorPrompt ? <EditorPromptBox prompt={summary.editorPrompt} ar={ar} /> : null}
       </div>
     </section>
   )
@@ -403,7 +598,24 @@ function FinalSummaryCard({ summary, ar }: { summary: WatchSessionSummary; ar: b
 
 function WatchReportCard({ report, ar }: { report: WatchReport; ar: boolean }) {
   const [expanded, setExpanded] = useState(false)
+  const [drafting, setDrafting] = useState(false)
+  const [drafted, setDrafted] = useState(false)
+  const [draftError, setDraftError] = useState('')
   const canToggle = report.quotedLogs.length > 2
+
+  async function draftPr() {
+    if (!report.incidentId || drafting) return
+    setDrafting(true)
+    setDraftError('')
+    try {
+      await daveApi.investigate(report.incidentId)
+      setDrafted(true)
+    } catch (err) {
+      setDraftError((err as Error).message)
+    } finally {
+      setDrafting(false)
+    }
+  }
 
   return (
     <article className="dv-card-in min-w-0 max-w-full space-y-3 overflow-hidden rounded-xl border border-white/[0.08] bg-black/30 p-4 transition-colors hover:border-white/[0.15]">
@@ -413,6 +625,12 @@ function WatchReportCard({ report, ar }: { report: WatchReport; ar: boolean }) {
             <Badge tone={severityTone(report.severity, report.hasError)}>
               {report.hasError ? `${report.severity.toUpperCase()} · ${report.errorType}` : ar ? 'سليم · Healthy' : 'Healthy'}
             </Badge>
+            {report.trigger === 'post_deploy' ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-200">
+                <Rocket size={10} />
+                Post-Deploy
+              </span>
+            ) : null}
             <span className="min-w-0 break-words text-[11px] text-slate-400">
               {report.projectName} / {report.serviceName}
             </span>
@@ -434,6 +652,15 @@ function WatchReportCard({ report, ar }: { report: WatchReport; ar: boolean }) {
         </div>
         <span className="shrink-0 font-mono text-[11px] text-slate-500">{formatStamp(report.checkedAt)}</span>
       </div>
+
+      {report.hasError && report.rootCause ? (
+        <div className="min-w-0 rounded-lg border border-amber-500/20 bg-amber-500/[0.06] p-3">
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-amber-300">
+            {ar ? 'السبب الجذري للخطأ' : 'Root cause'}
+          </p>
+          <p className="min-w-0 break-words text-xs leading-relaxed text-amber-100/90">{report.rootCause}</p>
+        </div>
+      ) : null}
 
       {report.summary ? (
         <p className="min-w-0 break-words text-xs leading-relaxed text-slate-300">{report.summary}</p>
@@ -498,8 +725,33 @@ function WatchReportCard({ report, ar }: { report: WatchReport; ar: boolean }) {
         </div>
       ) : null}
 
-      {report.incidentId ? (
-        <div className="flex items-center justify-end">
+      {report.hasError && report.editorPrompt ? <EditorPromptBox prompt={report.editorPrompt} ar={ar} /> : null}
+
+      {draftError ? <p className="dv-form-error break-words">{draftError}</p> : null}
+
+      {report.hasError && report.incidentId ? (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {drafted ? (
+            <Link
+              href="/dashboard/approvals"
+              className="dv-btn dv-btn--primary inline-flex items-center gap-1.5 text-xs active:scale-[0.98]"
+            >
+              <GitPullRequest size={13} />
+              <span>
+                {ar ? 'بدأ التحليل — افتح موافقات الـ PRs ←' : 'PR investigation started — check PR Approvals →'}
+              </span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled={drafting}
+              onClick={() => void draftPr()}
+              className="dv-btn dv-btn--primary inline-flex items-center gap-1.5 text-xs active:scale-[0.98]"
+            >
+              {drafting ? <Loader2 size={13} className="animate-spin" /> : <GitPullRequest size={13} />}
+              <span>{ar ? 'تحقيق وتجهيز PR تلقائي' : 'Investigate & Draft PR'}</span>
+            </button>
+          )}
           <Link href={`/dashboard/incidents/${report.incidentId}`} className="dv-btn dv-btn--ghost text-xs active:scale-[0.98]">
             {ar ? 'فتح التقرير والحادث ←' : 'Open incident & report →'}
           </Link>
@@ -530,6 +782,7 @@ function WatchAgentPanel({
   const [loading, setLoading] = useState(true)
   const [durationHours, setDurationHours] = useState<number>(4)
   const [intervalMinutes, setIntervalMinutes] = useState<number>(5)
+  const [postDeployGuard, setPostDeployGuard] = useState<boolean>(true)
   const [repoId, setRepoId] = useState<string>(() => repos.find((r) => r.enabled)?.id ?? repos[0]?.id ?? '')
   const [busy, setBusy] = useState<'start' | 'scan' | 'stop' | null>(null)
   const [error, setError] = useState('')
@@ -557,6 +810,7 @@ function WatchAgentPanel({
           if (res.session) {
             setDurationHours(res.session.durationHours)
             setIntervalMinutes(res.session.intervalMinutes)
+            setPostDeployGuard(res.session.postDeployGuard !== false)
             if (res.session.repoId) setRepoId(res.session.repoId)
           }
         }
@@ -589,6 +843,7 @@ function WatchAgentPanel({
       const res = await daveApi.startWatch({
         durationHours,
         intervalMinutes,
+        postDeployGuard,
         deploymentId: row.deploymentId,
         serviceName: row.name,
         projectName: row.project.name,
@@ -640,11 +895,10 @@ function WatchAgentPanel({
       <div className="min-w-0 space-y-4">
         <p className="dv-form-hint min-w-0 break-words">
           {ar
-            ? `حدّد السيرفس والريبو ومدة عمل الوكيل ومعدل الفحص؛ هيقرأ لوجات Railway وملفات الريبو على GitHub، يكتب تقرير لكل خطأ، وبعد ما الوقت يخلص يكتبلك تقرير نهائي شامل. الموديل: ${model}`
-            : `Pick the Railway service, repo, duration, and interval. The agent monitors logs + GitHub files, raises alerts for errors, and writes a complete executive summary report when the window finishes. Model: ${model}`}
+            ? `حدّد السيرفس والريبو ومدة عمل الوكيل؛ هيراقب اللوجات، يكتب تقرير لكل خطأ مع السبب الجذري وبرومبت جاهز لمحرر الكود، ويجهّز PR أو يناقشك في الشات. الموديل: ${model}`
+            : `Pick the Railway service, repo, duration, and interval. Dev Doctor monitors logs + repo files, writes error reports with root cause and copy-paste AI code editor prompts, drafts PRs, and chats with you as a mentor. Model: ${model}`}
         </p>
 
-        {/* Mission-Control Live Timer & Telemetry Deck */}
         {active && session ? (
           <LiveWatchDeck
             session={session}
@@ -654,10 +908,8 @@ function WatchAgentPanel({
           />
         ) : null}
 
-        {/* Animated 3-stage scan progress stepper */}
         {busy === 'start' || busy === 'scan' ? <LiveScanStepper busy={busy} ar={ar} /> : null}
 
-        {/* Controls — responsive 2-col grid so nothing clips on laptop/Electron widths */}
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="min-w-0 space-y-1.5">
             <label htmlFor="watch-service-select" className="block text-[11px] font-medium uppercase tracking-wide text-slate-400">
@@ -731,7 +983,7 @@ function WatchAgentPanel({
             <label className="block text-[11px] font-medium uppercase tracking-wide text-slate-400">
               {ar ? 'الفحص كل' : 'Check interval'}
             </label>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {INTERVAL_OPTIONS.map((m) => (
                 <button
                   key={m}
@@ -747,6 +999,19 @@ function WatchAgentPanel({
                   {m}m
                 </button>
               ))}
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => setPostDeployGuard((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition active:scale-[0.98] ${
+                  postDeployGuard
+                    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                    : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'
+                }`}
+              >
+                <Rocket size={12} />
+                <span>{ar ? 'فحص بعد Deploy' : 'Post-Deploy Guard'}</span>
+              </button>
             </div>
           </div>
         </div>
@@ -759,7 +1024,6 @@ function WatchAgentPanel({
           </p>
         ) : null}
 
-        {/* Action Buttons */}
         <div className="dv-actions flex-wrap">
           <button
             type="button"
@@ -815,10 +1079,8 @@ function WatchAgentPanel({
         {error ? <p className="dv-form-error break-words">{error}</p> : null}
         {session?.lastError && !error ? <p className="dv-form-error break-words">{session.lastError}</p> : null}
 
-        {/* Final Session Executive Summary Card */}
         {session?.finalSummary ? <FinalSummaryCard summary={session.finalSummary} ar={ar} /> : null}
 
-        {/* Reports feed */}
         <div className="min-w-0 space-y-3 border-t border-white/[0.08] pt-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-300">
@@ -844,6 +1106,8 @@ function WatchAgentPanel({
             </div>
           )}
         </div>
+
+        <MentorChatPanel latestReportId={session?.reports[0]?.id} ar={ar} />
       </div>
     </Panel>
   )
@@ -925,7 +1189,6 @@ export function LiveMonitoringPage() {
   const { data, loading, error } = useDaveStatus()
   const [picked, setPicked] = useState<string | null>(null)
 
-  // Put real app services (e.g. 90Plus-app) before databases/caches (Postgres, Redis)
   const rows = useMemo(() => {
     const all = (data?.railway?.projects ?? [])
       .filter((project) => projectId === 'all' || project.id === projectId)
@@ -980,7 +1243,7 @@ export function LiveMonitoringPage() {
                             : 'border-sky-400/30 bg-sky-500/15 text-sky-200'
                         }`}
                       >
-                        {infra ? (ar ? 'DB / Cache' : 'DB / Cache') : ar ? 'تطبيق · App' : 'App'}
+                        {infra ? 'DB / Cache' : ar ? 'تطبيق · App' : 'App'}
                       </span>
                     </div>
                     <span className="truncate">

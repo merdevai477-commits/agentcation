@@ -27,6 +27,7 @@ export async function POST(req: Request) {
       action?: 'start' | 'stop' | 'scan'
       durationHours?: number
       intervalMinutes?: number
+      postDeployGuard?: boolean
       deploymentId?: string
       serviceName?: string
       projectName?: string
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
     }
 
     if (body.action === 'scan') {
-      const result = await runWatchScan(organizationId)
+      const result = await runWatchScan(organizationId, 'manual')
       return Response.json({ success: true, ...result })
     }
 
@@ -50,6 +51,7 @@ export async function POST(req: Request) {
     const result = await startWatchSession(organizationId, {
       durationHours: Number(body.durationHours) || 4,
       intervalMinutes: Number(body.intervalMinutes) || 5,
+      postDeployGuard: body.postDeployGuard === undefined ? true : Boolean(body.postDeployGuard),
       deploymentId: body.deploymentId.trim(),
       serviceName: body.serviceName?.trim() || 'Service',
       projectName: body.projectName?.trim() || 'Project',

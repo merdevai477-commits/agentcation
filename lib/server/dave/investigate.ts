@@ -174,31 +174,66 @@ async function runInvestigation(incidentId: string) {
   await prisma.daveIncident.update({ where: { id: incidentId }, data: { status: 'investigating' } })
   await addStep(incidentId, 'detect', 'Investigation started')
 
-  // 1. Evidence from Sentry
-  let evidence = incident.evidence as unknown as EventEvidence | Record<string, never>
-  if (!('frames' in evidence) || !evidence.frames?.length) {
-    const sentry = await prisma.daveIntegration.findUnique({
-      where: { organizationId_provider: { organizationId: incident.organizationId, provider: 'sentry' } },
-    })
-    if (!sentry) throw new Error('Sentry is not connected')
-    const secrets = decryptJson<SentrySecrets>(sentry.secretEnc)
-    const cfg = sentry.config as SentryConfig
-    evidence = await latestEventEvidence(cfg.baseUrl, secrets.authToken, sentry.externalId, incident.externalId)
-    await prisma.daveIncident.update({
-      where: { id: incidentId },
-      data: {
-        evidence: evidence as unknown as Prisma.InputJsonValue,
-        environment: incident.environment || evidence.environment,
-      },
-    })
+  // 1. Evidence from Railway Watch OR Sentry
+  let evidence = incident.evidence as unknown as EventEvidence | Record<string, unknown>
+  let extraLogs: string[] = []
+  if (incident.source === 'railway_watch') {
+    const rw = evidence as {
+      errorType?: string
+      serviceName?: string
+      projectName?: string
+      quotedLogs?: string[]
+      suspectedFiles?: string[]
+      suggestedFix?: string
+    }
+    const files = Array.isArray(rw.suspectedFiles) ? rw.suspectedFiles.map(String) : []
+    extraLogs = Array.isArray(rw.quotedLogs) ? rw.quotedLogs.map(String) : []
+    evidence = {
+      eventId: null,
+      exceptionType: rw.errorType || 'RuntimeError',
+      exceptionValue: incident.rootCause || incident.title,
+      environment: incident.environment || rw.projectName || 'production',
+      release: null,
+      frames: files.map((filename) => ({
+        filename,
+        function: null,
+        lineNo: null,
+        inApp: true,
+        context: null,
+      })),
+    } satisfies EventEvidence
+    await addStep(
+      incidentId,
+      'evidence',
+      `Captured Railway watch evidence (${files.length} suspected file(s))`,
+      [rw.errorType, incident.rootCause || incident.title].filter(Boolean).join(': ') || null,
+    )
+  } else {
+    if (!('frames' in evidence) || !(evidence as EventEvidence).frames?.length) {
+      const sentry = await prisma.daveIntegration.findUnique({
+        where: { organizationId_provider: { organizationId: incident.organizationId, provider: 'sentry' } },
+      })
+      if (!sentry) throw new Error('Sentry is not connected')
+      const secrets = decryptJson<SentrySecrets>(sentry.secretEnc)
+      const cfg = sentry.config as SentryConfig
+      evidence = await latestEventEvidence(cfg.baseUrl, secrets.authToken, sentry.externalId, incident.externalId)
+      await prisma.daveIncident.update({
+        where: { id: incidentId },
+        data: {
+          evidence: evidence as unknown as Prisma.InputJsonValue,
+          environment: incident.environment || (evidence as EventEvidence).environment,
+        },
+      })
+    }
+    const ev = evidence as EventEvidence
+    await addStep(
+      incidentId,
+      'evidence',
+      `Captured stack trace (${ev.frames.length} frames)`,
+      [ev.exceptionType, ev.exceptionValue].filter(Boolean).join(': ') || null,
+    )
   }
   const ev = evidence as EventEvidence
-  await addStep(
-    incidentId,
-    'evidence',
-    `Captured stack trace (${ev.frames.length} frames)`,
-    [ev.exceptionType, ev.exceptionValue].filter(Boolean).join(': ') || null,
-  )
 
   // 2. Repository code
   const repo = await pickRepo(incident)
@@ -251,6 +286,8 @@ async function runInvestigation(incidentId: string) {
     ...ev.frames
       .slice(0, 15)
       .map((f) => `- ${f.inApp ? '[app]' : '[lib]'} ${f.filename}:${f.lineNo ?? '?'} in ${f.function ?? '?'}`),
+    extraLogs.length ? '\nRailway runtime logs:' : '',
+    ...extraLogs.slice(0, 10),
     '',
     commits.length ? 'Recent commits touching these files:' : '',
     ...commits.map((c) => `- ${c.sha} ${c.date.slice(0, 10)} ${c.author}: ${c.message} (${c.path})`),

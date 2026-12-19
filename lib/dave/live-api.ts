@@ -121,6 +121,8 @@ export type LiveApproval = LiveProposal & { incident: LiveIncident & { rootCause
 
 export type WatchSeverity = 'low' | 'medium' | 'high' | 'critical'
 
+export type WatchTrigger = 'manual' | 'scheduled' | 'post_deploy'
+
 export type WatchReport = {
   id: string
   checkedAt: string
@@ -131,10 +133,13 @@ export type WatchReport = {
   errorType: string
   severity: WatchSeverity
   title: string
+  rootCause?: string
   summary: string
   quotedLogs: string[]
   inspectedFiles: string[]
   suggestedFix: string
+  editorPrompt?: string
+  trigger?: WatchTrigger
   incidentId: string | null
   model: string
 }
@@ -156,6 +161,7 @@ export type WatchSessionSummary = {
   executiveSummary: string
   highlights: string[]
   recommendations: string[]
+  editorPrompt?: string
   model: string
 }
 
@@ -163,6 +169,7 @@ export type WatchSessionConfig = {
   active: boolean
   durationHours: number
   intervalMinutes: number
+  postDeployGuard?: boolean
   startedAt: string
   expiresAt: string
   deploymentId: string
@@ -268,6 +275,7 @@ export const daveApi = {
   startWatch: (body: {
     durationHours: number
     intervalMinutes: number
+    postDeployGuard?: boolean
     deploymentId: string
     serviceName: string
     projectName: string
@@ -286,6 +294,15 @@ export const daveApi = {
     daveFetch<{ session: WatchSessionConfig | null }>('/api/dave/watch', {
       method: 'POST',
       body: JSON.stringify({ action: 'stop' }),
+    }),
+  chatWatch: (body: {
+    question: string
+    reportId?: string
+    history?: { role: 'user' | 'assistant'; content: string }[]
+  }) =>
+    daveFetch<{ reply: string; inspectedFiles: string[]; model: string }>('/api/dave/watch/chat', {
+      method: 'POST',
+      body: JSON.stringify(body),
     }),
 }
 
