@@ -1,4 +1,5 @@
 import { jsonError, requireUserContext } from '@/lib/server/require-user'
+import { DAVE_DISPLAY_MODEL } from '@/lib/dave/constants'
 import {
   getWatchSession,
   runWatchScan,
@@ -13,8 +14,7 @@ export async function GET() {
   try {
     const { organizationId } = await requireUserContext()
     const session = await getWatchSession(organizationId)
-    const model = process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0'
-    return Response.json({ success: true, session, model })
+    return Response.json({ success: true, session, model: DAVE_DISPLAY_MODEL })
   } catch (err) {
     return jsonError(err)
   }

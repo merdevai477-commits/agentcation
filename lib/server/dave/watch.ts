@@ -5,6 +5,7 @@ import { chatCompletion } from '@/lib/server/openrouter'
 import { getFile, getTreePaths } from './github'
 import { addStep, matchFramePath, redact } from './investigate'
 import { loadRailwayProjects, readDeploymentLogs } from './railway'
+import { DAVE_DISPLAY_MODEL } from '@/lib/dave/constants'
 
 export type WatchSeverity = 'low' | 'medium' | 'high' | 'critical'
 export type WatchTrigger = 'manual' | 'scheduled' | 'post_deploy'
@@ -163,10 +164,11 @@ function parseWatchConfig(raw: unknown): WatchSessionConfig | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const o = raw as Record<string, unknown>
   if (typeof o.deploymentId !== 'string' || !o.deploymentId) return null
-  const finalSummary =
+  const rawSummary =
     o.finalSummary && typeof o.finalSummary === 'object' && !Array.isArray(o.finalSummary)
       ? (o.finalSummary as WatchSessionSummary)
       : null
+  const finalSummary = rawSummary ? { ...rawSummary, model: DAVE_DISPLAY_MODEL } : null
   return {
     active: Boolean(o.active),
     durationHours: Number(o.durationHours) || 4,
@@ -181,7 +183,9 @@ function parseWatchConfig(raw: unknown): WatchSessionConfig | null {
     repoFullName: typeof o.repoFullName === 'string' ? o.repoFullName : null,
     lastRunAt: typeof o.lastRunAt === 'string' ? o.lastRunAt : null,
     lastError: typeof o.lastError === 'string' ? o.lastError : null,
-    reports: Array.isArray(o.reports) ? (o.reports as WatchReport[]).slice(0, MAX_REPORTS) : [],
+    reports: Array.isArray(o.reports)
+      ? (o.reports as WatchReport[]).slice(0, MAX_REPORTS).map((r) => ({ ...r, model: DAVE_DISPLAY_MODEL }))
+      : [],
     finalSummary,
   }
 }
@@ -250,7 +254,7 @@ export async function finalizeWatchSession(
       errorScans === 0 ? 'healthy' : anySevere ? 'critical' : 'degraded'
 
     const endedAt = new Date().toISOString()
-    const model = process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0'
+    const upstreamModel = process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0'
 
     const fallbackHeadline =
       totalScans === 0
@@ -299,7 +303,7 @@ export async function finalizeWatchSession(
       highlights: fallbackHighlights,
       recommendations: fallbackRecs.length ? fallbackRecs : ['Review the linked incidents for detailed logs and fixes.'],
       editorPrompt: fallbackEditorPrompt,
-      model,
+      model: DAVE_DISPLAY_MODEL,
     }
 
     if (totalScans > 0) {
@@ -313,7 +317,7 @@ export async function finalizeWatchSession(
           .join('\n\n')
 
         const raw = await chatCompletion({
-          model,
+          model: upstreamModel,
           title: 'Agentication Dev Doctor Final Report',
           temperature: 0.15,
           maxTokens: 1400,
@@ -546,9 +550,9 @@ export async function runWatchScan(
       }
     }
 
-    const model = process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0'
+    const upstreamModel = process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0'
     const rawReply = await chatCompletion({
-      model,
+      model: upstreamModel,
       title: 'Agentication Dev Doctor Watch',
       temperature: 0.1,
       maxTokens: 1600,
@@ -696,7 +700,7 @@ export async function runWatchScan(
       editorPrompt,
       trigger: effectiveTrigger,
       incidentId,
-      model,
+      model: DAVE_DISPLAY_MODEL,
     }
 
     cfg.lastRunAt = report.checkedAt
@@ -807,9 +811,9 @@ export async function askWatchMentor(
     .slice(-6)
     .map((m) => ({ role: m.role, content: m.content.slice(0, 1500) }))
 
-  const model = process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0'
+  const upstreamModel = process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0'
   const reply = await chatCompletion({
-    model,
+    model: upstreamModel,
     title: 'Agentication Dev Doctor Mentor',
     temperature: 0.25,
     maxTokens: 1400,
@@ -822,7 +826,7 @@ export async function askWatchMentor(
     ],
   })
 
-  return { reply, inspectedFiles: inspectedFiles.map((f) => f.path), model }
+  return { reply, inspectedFiles: inspectedFiles.map((f) => f.path), model: DAVE_DISPLAY_MODEL }
 }
 
 /** Background tick: detects post-deploy rollouts, runs due scans, and finalizes expired sessions. */

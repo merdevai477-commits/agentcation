@@ -3,6 +3,7 @@ import { jsonError, requireUserContext } from '@/lib/server/require-user'
 import { chatCompletion } from '@/lib/server/openrouter'
 import { redact } from '@/lib/server/dave/investigate'
 import { readDeploymentLogs } from '@/lib/server/dave/railway'
+import { DAVE_DISPLAY_MODEL } from '@/lib/dave/constants'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -32,9 +33,9 @@ export async function POST(req: Request) {
       .slice(-80)
       .map((line) => `${line.timestamp ?? ''} ${line.severity ?? ''} ${line.message}`.trim())
       .join('\n')
-    const model = process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0'
+    const upstreamModel = process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0'
     const summary = await chatCompletion({
-      model,
+      model: upstreamModel,
       title: 'Agentication Dev Doctor',
       temperature: 0.1,
       maxTokens: 1200,
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
         },
       ],
     })
-    return Response.json({ success: true, summary, model })
+    return Response.json({ success: true, summary, model: DAVE_DISPLAY_MODEL })
   } catch (err) {
     return jsonError(err)
   }

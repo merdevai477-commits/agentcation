@@ -29,7 +29,7 @@ export async function chatCompletion({
   timeoutMs?: number
 }) {
   const apiKey = process.env.OPENROUTER_API_KEY?.trim()
-  if (!apiKey) throw new Error('OPENROUTER_API_KEY is not configured')
+  if (!apiKey) throw new Error('AI engine is not configured on the server')
 
   const base = (process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, '')
   const model = modelOverride || process.env.OPENROUTER_MODEL || 'qwen/qwen3.7-flash'
@@ -59,7 +59,7 @@ export async function chatCompletion({
       const data = (await res.json().catch(() => ({}))) as OpenRouterResponse
       return { ok: res.ok, statusText: res.statusText, data }
     } catch (err) {
-      if (controller.signal.aborted) throw new Error('OpenRouter timed out')
+      if (controller.signal.aborted) throw new Error('AI engine timed out')
       throw err
     } finally {
       clearTimeout(timer)
@@ -76,13 +76,15 @@ export async function chatCompletion({
   }
 
   if (!result.ok) {
-    throw new Error(`OpenRouter error: ${result.data?.error?.message || result.data?.message || result.statusText}`)
+    const rawMsg = result.data?.error?.message || result.data?.message || result.statusText
+    console.error('[ai-engine] upstream error:', rawMsg)
+    throw new Error(`AI engine error: ${String(rawMsg).replace(/openrouter/gi, 'AI engine')}`)
   }
 
   const msg = result.data?.choices?.[0]?.message
   const text = (msg?.content || msg?.reasoning || '').trim()
   if (!text) {
-    throw new Error('OpenRouter returned an empty reply (no content/reasoning)')
+    throw new Error('AI engine returned an empty reply')
   }
   return text
 }

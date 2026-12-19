@@ -3,6 +3,7 @@ import { jsonError, requireUserContext } from '@/lib/server/require-user'
 import { githubAppConfig } from '@/lib/server/dave/github'
 import { publicOrigin } from '@/lib/server/dave/http'
 import { loadRailwayProjects, railwayOAuthConfigured, type RailwayProject } from '@/lib/server/dave/railway'
+import { DAVE_DISPLAY_MODEL } from '@/lib/dave/constants'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
     return Response.json({
       success: true,
       live: Boolean(github || sentry || railway),
-      daveModel: process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0',
+      daveModel: DAVE_DISPLAY_MODEL,
       githubAppConfigured: Boolean(githubAppConfig()),
       railwayAppConfigured: railwayOAuthConfigured(),
       encryptionConfigured: (process.env.DAVE_ENCRYPTION_KEY?.trim().length ?? 0) >= 32,

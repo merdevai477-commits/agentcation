@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { DAVE_DISPLAY_MODEL } from '@/lib/dave/constants'
 import {
   AlertTriangle,
   Check,
@@ -895,8 +896,8 @@ function WatchAgentPanel({
       <div className="min-w-0 space-y-4">
         <p className="dv-form-hint min-w-0 break-words">
           {ar
-            ? `حدّد السيرفس والريبو ومدة عمل الوكيل؛ هيراقب اللوجات، يكتب تقرير لكل خطأ مع السبب الجذري وبرومبت جاهز لمحرر الكود، ويجهّز PR أو يناقشك في الشات. الموديل: ${model}`
-            : `Pick the Railway service, repo, duration, and interval. Dev Doctor monitors logs + repo files, writes error reports with root cause and copy-paste AI code editor prompts, drafts PRs, and chats with you as a mentor. Model: ${model}`}
+            ? `حدّد السيرفس والريبو ومدة عمل الوكيل؛ هيراقب اللوجات، يكتب تقرير لكل خطأ مع السبب الجذري وبرومبت جاهز لمحرر الكود، ويجهّز PR أو يناقشك في الشات. الوكيل: ${model}`
+            : `Pick the Railway service, repo, duration, and interval. Dev Doctor monitors logs + repo files, writes error reports with root cause and copy-paste AI code editor prompts, drafts PRs, and chats with you as a mentor. Agent: ${model}`}
         </p>
 
         {active && session ? (
@@ -1272,12 +1273,12 @@ export function LiveMonitoringPage() {
                 selectedKey={selectedKey}
                 onSelectRow={(k) => setPicked(k)}
                 repos={data?.repos ?? []}
-                model={data?.daveModel || 'amazon/ergo-1.0'}
+                model={data?.daveModel || DAVE_DISPLAY_MODEL}
               />
               <LogReview
                 key={selectedKey}
                 row={selected}
-                model={data?.daveModel || 'amazon/ergo-1.0'}
+                model={data?.daveModel || DAVE_DISPLAY_MODEL}
               />
             </>
           ) : null}

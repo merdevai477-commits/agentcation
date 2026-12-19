@@ -159,16 +159,16 @@ export async function POST(req: Request) {
     } catch (err) {
       const detail = (err as Error).message || 'unknown error'
       console.error('[trainer]', detail)
-      const missingKey = /OPENROUTER_API_KEY is not configured/i.test(detail)
+      const missingKey = /not configured/i.test(detail)
       return Response.json({
         success: true,
         reply: missingKey
           ? /[A-Za-z]/.test(message) && !/[\u0600-\u06FF]/.test(message)
-            ? `Got it, ${first}. OPENROUTER_API_KEY is missing on the server — add it in Railway Variables.`
-            : `وصلت يا ${first}. مفيش OPENROUTER_API_KEY على السيرفر — ضيفه في Variables.`
+            ? `Got it, ${first}. The AI engine key is missing on the server — please check server environment variables.`
+            : `وصلت يا ${first}. مفتاح محرك الذكاء الاصطناعي مش متضاف على السيرفر — راجع إعدادات السيرفر.`
           : /[A-Za-z]/.test(message) && !/[\u0600-\u06FF]/.test(message)
-            ? `Sorry ${first}, the model call failed: ${detail}`
-            : `آسف يا ${first}، استدعاء الموديل فشل: ${detail}`,
+            ? `Sorry ${first}, the AI engine call failed: ${detail}`
+            : `آسف يا ${first}، استدعاء محرك الذكاء الاصطناعي فشل: ${detail}`,
         story: current,
         saved: false,
         userId,
