@@ -7,4 +7,10 @@ export async function register() {
   } catch (err) {
     console.error('[instrumentation] whatsapp restore', (err as Error).message)
   }
+  try {
+    const { startDaveWatchScheduler } = await import('@/lib/server/dave/watch')
+    startDaveWatchScheduler()
+  } catch (err) {
+    console.error('[instrumentation] dave watch scheduler', (err as Error).message)
+  }
 }

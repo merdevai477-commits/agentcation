@@ -119,6 +119,68 @@ export type LiveIncidentDetail = LiveIncident & {
 
 export type LiveApproval = LiveProposal & { incident: LiveIncident & { rootCause: string | null } }
 
+export type WatchSeverity = 'low' | 'medium' | 'high' | 'critical'
+
+export type WatchReport = {
+  id: string
+  checkedAt: string
+  serviceName: string
+  projectName: string
+  repoFullName: string | null
+  hasError: boolean
+  errorType: string
+  severity: WatchSeverity
+  title: string
+  summary: string
+  quotedLogs: string[]
+  inspectedFiles: string[]
+  suggestedFix: string
+  incidentId: string | null
+  model: string
+}
+
+export type WatchSessionConfig = {
+  active: boolean
+  durationHours: number
+  intervalMinutes: number
+  startedAt: string
+  expiresAt: string
+  deploymentId: string
+  serviceName: string
+  projectName: string
+  repoId: string | null
+  repoFullName: string | null
+  lastRunAt: string | null
+  lastError: string | null
+  reports: WatchReport[]
+}
+
+const getNotifyWindow = () =>
+  typeof window !== 'undefined' ? (window as Window & { __daveNotifiedReportId?: string }) : null
+
+/** Records the latest report ID without notifying (used on initial mount to avoid spamming old alerts). */
+export function markWatchReportSeen(reportId: string | undefined) {
+  const w = getNotifyWindow()
+  if (w && reportId) w.__daveNotifiedReportId = reportId
+}
+
+/** Sends a rich Windows desktop notification once per unique watch error report ID. */
+export function claimWatchReportNotification(report: WatchReport | null | undefined): {
+  title: string
+  body: string
+  route: string
+} | null {
+  const w = getNotifyWindow()
+  if (!w || !report || !report.hasError) return null
+  if (w.__daveNotifiedReportId === report.id) return null
+  w.__daveNotifiedReportId = report.id
+  return {
+    title: `[${report.severity.toUpperCase()}] ${report.errorType} · ${report.serviceName}`.slice(0, 115),
+    body: `${report.title} — ${report.summary}`.slice(0, 260),
+    route: report.incidentId ? `/dashboard/incidents/${report.incidentId}` : '/dashboard/monitoring',
+  }
+}
+
 async function daveFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
@@ -157,6 +219,29 @@ export const daveApi = {
     daveFetch<{ status: string; prUrl?: string }>(`/api/dave/proposals/${encodeURIComponent(id)}/decision`, {
       method: 'POST',
       body: JSON.stringify({ approve, note }),
+    }),
+  getWatch: () => daveFetch<{ session: WatchSessionConfig | null; model: string }>('/api/dave/watch'),
+  startWatch: (body: {
+    durationHours: number
+    intervalMinutes: number
+    deploymentId: string
+    serviceName: string
+    projectName: string
+    repoId?: string | null
+  }) =>
+    daveFetch<{ session: WatchSessionConfig; latestReport: WatchReport | null }>('/api/dave/watch', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'start', ...body }),
+    }),
+  scanWatch: () =>
+    daveFetch<{ session: WatchSessionConfig; latestReport: WatchReport | null }>('/api/dave/watch', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'scan' }),
+    }),
+  stopWatch: () =>
+    daveFetch<{ session: WatchSessionConfig | null }>('/api/dave/watch', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'stop' }),
     }),
 }
 
