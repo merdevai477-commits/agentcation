@@ -6642,11 +6642,22 @@ body.is-desktop-app .dv-sidebar {
   --bz-panel: #0c0e14;
   --bz-panel-2: #11141d;
   --bz-border: rgba(255, 255, 255, 0.08);
-  grid-template-columns: 244px 1fr;
+  overflow-x: clip;
   background:
     radial-gradient(900px 420px at 20% -12%, rgba(99, 102, 241, 0.13), transparent 58%),
     radial-gradient(640px 360px at 88% -6%, rgba(56, 189, 248, 0.07), transparent 52%),
     var(--bz-bg);
+}
+@media (min-width: 961px) {
+  .bz-shell {
+    grid-template-columns: 244px minmax(0, 1fr);
+  }
+}
+.bz-main,
+.bz-main__inner {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .bz-ambiance__orb { opacity: 0.18; filter: blur(60px); animation: none !important; }
 .bz-ambiance__grid { opacity: 0.4; background-size: 64px 64px; }
@@ -6768,10 +6779,34 @@ body.is-desktop-app .dv-sidebar {
 
 /* ── Dev Doctor (.dv-*) Flagship Polish (Integrations, Incidents, Repos) ── */
 .dv-shell {
+  overflow-x: clip;
   background:
     radial-gradient(880px 400px at 18% -10%, rgba(56, 189, 248, 0.09), transparent 56%),
     radial-gradient(640px 360px at 88% -4%, rgba(99, 102, 241, 0.08), transparent 52%),
     #06070b;
+}
+@media (min-width: 961px) {
+  .dv-shell {
+    grid-template-columns: 244px minmax(0, 1fr);
+  }
+}
+.dv-main {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.dv-main__inner {
+  width: 100%;
+  max-width: 1320px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 1.25rem 1.5rem 2.75rem;
+  box-sizing: border-box;
+}
+.dv-stack,
+.dv-stack > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .dv-ambiance__orb { opacity: 0.16; filter: blur(60px); animation: none !important; }
 .dv-sidebar {
@@ -6792,12 +6827,17 @@ body.is-desktop-app .dv-sidebar {
     inset 0 0 0 1px rgba(56, 189, 248, 0.25);
 }
 .dv-panel {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   border-radius: 1rem;
   border: 1px solid rgba(255, 255, 255, 0.085);
   background: linear-gradient(180deg, #12151f 0%, #0b0d14 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
     0 12px 34px -14px rgba(0, 0, 0, 0.55);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   transition: border-color 150ms ease;
 }
 .dv-panel:hover {
@@ -6806,6 +6846,18 @@ body.is-desktop-app .dv-sidebar {
 .dv-panel pre,
 .dv-panel code {
   font-family: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.dv-mono {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.dv-prose {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .dv-int-row {
   border-radius: 0.85rem;

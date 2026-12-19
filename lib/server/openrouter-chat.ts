@@ -41,10 +41,8 @@ export async function chatCompletion({
       model,
       messages,
       temperature,
-      max_tokens: maxTokens,
-    }
-    if (disableReasoning) {
-      body.reasoning = { effort: 'none' }
+      max_tokens: disableReasoning ? maxTokens : Math.max(maxTokens, 2400),
+      reasoning: disableReasoning ? { effort: 'none' } : { effort: 'low' },
     }
     try {
       const res = await fetch(`${base}/chat/completions`, {

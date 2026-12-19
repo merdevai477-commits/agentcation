@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -37,6 +37,16 @@ type Row = RailwayServiceLive & { project: { id: string; name: string } }
 
 const DURATION_OPTIONS = [1, 2, 4, 8, 12, 24] as const
 const INTERVAL_OPTIONS = [2, 5, 15, 30] as const
+const INFRA_SERVICE_RE =
+  /\b(postgres|postgresql|pg|redis|valkey|mysql|mariadb|mongo|mongodb|memcached|clickhouse|minio|rabbitmq|kafka)\b/i
+
+function isInfraService(name: string): boolean {
+  return INFRA_SERVICE_RE.test(name)
+}
+
+function rowKey(row: Row): string {
+  return `${row.project.id}:${row.id}`
+}
 
 function severityTone(severity: WatchSeverity, hasError: boolean): 'ok' | 'warn' | 'bad' | 'info' {
   if (!hasError) return 'ok'
@@ -64,39 +74,41 @@ function notifyIfError(report: WatchReport | null | undefined) {
 
 function WatchReportCard({ report, ar }: { report: WatchReport; ar: boolean }) {
   return (
-    <article className="rounded-xl border border-white/[0.08] bg-black/30 p-4 space-y-3">
+    <article className="min-w-0 max-w-full space-y-3 overflow-hidden rounded-xl border border-white/[0.08] bg-black/30 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={severityTone(report.severity, report.hasError)}>
               {report.hasError ? `${report.severity.toUpperCase()} · ${report.errorType}` : ar ? 'سليم · Healthy' : 'Healthy'}
             </Badge>
-            <span className="text-[11px] text-slate-400">
+            <span className="min-w-0 break-words text-[11px] text-slate-400">
               {report.projectName} / {report.serviceName}
             </span>
             {report.repoFullName ? (
-              <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                <FolderGit2 size={10} />
-                {report.repoFullName}
+              <span className="inline-flex max-w-full items-center gap-1 truncate rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                <FolderGit2 size={10} className="shrink-0" />
+                <span className="truncate">{report.repoFullName}</span>
               </span>
             ) : null}
           </div>
-          <h4 className="flex items-center gap-1.5 text-sm font-semibold text-white">
+          <h4 className="flex min-w-0 items-start gap-1.5 break-words text-sm font-semibold text-white">
             {report.hasError ? (
-              <AlertTriangle size={14} className="shrink-0 text-amber-400" />
+              <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-400" />
             ) : (
-              <CheckCircle2 size={14} className="shrink-0 text-emerald-400" />
+              <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-emerald-400" />
             )}
-            <span>{report.title}</span>
+            <span className="min-w-0 break-words">{report.title}</span>
           </h4>
         </div>
         <span className="shrink-0 font-mono text-[11px] text-slate-500">{formatStamp(report.checkedAt)}</span>
       </div>
 
-      {report.summary ? <p className="text-xs leading-relaxed text-slate-300">{report.summary}</p> : null}
+      {report.summary ? (
+        <p className="min-w-0 break-words text-xs leading-relaxed text-slate-300">{report.summary}</p>
+      ) : null}
 
       {report.inspectedFiles.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
             <FileCode2 size={12} />
             {ar ? 'ملفات تم فحصها:' : 'Inspected:'}
@@ -104,7 +116,7 @@ function WatchReportCard({ report, ar }: { report: WatchReport; ar: boolean }) {
           {report.inspectedFiles.map((file) => (
             <code
               key={file}
-              className="rounded border border-sky-400/20 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] text-sky-200"
+              className="max-w-full break-all rounded border border-sky-400/20 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] text-sky-200"
             >
               {file}
             </code>
@@ -113,17 +125,22 @@ function WatchReportCard({ report, ar }: { report: WatchReport; ar: boolean }) {
       ) : null}
 
       {report.quotedLogs.length > 0 ? (
-        <pre className="dv-mono max-h-40 overflow-auto text-[11px]" dir="ltr">
+        <pre
+          className="dv-mono max-h-40 max-w-full overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words text-[11px]"
+          dir="ltr"
+        >
           {report.quotedLogs.join('\n')}
         </pre>
       ) : null}
 
       {report.suggestedFix ? (
-        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] p-3">
+        <div className="min-w-0 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] p-3">
           <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-300">
             {ar ? 'الحل المقترح' : 'Suggested fix'}
           </p>
-          <p className="text-xs leading-relaxed text-emerald-100/90 whitespace-pre-wrap">{report.suggestedFix}</p>
+          <p className="min-w-0 break-words whitespace-pre-wrap text-xs leading-relaxed text-emerald-100/90">
+            {report.suggestedFix}
+          </p>
         </div>
       ) : null}
 
@@ -140,10 +157,16 @@ function WatchReportCard({ report, ar }: { report: WatchReport; ar: boolean }) {
 
 function WatchAgentPanel({
   row,
+  rows,
+  selectedKey,
+  onSelectRow,
   repos,
   model,
 }: {
   row: Row
+  rows: Row[]
+  selectedKey: string
+  onSelectRow: (key: string) => void
   repos: DaveRepoLive[]
   model: string
 }) {
@@ -240,23 +263,24 @@ function WatchAgentPanel({
   }
 
   const active = Boolean(session?.active)
+  const targetMismatch = Boolean(active && session && session.deploymentId !== row.deploymentId)
 
   return (
     <Panel title={ar ? 'المراقبة التلقائية وتقارير الأخطاء (Dev Doctor Watch)' : 'Autonomous Watch & Error Reports'}>
-      <div className="space-y-4">
-        <p className="dv-form-hint">
+      <div className="min-w-0 space-y-4">
+        <p className="dv-form-hint min-w-0 break-words">
           {ar
-            ? `حدّد عدد ساعات عمل الوكيل ومعدل الفحص؛ هيقرأ لوجات Railway وملفات الريبو على GitHub، يكتب تقرير لكل خطأ، ويبعتلك إشعار ديسكتوب فوري بنوع الخطأ وتفاصيله. الموديل: ${model}`
-            : `Choose how many hours the agent runs and how often it checks. It reads Railway logs and inspects linked GitHub repo files, writes structured reports, and sends desktop alerts with error type and details. Model: ${model}`}
+            ? `حدّد السيرفس والريبو ومدة عمل الوكيل ومعدل الفحص؛ هيقرأ لوجات Railway وملفات الريبو على GitHub، يكتب تقرير لكل خطأ، ويبعتلك إشعار ديسكتوب فوري بنوع الخطأ وتفاصيله. الموديل: ${model}`
+            : `Pick the Railway service, repo, run duration, and check interval. The agent reads runtime logs and inspects GitHub files, writes structured reports, and sends desktop alerts with error type and details. Model: ${model}`}
         </p>
 
         {/* Active session status banner */}
         {active && session ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-100">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-100">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="inline-flex h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
               <strong className="font-semibold">{ar ? 'الوكيل يعمل الآن' : 'Agent watching'}</strong>
-              <span className="text-emerald-200/80">
+              <span className="min-w-0 break-words text-emerald-200/80">
                 {session.projectName} / {session.serviceName}
                 {session.repoFullName ? ` · ${session.repoFullName}` : ''}
               </span>
@@ -276,10 +300,55 @@ function WatchAgentPanel({
           </div>
         ) : null}
 
-        {/* Controls */}
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+        {/* Controls — responsive 2-col grid so nothing clips on laptop/Electron widths */}
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1.5">
+            <label htmlFor="watch-service-select" className="block text-[11px] font-medium uppercase tracking-wide text-slate-400">
+              {ar ? 'السيرفس المستهدفة (Railway)' : 'Service to watch (Railway)'}
+            </label>
+            <select
+              id="watch-service-select"
+              value={selectedKey}
+              disabled={busy !== null || rows.length === 0}
+              onChange={(e) => onSelectRow(e.target.value)}
+              className="w-full min-w-0 truncate rounded-lg border border-white/10 bg-black/40 px-2.5 py-2 text-xs text-slate-200 focus:border-sky-400/50 focus:outline-none"
+            >
+              {rows.map((item) => {
+                const kind = isInfraService(item.name) ? (ar ? 'قاعدة بيانات/كاش' : 'DB / Cache') : ar ? 'تطبيق' : 'App'
+                return (
+                  <option key={rowKey(item)} value={rowKey(item)}>
+                    {item.name} ({kind}) — {item.project.name}
+                  </option>
+                )
+              })}
+            </select>
+          </div>
+
+          <div className="min-w-0 space-y-1.5">
+            <label htmlFor="watch-repo-select" className="block text-[11px] font-medium uppercase tracking-wide text-slate-400">
+              {ar ? 'ريبو GitHub للفحص' : 'Repository to inspect'}
+            </label>
+            <select
+              id="watch-repo-select"
+              value={repoId}
+              disabled={busy !== null || repos.length === 0}
+              onChange={(e) => setRepoId(e.target.value)}
+              className="w-full min-w-0 truncate rounded-lg border border-white/10 bg-black/40 px-2.5 py-2 text-xs text-slate-200 focus:border-sky-400/50 focus:outline-none"
+            >
+              {repos.length === 0 ? (
+                <option value="">{ar ? 'لا يوجد ريبو مربوط' : 'No repository connected'}</option>
+              ) : (
+                repos.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.fullName} ({r.defaultBranch})
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div className="min-w-0 space-y-1.5">
+            <label className="block text-[11px] font-medium uppercase tracking-wide text-slate-400">
               {ar ? 'مدة التشغيل (ساعات)' : 'Duration (hours)'}
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -301,8 +370,8 @@ function WatchAgentPanel({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+          <div className="min-w-0 space-y-1.5">
+            <label className="block text-[11px] font-medium uppercase tracking-wide text-slate-400">
               {ar ? 'الفحص كل' : 'Check interval'}
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -323,30 +392,15 @@ function WatchAgentPanel({
               ))}
             </div>
           </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="watch-repo-select" className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-              {ar ? 'ريبو GitHub للفحص' : 'Repository to inspect'}
-            </label>
-            <select
-              id="watch-repo-select"
-              value={repoId}
-              disabled={busy !== null || repos.length === 0}
-              onChange={(e) => setRepoId(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-black/40 px-2.5 py-1.5 text-xs text-slate-200 focus:border-sky-400/50 focus:outline-none"
-            >
-              {repos.length === 0 ? (
-                <option value="">{ar ? 'لا يوجد ريبو مربوط' : 'No repository connected'}</option>
-              ) : (
-                repos.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.fullName} ({r.defaultBranch})
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
         </div>
+
+        {targetMismatch && session ? (
+          <p className="rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+            {ar
+              ? `الوكيل حاليًا يراقب ${session.serviceName}. اضغط "التبديل ومراقبة ${row.name}" لنقل المراقبة إليه.`
+              : `Currently watching ${session.serviceName}. Click "Switch & watch ${row.name}" to monitor the selected service instead.`}
+          </p>
+        ) : null}
 
         {/* Action Buttons */}
         <div className="dv-actions flex-wrap">
@@ -362,13 +416,17 @@ function WatchAgentPanel({
                 ? ar
                   ? 'جاري التشغيل والفحص…'
                   : 'Starting & scanning…'
-                : active
+                : targetMismatch
                   ? ar
-                    ? 'إعادة تشغيل بالمدة الجديدة'
-                    : 'Restart watch'
-                  : ar
-                    ? `تشغيل الوكيل لمدة ${durationHours} ساعة`
-                    : `Start Agent (${durationHours}h)`}
+                    ? `التبديل ومراقبة ${row.name} (${durationHours}h)`
+                    : `Switch & watch ${row.name} (${durationHours}h)`
+                  : active
+                    ? ar
+                      ? 'إعادة تشغيل بالمدة الجديدة'
+                      : 'Restart watch'
+                    : ar
+                      ? `تشغيل الوكيل على ${row.name} (${durationHours}h)`
+                      : `Start Agent on ${row.name} (${durationHours}h)`}
             </span>
           </button>
 
@@ -397,11 +455,11 @@ function WatchAgentPanel({
           ) : null}
         </div>
 
-        {error ? <p className="dv-form-error">{error}</p> : null}
-        {session?.lastError && !error ? <p className="dv-form-error">{session.lastError}</p> : null}
+        {error ? <p className="dv-form-error break-words">{error}</p> : null}
+        {session?.lastError && !error ? <p className="dv-form-error break-words">{session.lastError}</p> : null}
 
         {/* Reports feed */}
-        <div className="space-y-3 border-t border-white/[0.08] pt-4">
+        <div className="min-w-0 space-y-3 border-t border-white/[0.08] pt-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-300">
               <Radar size={13} className="text-sky-400" />
@@ -419,7 +477,7 @@ function WatchAgentPanel({
                 : 'No reports yet. Click Start Agent to run the first log + repo analysis.'}
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="min-w-0 space-y-3">
               {session.reports.map((report) => (
                 <WatchReportCard key={report.id} report={report} ar={ar} />
               ))}
@@ -433,6 +491,7 @@ function WatchAgentPanel({
 
 function LogReview({ row, model }: { row: Row; model: string }) {
   const { lang } = useBiznizLang()
+  const ar = lang === 'ar'
   const b = liveCopy(lang).board
   const [lines, setLines] = useState<{ message: string }[] | null>(null)
   const [summary, setSummary] = useState('')
@@ -474,9 +533,9 @@ function LogReview({ row, model }: { row: Row; model: string }) {
   return (
     <Panel title={`${b.logs} · ${row.project.name} / ${row.name}`}>
       <p className="dv-form-hint">
-        {b.model}: {model}
+        {b.model}: {model} · {isInfraService(row.name) ? (ar ? 'قاعدة بيانات/كاش' : 'DB / Cache') : ar ? 'تطبيق' : 'App'}
       </p>
-      <div className="dv-actions">
+      <div className="dv-actions flex-wrap">
         <button type="button" className="dv-btn dv-btn--ghost" disabled={!row.deploymentId || busy !== null} onClick={() => void readLogs()}>
           {busy === 'logs' ? b.asking : b.readLogs}
         </button>
@@ -485,11 +544,11 @@ function LogReview({ row, model }: { row: Row; model: string }) {
         </button>
       </div>
       {!row.deploymentId ? <p className="dv-form-hint">{b.noDeployment}</p> : null}
-      {error ? <p className="dv-form-error">{error}</p> : null}
-      {summary ? <p className="dv-prose">{summary}</p> : null}
+      {error ? <p className="dv-form-error break-words">{error}</p> : null}
+      {summary ? <p className="dv-prose whitespace-pre-wrap break-words">{summary}</p> : null}
       {lines && lines.length === 0 ? <p className="dv-form-hint">{b.logsEmpty}</p> : null}
       {lines && lines.length > 0 ? (
-        <pre className="dv-mono" dir="ltr">
+        <pre className="dv-mono max-h-96 max-w-full overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words text-[11px]" dir="ltr">
           {lines.map((line) => line.message).join('\n')}
         </pre>
       ) : null}
@@ -499,15 +558,29 @@ function LogReview({ row, model }: { row: Row; model: string }) {
 
 export function LiveMonitoringPage() {
   const { lang } = useBiznizLang()
+  const ar = lang === 'ar'
   const t = liveCopy(lang)
   const b = t.board
   const { projectId } = useDoctorWorkspace()
   const { data, loading, error } = useDaveStatus()
   const [picked, setPicked] = useState<string | null>(null)
-  const rows = (data?.railway?.projects ?? [])
-    .filter((project) => projectId === 'all' || project.id === projectId)
-    .flatMap((project) => project.services.map((service) => ({ ...service, project })))
-  const selected = rows.find((row) => `${row.project.id}:${row.id}` === picked) ?? rows.find((row) => row.deploymentId) ?? rows[0]
+
+  // Put real app services (e.g. 90Plus-app) before databases/caches (Postgres, Redis)
+  const rows = useMemo(() => {
+    const all = (data?.railway?.projects ?? [])
+      .filter((project) => projectId === 'all' || project.id === projectId)
+      .flatMap((project) => project.services.map((service) => ({ ...service, project })))
+    const apps = all.filter((r) => !isInfraService(r.name))
+    const infra = all.filter((r) => isInfraService(r.name))
+    return [...apps, ...infra]
+  }, [data, projectId])
+
+  const defaultRow =
+    rows.find((row) => row.deploymentId && !isInfraService(row.name)) ??
+    rows.find((row) => row.deploymentId) ??
+    rows[0]
+  const selected = rows.find((row) => rowKey(row) === picked) ?? defaultRow
+  const selectedKey = selected ? rowKey(selected) : ''
 
   return (
     <DoctorPage title={b.monitoringTitle} subtitle={b.monitoringSub}>
@@ -526,23 +599,43 @@ export function LiveMonitoringPage() {
           }
         />
       ) : (
-        <div className="dv-stack">
-          <ul className="dv-int-list">
+        <div className="dv-stack min-w-0">
+          <ul className="dv-int-list min-w-0">
             {rows.map((row) => {
-              const key = `${row.project.id}:${row.id}`
+              const key = rowKey(row)
+              const isSelected = key === selectedKey
+              const infra = isInfraService(row.name)
               return (
-                <li key={key} className="dv-int-row">
-                  <div className="dv-int-copy">
-                    <strong>{row.name}</strong>
-                    <span>
+                <li
+                  key={key}
+                  className={`dv-int-row min-w-0 flex-wrap ${isSelected ? 'border-sky-400/50 bg-sky-500/[0.08]' : ''}`}
+                >
+                  <div className="dv-int-copy min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong className="truncate">{row.name}</strong>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                          infra
+                            ? 'border-white/10 bg-white/[0.04] text-slate-400'
+                            : 'border-sky-400/30 bg-sky-500/15 text-sky-200'
+                        }`}
+                      >
+                        {infra ? (ar ? 'DB / Cache' : 'DB / Cache') : ar ? 'تطبيق · App' : 'App'}
+                      </span>
+                    </div>
+                    <span className="truncate">
                       {row.project.name}
                       {row.environment ? ` · ${row.environment}` : ''}
                       {row.deploymentAt ? ` · ${formatStamp(row.deploymentAt)}` : ''}
                     </span>
                   </div>
                   <Badge tone={deployTone(row.deploymentStatus)}>{deployLabel(row.deploymentStatus, b)}</Badge>
-                  <button type="button" className="dv-btn dv-btn--ghost" onClick={() => setPicked(key)}>
-                    {b.logs}
+                  <button
+                    type="button"
+                    className={`dv-btn ${isSelected ? 'dv-btn--primary' : 'dv-btn--ghost'}`}
+                    onClick={() => setPicked(key)}
+                  >
+                    {isSelected ? (ar ? 'مُختار' : 'Selected') : ar ? 'اختيار' : 'Select'}
                   </button>
                 </li>
               )
@@ -552,11 +645,14 @@ export function LiveMonitoringPage() {
             <>
               <WatchAgentPanel
                 row={selected}
+                rows={rows}
+                selectedKey={selectedKey}
+                onSelectRow={(k) => setPicked(k)}
                 repos={data?.repos ?? []}
                 model={data?.daveModel || 'amazon/ergo-1.0'}
               />
               <LogReview
-                key={`${selected.project.id}:${selected.id}`}
+                key={selectedKey}
                 row={selected}
                 model={data?.daveModel || 'amazon/ergo-1.0'}
               />
