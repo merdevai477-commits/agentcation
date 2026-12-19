@@ -4,7 +4,7 @@ import { prisma } from '@/lib/server/prisma'
 import { chatCompletion } from '@/lib/server/openrouter'
 import { getFile, getTreePaths } from './github'
 import { addStep, matchFramePath, redact } from './investigate'
-import { readDeploymentLogs } from './railway'
+import { loadRailwayProjects, readDeploymentLogs } from './railway'
 
 export type WatchSeverity = 'low' | 'medium' | 'high' | 'critical'
 
@@ -26,6 +26,26 @@ export type WatchReport = {
   model: string
 }
 
+export type WatchSessionSummary = {
+  id: string
+  generatedAt: string
+  startedAt: string
+  endedAt: string
+  reason: 'completed' | 'stopped'
+  serviceName: string
+  projectName: string
+  repoFullName: string | null
+  totalScans: number
+  healthyScans: number
+  errorScans: number
+  overallStatus: 'healthy' | 'degraded' | 'critical'
+  headline: string
+  executiveSummary: string
+  highlights: string[]
+  recommendations: string[]
+  model: string
+}
+
 export type WatchSessionConfig = {
   active: boolean
   durationHours: number
@@ -40,12 +60,14 @@ export type WatchSessionConfig = {
   lastRunAt: string | null
   lastError: string | null
   reports: WatchReport[]
+  finalSummary: WatchSessionSummary | null
 }
 
 const MAX_REPORTS = 20
 const MAX_INSPECT_FILES = 3
 const MAX_FILE_CHARS = 10_000
 const inFlight = new Set<string>()
+const finalizing = new Set<string>()
 
 const SYSTEM_PROMPT = [
   'You are Dev Doctor, a senior SRE and software engineer monitoring a production Railway service and its GitHub repository.',
@@ -59,10 +81,23 @@ const SYSTEM_PROMPT = [
   ' "title": string, "summary": string, "quotedLogs": string[], "suspectedFiles": string[], "suggestedFix": string}',
 ].join(' ')
 
+const SUMMARY_SYSTEM_PROMPT = [
+  'You are Dev Doctor, a senior SRE writing an executive end-of-watch report after monitoring a production Railway service.',
+  'You receive the watch window stats and all individual scan reports captured during the session.',
+  'Summarize what happened clearly and concisely without inventing events that were not in the reports.',
+  'Reply with ONLY a valid JSON object matching this exact schema:',
+  '{"overallStatus": "healthy"|"degraded"|"critical", "headline": string, "executiveSummary": string,',
+  ' "highlights": string[], "recommendations": string[]}',
+].join(' ')
+
 function parseWatchConfig(raw: unknown): WatchSessionConfig | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const o = raw as Record<string, unknown>
   if (typeof o.deploymentId !== 'string' || !o.deploymentId) return null
+  const finalSummary =
+    o.finalSummary && typeof o.finalSummary === 'object' && !Array.isArray(o.finalSummary)
+      ? (o.finalSummary as WatchSessionSummary)
+      : null
   return {
     active: Boolean(o.active),
     durationHours: Number(o.durationHours) || 4,
@@ -77,6 +112,7 @@ function parseWatchConfig(raw: unknown): WatchSessionConfig | null {
     lastRunAt: typeof o.lastRunAt === 'string' ? o.lastRunAt : null,
     lastError: typeof o.lastError === 'string' ? o.lastError : null,
     reports: Array.isArray(o.reports) ? (o.reports as WatchReport[]).slice(0, MAX_REPORTS) : [],
+    finalSummary,
   }
 }
 
@@ -107,6 +143,154 @@ function normalizeSeverity(v: unknown): WatchSeverity {
   return v === 'low' || v === 'medium' || v === 'high' || v === 'critical' ? v : 'medium'
 }
 
+function normalizeOverallStatus(v: unknown, fallback: 'healthy' | 'degraded' | 'critical'): 'healthy' | 'degraded' | 'critical' {
+  return v === 'healthy' || v === 'degraded' || v === 'critical' ? v : fallback
+}
+
+function sessionReports(cfg: WatchSessionConfig): WatchReport[] {
+  const startMs = new Date(cfg.startedAt).getTime() - 5_000
+  return cfg.reports.filter((r) => new Date(r.checkedAt).getTime() >= startMs)
+}
+
+export async function finalizeWatchSession(
+  organizationId: string,
+  cfg: WatchSessionConfig,
+  reason: 'completed' | 'stopped',
+): Promise<WatchSessionConfig> {
+  if (cfg.finalSummary && cfg.finalSummary.startedAt === cfg.startedAt) {
+    if (cfg.active) {
+      cfg.active = false
+      await saveWatchSession(organizationId, cfg)
+    }
+    return cfg
+  }
+  if (finalizing.has(organizationId)) return cfg
+  finalizing.add(organizationId)
+
+  try {
+    const reports = sessionReports(cfg)
+    const totalScans = reports.length
+    const errorReports = reports.filter((r) => r.hasError)
+    const errorScans = errorReports.length
+    const healthyScans = totalScans - errorScans
+    const anySevere = errorReports.some((r) => r.severity === 'critical' || r.severity === 'high')
+    const defaultStatus: 'healthy' | 'degraded' | 'critical' =
+      errorScans === 0 ? 'healthy' : anySevere ? 'critical' : 'degraded'
+
+    const endedAt = new Date().toISOString()
+    const model = process.env.DAVE_MODEL?.trim() || 'amazon/ergo-1.0'
+
+    const fallbackHeadline =
+      totalScans === 0
+        ? `${cfg.serviceName} watch ended with no completed scans`
+        : errorScans === 0
+          ? `${cfg.serviceName} remained healthy across ${totalScans} scan${totalScans === 1 ? '' : 's'}`
+          : `${errorScans} error scan${errorScans === 1 ? '' : 's'} detected in ${cfg.serviceName}`
+
+    const fallbackSummary =
+      totalScans === 0
+        ? `The ${cfg.durationHours}h monitoring window ended before any scan completed.`
+        : errorScans === 0
+          ? `Dev Doctor monitored ${cfg.projectName} / ${cfg.serviceName} over ${totalScans} scan${totalScans === 1 ? '' : 's'} (${cfg.durationHours}h configured window). No crashes, failed requests, or critical exceptions were detected.`
+          : `Dev Doctor completed ${totalScans} scan${totalScans === 1 ? '' : 's'} on ${cfg.projectName} / ${cfg.serviceName} and flagged ${errorScans} scan${errorScans === 1 ? '' : 's'} with errors: ${[...new Set(errorReports.map((r) => r.errorType))].join(', ')}.`
+
+    const fallbackHighlights =
+      reports.length > 0
+        ? reports.slice(0, 5).map((r) => `${r.hasError ? `[${r.errorType}]` : '[Healthy]'} ${r.title}`)
+        : ['No log scans were completed during this window.']
+
+    const fallbackRecs =
+      errorScans === 0
+        ? ['Continue routine monitoring on the application service.', 'Schedule another watch window after your next production deploy.']
+        : errorReports
+            .map((r) => r.suggestedFix)
+            .filter(Boolean)
+            .slice(0, 4)
+
+    let summary: WatchSessionSummary = {
+      id: randomUUID(),
+      generatedAt: endedAt,
+      startedAt: cfg.startedAt,
+      endedAt,
+      reason,
+      serviceName: cfg.serviceName,
+      projectName: cfg.projectName,
+      repoFullName: cfg.repoFullName,
+      totalScans,
+      healthyScans,
+      errorScans,
+      overallStatus: defaultStatus,
+      headline: fallbackHeadline,
+      executiveSummary: fallbackSummary,
+      highlights: fallbackHighlights,
+      recommendations: fallbackRecs.length ? fallbackRecs : ['Review the linked incidents for detailed logs and fixes.'],
+      model,
+    }
+
+    if (totalScans > 0) {
+      try {
+        const digest = reports
+          .slice(0, 12)
+          .map(
+            (r, i) =>
+              `#${i + 1} ${r.checkedAt} | ${r.hasError ? `ERROR ${r.severity} ${r.errorType}` : 'HEALTHY'} | ${r.title}\nSummary: ${r.summary.slice(0, 300)}${r.inspectedFiles.length ? `\nFiles: ${r.inspectedFiles.join(', ')}` : ''}${r.suggestedFix ? `\nSuggestedFix: ${r.suggestedFix.slice(0, 220)}` : ''}`,
+          )
+          .join('\n\n')
+
+        const raw = await chatCompletion({
+          model,
+          title: 'Agentication Dev Doctor Final Report',
+          temperature: 0.15,
+          maxTokens: 1200,
+          timeoutMs: 60_000,
+          messages: [
+            { role: 'system', content: SUMMARY_SYSTEM_PROMPT },
+            {
+              role: 'user',
+              content: [
+                `Service: ${cfg.projectName} / ${cfg.serviceName}`,
+                `Repository: ${cfg.repoFullName || 'none'}`,
+                `Window: ${cfg.startedAt} -> ${endedAt} (${reason}, configured ${cfg.durationHours}h, every ${cfg.intervalMinutes}m)`,
+                `Stats: total=${totalScans}, healthy=${healthyScans}, errors=${errorScans}`,
+                '',
+                'Scan reports:',
+                redact(digest),
+              ].join('\n'),
+            },
+          ],
+        })
+
+        const start = raw.indexOf('{')
+        const end = raw.lastIndexOf('}')
+        if (start !== -1 && end > start) {
+          const parsed = JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>
+          summary = {
+            ...summary,
+            overallStatus: normalizeOverallStatus(parsed.overallStatus, defaultStatus),
+            headline: String(parsed.headline || fallbackHeadline).slice(0, 200),
+            executiveSummary: String(parsed.executiveSummary || fallbackSummary).slice(0, 2000),
+            highlights: Array.isArray(parsed.highlights)
+              ? parsed.highlights.map((x) => String(x).slice(0, 260)).filter(Boolean).slice(0, 6)
+              : fallbackHighlights,
+            recommendations: Array.isArray(parsed.recommendations)
+              ? parsed.recommendations.map((x) => String(x).slice(0, 260)).filter(Boolean).slice(0, 5)
+              : summary.recommendations,
+          }
+        }
+      } catch (err) {
+        console.warn('[dave-watch] final AI summary fallback used:', (err as Error).message)
+      }
+    }
+
+    cfg.active = false
+    cfg.finalSummary = summary
+    await saveWatchSession(organizationId, cfg)
+    return cfg
+  } finally {
+    finalizing.delete(organizationId)
+  }
+}
+
 export async function getWatchSession(organizationId: string): Promise<WatchSessionConfig | null> {
   const row = await prisma.daveIntegration.findUnique({
     where: { organizationId_provider: { organizationId, provider: 'watch' } },
@@ -115,11 +299,7 @@ export async function getWatchSession(organizationId: string): Promise<WatchSess
   const cfg = parseWatchConfig(row.config)
   if (!cfg) return null
   if (cfg.active && Date.now() >= new Date(cfg.expiresAt).getTime()) {
-    cfg.active = false
-    await prisma.daveIntegration.update({
-      where: { id: row.id },
-      data: { status: 'stopped', config: cfg as unknown as Prisma.InputJsonValue },
-    })
+    return finalizeWatchSession(organizationId, cfg, 'completed')
   }
   return cfg
 }
@@ -187,6 +367,7 @@ export async function startWatchSession(
     lastRunAt: existing?.lastRunAt ?? null,
     lastError: null,
     reports: existing?.reports ?? [],
+    finalSummary: null,
   }
 
   await saveWatchSession(organizationId, cfg)
@@ -196,6 +377,9 @@ export async function startWatchSession(
 export async function stopWatchSession(organizationId: string): Promise<WatchSessionConfig | null> {
   const cfg = await getWatchSession(organizationId)
   if (!cfg) return null
+  if (sessionReports(cfg).length > 0) {
+    return finalizeWatchSession(organizationId, cfg, 'stopped')
+  }
   cfg.active = false
   return saveWatchSession(organizationId, cfg)
 }
@@ -211,6 +395,18 @@ export async function runWatchScan(
   inFlight.add(organizationId)
 
   try {
+    // Best-effort refresh to always follow the latest Railway deployment across redeploys
+    try {
+      const projects = await loadRailwayProjects(organizationId)
+      const matchProject = projects.find((p) => p.name === cfg.projectName)
+      const matchService = matchProject?.services.find((s) => s.name === cfg.serviceName)
+      if (matchService?.deploymentId && matchService.deploymentId !== cfg.deploymentId) {
+        cfg.deploymentId = matchService.deploymentId
+      }
+    } catch {
+      /* continue using stored deploymentId */
+    }
+
     const lines = await readDeploymentLogs(organizationId, cfg.deploymentId, 120)
     const logText = lines
       .slice(-90)
@@ -397,9 +593,10 @@ export async function runWatchScan(
     cfg.repoFullName = repo?.fullName ?? cfg.repoFullName
     cfg.reports = [report, ...cfg.reports].slice(0, MAX_REPORTS)
     if (Date.now() >= new Date(cfg.expiresAt).getTime()) {
-      cfg.active = false
+      await finalizeWatchSession(organizationId, cfg, 'completed')
+    } else {
+      await saveWatchSession(organizationId, cfg)
     }
-    await saveWatchSession(organizationId, cfg)
 
     return { session: cfg, latestReport: report }
   } catch (err) {
@@ -412,7 +609,7 @@ export async function runWatchScan(
   }
 }
 
-/** Background tick: runs due watch scans across organizations and auto-stops expired sessions. */
+/** Background tick: runs due watch scans across organizations and finalizes expired sessions. */
 export async function tickDueWatchSessions() {
   const rows = await prisma.daveIntegration.findMany({
     where: { provider: 'watch', status: 'connected' },
@@ -422,8 +619,9 @@ export async function tickDueWatchSessions() {
     const cfg = parseWatchConfig(row.config)
     if (!cfg || !cfg.active) continue
     if (now >= new Date(cfg.expiresAt).getTime()) {
-      cfg.active = false
-      await saveWatchSession(row.organizationId, cfg).catch(() => {})
+      void finalizeWatchSession(row.organizationId, cfg, 'completed').catch((err) => {
+        console.warn('[dave-watch] finalize failed:', (err as Error).message)
+      })
       continue
     }
     const lastMs = cfg.lastRunAt ? new Date(cfg.lastRunAt).getTime() : 0

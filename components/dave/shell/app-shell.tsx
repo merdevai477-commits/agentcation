@@ -5,8 +5,10 @@ import { BiznizLangProvider, useBiznizLang } from '@/components/bizniz/use-bizni
 import { DoctorWorkspaceProvider } from '@/components/dave/workspace-context'
 import {
   claimWatchReportNotification,
+  claimWatchSummaryNotification,
   daveApi,
   markWatchReportSeen,
+  markWatchSummarySeen,
   useDaveStatus,
 } from '@/lib/dave/live-api'
 import { isDesktopApp, sendDesktopNotification } from '@/lib/desktop-bridge'
@@ -52,9 +54,11 @@ function ShellFrame({ children }: { children: ReactNode }) {
         const res = await daveApi.getWatch()
         if (cancelled) return
         const latest = res.session?.reports[0]
+        const summary = res.session?.finalSummary
         if (!watchInitialized.current) {
           watchInitialized.current = true
           markWatchReportSeen(latest?.id)
+          markWatchSummarySeen(summary?.id)
           return
         }
         if (latest && latest.hasError && isDesktopApp()) {
@@ -62,6 +66,12 @@ function ShellFrame({ children }: { children: ReactNode }) {
           if (payload) {
             void sendDesktopNotification(payload.title, payload.body, payload.route)
             void refresh()
+          }
+        }
+        if (summary && isDesktopApp()) {
+          const summaryPayload = claimWatchSummaryNotification(summary)
+          if (summaryPayload) {
+            void sendDesktopNotification(summaryPayload.title, summaryPayload.body, summaryPayload.route)
           }
         }
       } catch {

@@ -139,6 +139,26 @@ export type WatchReport = {
   model: string
 }
 
+export type WatchSessionSummary = {
+  id: string
+  generatedAt: string
+  startedAt: string
+  endedAt: string
+  reason: 'completed' | 'stopped'
+  serviceName: string
+  projectName: string
+  repoFullName: string | null
+  totalScans: number
+  healthyScans: number
+  errorScans: number
+  overallStatus: 'healthy' | 'degraded' | 'critical'
+  headline: string
+  executiveSummary: string
+  highlights: string[]
+  recommendations: string[]
+  model: string
+}
+
 export type WatchSessionConfig = {
   active: boolean
   durationHours: number
@@ -153,10 +173,13 @@ export type WatchSessionConfig = {
   lastRunAt: string | null
   lastError: string | null
   reports: WatchReport[]
+  finalSummary: WatchSessionSummary | null
 }
 
 const getNotifyWindow = () =>
-  typeof window !== 'undefined' ? (window as Window & { __daveNotifiedReportId?: string }) : null
+  typeof window !== 'undefined'
+    ? (window as Window & { __daveNotifiedReportId?: string; __daveNotifiedSummaryId?: string })
+    : null
 
 /** Records the latest report ID without notifying (used on initial mount to avoid spamming old alerts). */
 export function markWatchReportSeen(reportId: string | undefined) {
@@ -178,6 +201,27 @@ export function claimWatchReportNotification(report: WatchReport | null | undefi
     title: `[${report.severity.toUpperCase()}] ${report.errorType} · ${report.serviceName}`.slice(0, 115),
     body: `${report.title} — ${report.summary}`.slice(0, 260),
     route: report.incidentId ? `/dashboard/incidents/${report.incidentId}` : '/dashboard/monitoring',
+  }
+}
+
+export function markWatchSummarySeen(summaryId: string | undefined) {
+  const w = getNotifyWindow()
+  if (w && summaryId) w.__daveNotifiedSummaryId = summaryId
+}
+
+export function claimWatchSummaryNotification(summary: WatchSessionSummary | null | undefined): {
+  title: string
+  body: string
+  route: string
+} | null {
+  const w = getNotifyWindow()
+  if (!w || !summary) return null
+  if (w.__daveNotifiedSummaryId === summary.id) return null
+  w.__daveNotifiedSummaryId = summary.id
+  return {
+    title: `Watch complete · ${summary.serviceName} (${summary.overallStatus.toUpperCase()})`.slice(0, 115),
+    body: `${summary.headline} — ${summary.totalScans} scans (${summary.errorScans} errors)`.slice(0, 260),
+    route: '/dashboard/monitoring',
   }
 }
 
