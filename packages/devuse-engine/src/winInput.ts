@@ -1,0 +1,245 @@
+/**
+ * Centralized Win32 input & window helpers (user32.dll via static PowerShell -EncodedCommand).
+ * Zero user-text interpolation: all targets/arguments are passed through env vars or typed arrays.
+ */
+import { escapeRegex } from './appText';
+import { runInPsWorker } from './psWorker';
+
+export interface ForegroundInfo {
+  hwnd: number;
+  pid: number;
+  title: string;
+}
+
+async function runPsEncoded(script: string, env: Record<string, string> = {}, timeoutMs = 5000): Promise<string> {
+  const envPrefix = Object.entries(env)
+    .map(([k, v]) => `$env:${k}='${String(v).replace(/'/g, "''")}'`)
+    .join('; ');
+  const full = envPrefix ? `${envPrefix}; ${script}` : script;
+  return runInPsWorker(full, timeoutMs);
+}
+
+const P_INVOKE_HEADER = '';
+
+/** Press and release VK_LWIN (0x5B) via user32.dll. */
+export async function pressWinKey(): Promise<void> {
+  await runPsEncoded(
+    `${P_INVOKE_HEADER} [DevuseWin.Native]::keybd_event(0x5B,0,0,0); [DevuseWin.Native]::keybd_event(0x5B,0,2,0)`,
+  );
+}
+
+/** Inspect the current foreground window (HWND, PID, Title). */
+export async function getForegroundWindowInfo(): Promise<ForegroundInfo | null> {
+  try {
+    const out = await runPsEncoded(
+      `${P_INVOKE_HEADER} $h=[DevuseWin.Native]::GetForegroundWindow(); [uint32]$p=0; if($h -ne [IntPtr]::Zero){ [void][DevuseWin.Native]::GetWindowThreadProcessId($h,[ref]$p) }; $pr=if($p -gt 0){Get-Process -Id $p -ErrorAction SilentlyContinue}else{$null}; @{hwnd=[int64]$h;pid=[int]$p;title=if($pr){[string]$pr.MainWindowTitle}else{''}}|ConvertTo-Json -Compress`,
+      {},
+      6000,
+    );
+    if (!out) return null;
+    const parsed = JSON.parse(out) as Partial<ForegroundInfo>;
+    return {
+      hwnd: typeof parsed.hwnd === 'number' ? parsed.hwnd : 0,
+      pid: typeof parsed.pid === 'number' ? parsed.pid : 0,
+      title: typeof parsed.title === 'string' ? parsed.title : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Bring an existing window matching procRegex or titleRegex to the foreground
+ * and VERIFY via GetForegroundWindow that it actually became foreground.
+ */
+export async function ensureForeground(spec: {
+  procRegex?: string;
+  titleRegex?: string;
+  pid?: number;
+}): Promise<{ ok: boolean; pid?: number; title?: string; hwnd?: number }> {
+  const script = [
+    P_INVOKE_HEADER,
+    '$procRe=$env:DEVUSE_FG_PROC; $titleRe=$env:DEVUSE_FG_TITLE; $wantPid=[int]$env:DEVUSE_FG_PID',
+    '$target=$null',
+    'if($wantPid -gt 0){ $target=Get-Process -Id $wantPid -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowHandle -ne 0} | Select-Object -First 1 }',
+    'if(-not $target){ $target=Get-Process -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowHandle -ne 0 -and (($procRe -and $_.ProcessName -match $procRe) -or ($titleRe -and $_.MainWindowTitle -match $titleRe))} | Select-Object -First 1 }',
+    'if(-not $target){ @{ok=$false;hwnd=0;pid=0}|ConvertTo-Json -Compress } else { $h=$target.MainWindowHandle; $fg=[DevuseWin.Native]::GetForegroundWindow(); [uint32]$fgPid=0; if($fg -ne [IntPtr]::Zero){ [void][DevuseWin.Native]::GetWindowThreadProcessId($fg,[ref]$fgPid) }; $ok=($fg -ne [IntPtr]::Zero -and $fgPid -gt 0 -and ($fg -eq $h -or $fgPid -eq $target.Id)); if(-not $ok){ [void][DevuseWin.Native]::AllowSetForegroundWindow(-1); [void][DevuseWin.Native]::ShowWindow($h, 9); $fgTid=0; if($fg -ne [IntPtr]::Zero){ [uint32]$tmp=0; $fgTid=[DevuseWin.Native]::GetWindowThreadProcessId($fg,[ref]$tmp) }; $curTid=[DevuseWin.Native]::GetCurrentThreadId(); if($fgTid -ne 0 -and $fgTid -ne $curTid){ [void][DevuseWin.Native]::AttachThreadInput($curTid,$fgTid,$true) }; [void][DevuseWin.Native]::SetForegroundWindow($h); if($fgTid -ne 0 -and $fgTid -ne $curTid){ [void][DevuseWin.Native]::AttachThreadInput($curTid,$fgTid,$false) }; Start-Sleep -Milliseconds 80; $fg=[DevuseWin.Native]::GetForegroundWindow(); [uint32]$fgPid=0; if($fg -ne [IntPtr]::Zero){ [void][DevuseWin.Native]::GetWindowThreadProcessId($fg,[ref]$fgPid) }; $ok=($fg -ne [IntPtr]::Zero -and $fgPid -gt 0 -and ($fg -eq $h -or $fgPid -eq $target.Id)) }; if(-not $ok){ [DevuseWin.Native]::keybd_event(0x12,0,0,0); [DevuseWin.Native]::keybd_event(0x12,0,2,0); [void][DevuseWin.Native]::SetForegroundWindow($h); Start-Sleep -Milliseconds 80; $fg=[DevuseWin.Native]::GetForegroundWindow(); [uint32]$fgPid=0; if($fg -ne [IntPtr]::Zero){ [void][DevuseWin.Native]::GetWindowThreadProcessId($fg,[ref]$fgPid) }; $ok=($fg -ne [IntPtr]::Zero -and $fgPid -gt 0 -and ($fg -eq $h -or $fgPid -eq $target.Id)) }; if(-not $ok){ [DevuseWin.Native]::SwitchToThisWindow($h, $true); Start-Sleep -Milliseconds 100; $fg=[DevuseWin.Native]::GetForegroundWindow(); [uint32]$fgPid=0; if($fg -ne [IntPtr]::Zero){ [void][DevuseWin.Native]::GetWindowThreadProcessId($fg,[ref]$fgPid) }; $ok=($fg -ne [IntPtr]::Zero -and $fgPid -gt 0 -and ($fg -eq $h -or $fgPid -eq $target.Id)) }; @{ok=$ok;pid=[int]$fgPid;title=$target.MainWindowTitle;hwnd=[int64]$fg}|ConvertTo-Json -Compress }',
+  ].filter(Boolean).join('; ');
+
+  try {
+    const out = await runPsEncoded(
+      script,
+      {
+        DEVUSE_FG_PROC: spec.procRegex ?? '',
+        DEVUSE_FG_TITLE: spec.titleRegex ?? '',
+        DEVUSE_FG_PID: String(spec.pid ?? 0),
+      },
+      8000,
+    );
+    if (!out) return { ok: false, hwnd: 0, pid: 0 };
+    const parsed = JSON.parse(out) as { ok?: boolean; pid?: number; title?: string; hwnd?: number };
+    const hwnd = typeof parsed.hwnd === 'number' ? parsed.hwnd : 0;
+    const pid = typeof parsed.pid === 'number' ? parsed.pid : 0;
+    return {
+      ok: parsed.ok === true && hwnd !== 0 && pid > 0,
+      pid,
+      title: parsed.title,
+      hwnd,
+    };
+  } catch {
+    return { ok: false, hwnd: 0, pid: 0 };
+  }
+}
+
+/**
+ * Verify foreground window is non-zero (hwnd != 0, pid != 0), retrying once via
+ * SW_RESTORE + AttachThreadInput + SetForegroundWindow if initial check is empty.
+ */
+export async function verifyForegroundWithRetry(
+  getFg: () => Promise<ForegroundInfo | null>,
+  retryFocus: () => Promise<{ ok: boolean; hwnd?: number; pid?: number; title?: string }>,
+): Promise<{ ok: boolean; foregroundWindow: ForegroundInfo }> {
+  const first = await getFg();
+  if (first && first.hwnd !== 0 && first.pid > 0) {
+    return { ok: true, foregroundWindow: first };
+  }
+  const retried = await retryFocus();
+  const after = await getFg();
+  if (after && after.hwnd !== 0 && after.pid > 0) {
+    return { ok: true, foregroundWindow: after };
+  }
+  if (retried.ok && retried.hwnd && retried.hwnd !== 0 && retried.pid && retried.pid > 0) {
+    return {
+      ok: true,
+      foregroundWindow: { hwnd: retried.hwnd, pid: retried.pid, title: retried.title ?? '' },
+    };
+  }
+  return {
+    ok: false,
+    foregroundWindow: after ?? { hwnd: 0, pid: 0, title: '' },
+  };
+}
+
+/** Validate and bound a window title regex (<= 80 chars, no nested quantifiers). */
+export function sanitizeWindowTitleRegex(raw: string): string | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || trimmed.length > 80) return null;
+  if (/\([^)]*[+*][^)]*\)\s*[+*?]|\{[0-9,]+\}\s*[+*?]|[+*]\s*[+*?]/.test(trimmed)) return null;
+  try {
+    new RegExp(trimmed, 'i');
+    return trimmed;
+  } catch {
+    return escapeRegex(trimmed);
+  }
+}
+
+export interface WindowMatchInfo {
+  pid: number;
+  title: string;
+}
+
+export interface FocusWindowResult {
+  ok: boolean;
+  foreground: boolean;
+  pid?: number;
+  title?: string;
+  reason?: 'invalid_regex' | 'not_found' | 'ambiguous' | 'foreground_blocked';
+  matches: WindowMatchInfo[];
+}
+
+/**
+ * Find windows matching `titleRegex`, restore if minimized, and focus.
+ * Never launches anything; returns `ambiguous` when multiple windows match.
+ */
+export async function focusWindowByTitleRegex(
+  titleRegex: string,
+  procRegex?: string,
+  deps?: {
+    listWindows?: (re: string, procRe?: string) => Promise<WindowMatchInfo[]>;
+    focusPid?: (pid: number) => Promise<{ ok: boolean; pid?: number; title?: string }>;
+  },
+): Promise<FocusWindowResult> {
+  const safeRe = sanitizeWindowTitleRegex(titleRegex);
+  if (!safeRe) {
+    return { ok: false, foreground: false, reason: 'invalid_regex', matches: [] };
+  }
+
+  const listFn =
+    deps?.listWindows ??
+    (async (re: string, pRe?: string): Promise<WindowMatchInfo[]> => {
+      const out = await runPsEncoded(
+        '$re=$env:DEVUSE_WIN_RE; $pr=$env:DEVUSE_WIN_PROC; $m=@(Get-Process -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -match $re -and (-not $pr -or $_.ProcessName -match $pr)} | ForEach-Object {@{pid=[int]$_.Id;title=[string]$_.MainWindowTitle}}); @{items=$m}|ConvertTo-Json -Compress -Depth 3',
+        { DEVUSE_WIN_RE: re, DEVUSE_WIN_PROC: pRe ?? '' },
+        5000,
+      );
+      if (!out) return [];
+      try {
+        const parsed = JSON.parse(out) as { items?: WindowMatchInfo[] };
+        return Array.isArray(parsed.items) ? parsed.items : [];
+      } catch {
+        return [];
+      }
+    });
+
+  const matches = await listFn(safeRe, procRegex);
+  if (matches.length === 0) {
+    return { ok: false, foreground: false, reason: 'not_found', matches: [] };
+  }
+  if (matches.length > 1) {
+    return { ok: false, foreground: false, reason: 'ambiguous', matches };
+  }
+
+  const target = matches[0];
+  const focusFn = deps?.focusPid ?? ((pid: number) => ensureForeground({ pid }));
+  const fg = await focusFn(target.pid);
+  return {
+    ok: true,
+    foreground: fg.ok,
+    pid: target.pid,
+    title: target.title,
+    reason: fg.ok ? undefined : 'foreground_blocked',
+    matches,
+  };
+}
+
+/** Return the low 16-bit LANGID of the foreground window's keyboard layout (e.g. 0x0409 for en-US). */
+export async function getForegroundKeyboardLayout(): Promise<number> {
+  const out = await runPsEncoded(
+    `${P_INVOKE_HEADER} $p=0; $t=[DevuseWin.Native]::GetWindowThreadProcessId([DevuseWin.Native]::GetForegroundWindow(),[ref]$p); ([int][DevuseWin.Native]::GetKeyboardLayout($t)) -band 0xFFFF`,
+  );
+  const val = Number(out.trim());
+  return Number.isFinite(val) ? val : 0;
+}
+
+export async function toggleKeyboardLayoutAltShift(): Promise<void> {
+  await runPsEncoded(
+    `${P_INVOKE_HEADER} [DevuseWin.Native]::keybd_event(0xA4,0,0,0); [DevuseWin.Native]::keybd_event(0xA0,0,0,0); Start-Sleep -Milliseconds 60; [DevuseWin.Native]::keybd_event(0xA0,0,2,0); [DevuseWin.Native]::keybd_event(0xA4,0,2,0)`,
+  );
+}
+
+/**
+ * Ensure the foreground window uses English (0x0409) before typing ASCII,
+ * verify the switch, run `fn()`, and restore the original layout if changed.
+ */
+export async function withEnglishKeyboard<T>(fn: () => Promise<T>): Promise<T> {
+  let initial = 0;
+  let switched = false;
+  try {
+    initial = await getForegroundKeyboardLayout();
+    if (initial !== 0 && initial !== 0x0409) {
+      await toggleKeyboardLayoutAltShift();
+      await new Promise((r) => setTimeout(r, 200));
+      const after = await getForegroundKeyboardLayout();
+      switched = after === 0x0409;
+    }
+  } catch {
+    // best-effort; proceed
+  }
+  try {
+    return await fn();
+  } finally {
+    if (switched && initial !== 0x0409) {
+      await toggleKeyboardLayoutAltShift().catch(() => undefined);
+    }
+  }
+}

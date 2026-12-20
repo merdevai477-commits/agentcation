@@ -1,3 +1,48 @@
+export const DEVUSE_SUPPORTED_API_VERSION = 1
+
+export interface DevuseTaskView {
+  id: string
+  label: string
+  tool: string
+}
+
+export interface DevuseStepOutcomeView {
+  launched: boolean
+  foreground: boolean
+  ready: boolean
+  fallback?: string
+  reason?: string
+}
+
+export type DevuseEngineEvent =
+  | { type: 'arming'; id: string; remainingMs: number }
+  | { type: 'plan'; id: string; tasks: DevuseTaskView[] }
+  | {
+      type: 'step_started' | 'step_progress' | 'step_done' | 'step_failed'
+      id: string
+      taskId: string
+      label: string
+      stepIndex: number
+      totalSteps: number
+      elapsedMs: number
+      strategy?: string
+      outcome?: DevuseStepOutcomeView
+    }
+  | { type: 'question'; id: string; text: string; options: string[] }
+  | { type: 'needs_confirmation'; id: string; action: string; risk: 'low' | 'high' }
+  | { type: 'describe_result'; id: string; text: string; thumbnailDataUrl?: string }
+  | { type: 'result'; id: string; ok: boolean; summary: string }
+
+export interface DevuseDesktopBridge {
+  apiVersion: number
+  isAvailable: boolean
+  submit(payload: { id: string; sessionId: string; text: string }): Promise<{ accepted: boolean }>
+  onEvent(cb: (event: DevuseEngineEvent) => void): () => void
+  answer(id: string, value: string): Promise<{ ok: boolean }>
+  confirm(id: string, approved: boolean): Promise<{ ok: boolean }>
+  stop(id?: string): Promise<{ ok: boolean }>
+}
+
 /** Typed access to the Electron preload bridge. Safe to import on the web (everything no-ops). */
 export interface DesktopBridge {
   isDesktop: true
@@ -8,6 +53,7 @@ export interface DesktopBridge {
   getAutoLaunch(): Promise<boolean>
   setAutoLaunch(enabled: boolean): Promise<void>
   checkForUpdates(): Promise<void>
+  devuse?: DevuseDesktopBridge
 }
 
 declare global {

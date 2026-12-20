@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+  <title>Devuse Island</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+    .wrap {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      padding: 8px;
+    }
+    .island {
+      width: 100%;
+      max-width: 440px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(10, 12, 18, 0.92);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: #10b981;
+      flex-shrink: 0;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.7);
+    }
+    .dot.arming { background: #f59e0b; box-shadow: 0 0 10px rgba(245, 158, 11, 0.7); }
+    .dot.error { background: #f43f5e; box-shadow: 0 0 10px rgba(244, 63, 94, 0.7); }
+    .title {
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sub {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    button {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(255, 255, 255, 0.16); }
+    button.stop {
+      border-color: rgba(244, 63, 94, 0.45);
+      background: rgba(244, 63, 94, 0.22);
+      color: #fecdd3;
+    }
+    button.stop:hover { background: rgba(244, 63, 94, 0.35); }
+    button.approve {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.22);
+      color: #a7f3d0;
+    }
+    .options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="island" id="card" dir="auto">
+      <div class="row">
+        <div class="left">
+          <span class="dot" id="dot"></span>
+          <div style="min-width: 0; flex: 1;">
+            <div class="title" id="title">Devuse</div>
+            <div class="sub" id="sub">Ready</div>
+          </div>
+        </div>
+        <div class="actions" id="actions"></div>
+      </div>
+      <div class="options" id="options" style="display:none;"></div>
+    </div>
+  </div>
+  <script>
+    const dot = document.getElementById('dot');
+    const titleEl = document.getElementById('title');
+    const subEl = document.getElementById('sub');
+    const actionsEl = document.getElementById('actions');
+    const optionsEl = document.getElementById('options');
+
+    function render(state) {
+      if (!state) return;
+      dot.className = 'dot' + (state.tone === 'arming' ? ' arming' : state.tone === 'error' ? ' error' : '');
+      titleEl.textContent = state.title || 'Devuse';
+      subEl.textContent = state.subtitle || '';
+      actionsEl.innerHTML = '';
+      optionsEl.innerHTML = '';
+      optionsEl.style.display = 'none';
+
+      if (state.mode === 'arming' && state.commandId) {
+        const btn = document.createElement('button');
+        btn.className = 'stop';
+        btn.textContent = 'Cancel';
+        btn.onclick = () => window.islandBridge.sendAction({ kind: 'cancel', id: state.commandId });
+        actionsEl.appendChild(btn);
+      } else if (state.mode === 'running') {
+        const btn = document.createElement('button');
+        btn.className = 'stop';
+        btn.textContent = 'Stop (Ctrl+Shift+X)';
+        btn.onclick = () => window.islandBridge.sendAction({ kind: 'stop', id: state.commandId });
+        actionsEl.appendChild(btn);
+      } else if (state.mode === 'confirm' && state.commandId) {
+        const yes = document.createElement('button');
+        yes.className = 'approve';
+        yes.textContent = 'Approve';
+        yes.onclick = () => window.islandBridge.sendAction({ kind: 'confirm', id: state.commandId, approved: true });
+        const no = document.createElement('button');
+        no.className = 'stop';
+        no.textContent = 'Reject';
+        no.onclick = () => window.islandBridge.sendAction({ kind: 'confirm', id: state.commandId, approved: false });
+        actionsEl.appendChild(yes);
+        actionsEl.appendChild(no);
+      } else if (state.mode === 'question' && state.commandId && Array.isArray(state.options)) {
+        optionsEl.style.display = 'flex';
+        for (const opt of state.options) {
+          const b = document.createElement('button');
+          b.textContent = opt;
+          b.onclick = () => window.islandBridge.sendAction({ kind: 'answer', id: state.commandId, value: opt });
+          optionsEl.appendChild(b);
+        }
+      }
+    }
+
+    window.islandBridge.onState(render);
+  </script>
+</body>
+</html>

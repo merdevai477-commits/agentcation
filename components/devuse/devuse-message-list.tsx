@@ -1,23 +1,49 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Bot, Check, Copy, Sparkles, UserRound } from 'lucide-react'
+import {
+  AlertTriangle,
+  Bot,
+  Check,
+  CheckCircle2,
+  Copy,
+  Loader2,
+  ShieldAlert,
+  Sparkles,
+  Square,
+  UserRound,
+  XCircle,
+} from 'lucide-react'
 import type { Lang } from '@/lib/copy'
 import { cn } from '@/lib/utils'
-import { devuseCopy, type DevuseMessage, type DevuseVariant } from './types'
+import {
+  devuseCopy,
+  formatOutcomeMessage,
+  type DevuseMessage,
+  type DevuseModeId,
+  type DevuseVariant,
+} from './types'
 
 interface DevuseMessageListProps {
   lang: Lang
   variant: DevuseVariant
+  mode: DevuseModeId
   messages: DevuseMessage[]
   onPickPrompt: (prompt: string) => void
+  onCancelCommand: (id: string) => void
+  onAnswerQuestion: (id: string, value: string) => void
+  onConfirmAction: (id: string, approved: boolean) => void
 }
 
 export function DevuseMessageList({
   lang,
   variant,
+  mode,
   messages,
   onPickPrompt,
+  onCancelCommand,
+  onAnswerQuestion,
+  onConfirmAction,
 }: DevuseMessageListProps) {
   const copy = devuseCopy(lang)
   const isDave = variant === 'dave'
@@ -26,7 +52,7 @@ export function DevuseMessageList({
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages.length])
+  }, [messages])
 
   async function handleCopy(id: string, text: string) {
     try {
@@ -39,6 +65,8 @@ export function DevuseMessageList({
       /* ignore clipboard error */
     }
   }
+
+  const starterPrompts = mode === 'computer' ? copy.computerPrompts : copy.prompts
 
   if (messages.length === 0) {
     return (
@@ -59,7 +87,7 @@ export function DevuseMessageList({
         </p>
 
         <div className="mt-6 grid w-full max-w-xl gap-2 sm:grid-cols-3">
-          {copy.prompts.map((prompt) => (
+          {starterPrompts.map((prompt) => (
             <button
               key={prompt}
               type="button"
@@ -83,6 +111,7 @@ export function DevuseMessageList({
     <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
       {messages.map((msg) => {
         const isUser = msg.role === 'user'
+        const rs = msg.runState
         return (
           <div
             key={msg.id}
@@ -103,7 +132,7 @@ export function DevuseMessageList({
 
             <div
               className={cn(
-                'group relative max-w-[82%] rounded-2xl border px-3.5 py-2.5 text-xs leading-relaxed sm:max-w-[75%]',
+                'group relative max-w-[85%] rounded-2xl border px-3.5 py-2.5 text-xs leading-relaxed sm:max-w-[78%]',
                 isUser
                   ? isDave
                     ? 'border-emerald-400/25 bg-emerald-500/10 text-slate-100'
@@ -118,9 +147,167 @@ export function DevuseMessageList({
                 <span>{msg.createdAt}</span>
               </div>
 
-              <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+              {msg.content ? (
+                <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+              ) : null}
 
-              {!msg.isPlaceholder ? (
+              {rs ? (
+                <div className="mt-2 space-y-2.5">
+                  {typeof rs.armingRemainingMs === 'number' && rs.armingRemainingMs > 0 && !rs.result ? (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-amber-200">
+                      <span className="font-medium">
+                        {lang === 'ar'
+                          ? `سيبدأ التنفيذ خلال ${Math.ceil(rs.armingRemainingMs / 1000)}…`
+                          : `Starting in ${Math.ceil(rs.armingRemainingMs / 1000)}…`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onCancelCommand(rs.commandId)}
+                        className="rounded-lg border border-rose-400/40 bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/30"
+                      >
+                        {copy.cancelBtn}
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {rs.plan && rs.plan.length > 0 ? (
+                    <div className="rounded-xl border border-white/[0.08] bg-black/25 p-2.5">
+                      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        {lang === 'ar' ? 'خطة التنفيذ' : 'Plan'}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {rs.plan.map((t, idx) => (
+                          <span
+                            key={t.id}
+                            className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-slate-300"
+                          >
+                            {idx + 1}. {t.label}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {rs.steps.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {rs.steps.map((step) => {
+                        const verifiedGreen = Boolean(
+                          step.outcome?.launched && step.outcome?.foreground && step.outcome?.ready,
+                        )
+                        const outcomeText = formatOutcomeMessage(step.outcome, lang)
+                        return (
+                          <div
+                            key={`${step.taskId}-${step.stepIndex}`}
+                            className="flex items-start justify-between gap-3 rounded-xl border border-white/[0.08] bg-black/20 px-3 py-2"
+                          >
+                            <div className="flex min-w-0 items-start gap-2">
+                              {step.status === 'running' ? (
+                                <Loader2 size={14} className="mt-0.5 shrink-0 animate-spin text-sky-400" />
+                              ) : step.status === 'done' && (verifiedGreen || !step.outcome) ? (
+                                <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-emerald-400" />
+                              ) : step.status === 'done' ? (
+                                <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-400" />
+                              ) : (
+                                <XCircle size={14} className="mt-0.5 shrink-0 text-rose-400" />
+                              )}
+                              <div className="min-w-0">
+                                <p className="font-medium text-slate-100">{step.label}</p>
+                                {outcomeText ? (
+                                  <p className="text-[11px] text-slate-400">{outcomeText}</p>
+                                ) : null}
+                              </div>
+                            </div>
+                            <div className="shrink-0 text-end font-mono text-[10px] text-slate-400">
+                              <div>{step.elapsedMs}ms</div>
+                              {step.strategy ? <div>{step.strategy}</div> : null}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : null}
+
+                  {rs.question && !rs.question.answered ? (
+                    <div className="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3">
+                      <p className="mb-2 font-medium text-sky-100">{rs.question.text}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {rs.question.options.map((opt) => (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => onAnswerQuestion(rs.commandId, opt)}
+                            className="rounded-lg border border-sky-400/35 bg-sky-500/20 px-2.5 py-1 text-[11px] font-medium text-sky-100 hover:bg-sky-500/30"
+                          >
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {rs.confirmation && rs.confirmation.decision === undefined ? (
+                    <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-3">
+                      <div className="mb-2 flex items-center gap-2 font-medium text-amber-200">
+                        <ShieldAlert size={14} />
+                        <span>{rs.confirmation.action}</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onConfirmAction(rs.commandId, true)}
+                          className="rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-3 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/30"
+                        >
+                          {copy.approveBtn}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onConfirmAction(rs.commandId, false)}
+                          className="rounded-lg border border-rose-400/40 bg-rose-500/20 px-3 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/30"
+                        >
+                          {copy.rejectBtn}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {rs.describeResult ? (
+                    <div className="rounded-xl border border-white/10 bg-black/25 p-2.5">
+                      <p className="text-slate-200">{rs.describeResult.text}</p>
+                      {rs.describeResult.thumbnailDataUrl ? (
+                        <img
+                          src={rs.describeResult.thumbnailDataUrl}
+                          alt="Screen capture"
+                          className="mt-2 max-h-48 rounded-lg border border-white/10 object-contain"
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {rs.result ? (
+                    <div
+                      className={cn(
+                        'rounded-xl border px-3 py-2 text-xs',
+                        rs.result.ok
+                          ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200'
+                          : 'border-rose-400/30 bg-rose-500/10 text-rose-200',
+                      )}
+                    >
+                      {rs.result.summary}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onCancelCommand(rs.commandId)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/35 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-500/25"
+                    >
+                      <Square size={10} />
+                      <span>{copy.stopBtn}</span>
+                    </button>
+                  )}
+                </div>
+              ) : null}
+
+              {!msg.isPlaceholder && msg.content ? (
                 <button
                   type="button"
                   onClick={() => handleCopy(msg.id, msg.content)}

@@ -1,0 +1,580 @@
+{
+  "_comment": "Expanded Arabic/Egyptian/Arabizi/typo alias dictionary (150+ apps & services).",
+
+  "كروم": ["Google Chrome", "Chrome"],
+  "كرووم": ["Google Chrome", "Chrome"],
+  "جوجل كروم": ["Google Chrome", "Chrome"],
+  "جوجل كرووم": ["Google Chrome", "Chrome"],
+  "المتصفح": ["Google Chrome", "Microsoft Edge"],
+  "chrome": ["Google Chrome", "Chrome"],
+  "crome": ["Google Chrome", "Chrome"],
+  "kroom": ["Google Chrome", "Chrome"],
+  "krom": ["Google Chrome", "Chrome"],
+  "google chrome": ["Google Chrome", "Chrome"],
+
+  "ايدج": ["Microsoft Edge", "Edge"],
+  "ادج": ["Microsoft Edge", "Edge"],
+  "مايكروسوفت ايدج": ["Microsoft Edge", "Edge"],
+  "edge": ["Microsoft Edge", "Edge"],
+  "edg": ["Microsoft Edge", "Edge"],
+  "edj": ["Microsoft Edge", "Edge"],
+
+  "فايرفوكس": ["Firefox", "Mozilla Firefox"],
+  "فاير فوكس": ["Firefox", "Mozilla Firefox"],
+  "فيرفوكس": ["Firefox", "Mozilla Firefox"],
+  "firefox": ["Firefox", "Mozilla Firefox"],
+  "fire fox": ["Firefox", "Mozilla Firefox"],
+  "faierfoks": ["Firefox", "Mozilla Firefox"],
+
+  "بريف": ["Brave", "Brave Browser"],
+  "برايف": ["Brave", "Brave Browser"],
+  "brave": ["Brave", "Brave Browser"],
+  "brav": ["Brave", "Brave Browser"],
+
+  "اوبيرا": ["Opera", "Opera GX"],
+  "اوبرا": ["Opera", "Opera GX"],
+  "opera": ["Opera", "Opera GX"],
+
+  "كيرسور": ["Cursor"],
+  "كيرسر": ["Cursor"],
+  "كورسر": ["Cursor"],
+  "كرسر": ["Cursor"],
+  "كيرسوور": ["Cursor"],
+  "cursor": ["Cursor"],
+  "kerser": ["Cursor"],
+  "kirser": ["Cursor"],
+  "korsor": ["Cursor"],
+  "curser": ["Cursor"],
+
+  "فيجوال ستوديو كود": ["Visual Studio Code"],
+  "فيجول ستوديو كود": ["Visual Studio Code"],
+  "فيجوال كود": ["Visual Studio Code"],
+  "فيجول كود": ["Visual Studio Code"],
+  "في اس كود": ["Visual Studio Code"],
+  "في اس": ["Visual Studio Code"],
+  "vs code": ["Visual Studio Code"],
+  "vscode": ["Visual Studio Code"],
+  "code": ["Visual Studio Code"],
+  "كود": ["Visual Studio Code"],
+  "fisual studio": ["Visual Studio Code", "Visual Studio"],
+  "fisual studio code": ["Visual Studio Code"],
+
+  "فيجوال ستوديو": ["Visual Studio", "Visual Studio 2022"],
+  "فيجول ستوديو": ["Visual Studio", "Visual Studio 2022"],
+  "visual studio": ["Visual Studio", "Visual Studio 2022"],
+
+  "انتيجرافيتي": ["Antigravity"],
+  "انتي جرافيتي": ["Antigravity"],
+  "انتي جرافتي": ["Antigravity"],
+  "انتيجرافتي": ["Antigravity"],
+  "antigravity": ["Antigravity"],
+  "anti gravity": ["Antigravity"],
+  "antigravty": ["Antigravity"],
+
+  "اندرويد ستوديو": ["Android Studio"],
+  "اندرويد استوديو": ["Android Studio"],
+  "اندرويد استديو": ["Android Studio"],
+  "اندرويد ستديو": ["Android Studio"],
+  "اندرويد": ["Android Studio"],
+  "android studio": ["Android Studio"],
+  "andorid studio": ["Android Studio"],
+  "android": ["Android Studio"],
+
+  "الحاسبه": ["Calculator"],
+  "حاسبه": ["Calculator"],
+  "اله حاسبه": ["Calculator"],
+  "الاله الحاسبه": ["Calculator"],
+  "كالكيوليتر": ["Calculator"],
+  "كلكليتر": ["Calculator"],
+  "7asba": ["Calculator"],
+  "al 7asba": ["Calculator"],
+  "calc": ["Calculator"],
+  "calculator": ["Calculator"],
+  "calculater": ["Calculator"],
+
+  "المفكره": ["Notepad"],
+  "مفكره": ["Notepad"],
+  "نوتباد": ["Notepad"],
+  "نوت باد": ["Notepad"],
+  "نوتبد": ["Notepad"],
+  "notepad": ["Notepad"],
+  "notepd": ["Notepad"],
+  "notbad": ["Notepad"],
+
+  "نوتباد بلس بلس": ["Notepad++"],
+  "notepad++": ["Notepad++"],
+
+  "الاكسبلورر": ["File Explorer"],
+  "اكسبلورر": ["File Explorer"],
+  "فايل اكسبلورر": ["File Explorer"],
+  "مدير الملفات": ["File Explorer"],
+  "مستكشف الملفات": ["File Explorer"],
+  "الملفات": ["File Explorer"],
+  "file explorer": ["File Explorer"],
+  "explorer": ["File Explorer"],
+
+  "الاعدادات": ["Settings"],
+  "اعدادات": ["Settings"],
+  "اعدادات ويندوز": ["Settings"],
+  "الاعدادات بتاعت ويندوز": ["Settings"],
+  "سيتنجز": ["Settings"],
+  "سيتينجز": ["Settings"],
+  "settings": ["Settings"],
+  "setting": ["Settings"],
+  "setings": ["Settings"],
+
+  "لوحه التحكم": ["Control Panel"],
+  "كنترول بانل": ["Control Panel"],
+  "control panel": ["Control Panel"],
+
+  "واتساب": ["WhatsApp"],
+  "واتس اب": ["WhatsApp"],
+  "واتس": ["WhatsApp"],
+  "الواتس": ["WhatsApp"],
+  "الواتساب": ["WhatsApp"],
+  "whatsapp": ["WhatsApp"],
+  "whats app": ["WhatsApp"],
+  "watsab": ["WhatsApp"],
+  "watsapp": ["WhatsApp"],
+  "wats": ["WhatsApp"],
+
+  "تيليجرام": ["Telegram"],
+  "تليجرام": ["Telegram"],
+  "تيلجرام": ["Telegram"],
+  "تيليجرم": ["Telegram"],
+  "التيليجرام": ["Telegram"],
+  "telegram": ["Telegram"],
+  "telegrm": ["Telegram"],
+  "tlg": ["Telegram"],
+
+  "ديسكورد": ["Discord"],
+  "ديسكورت": ["Discord"],
+  "دسكورد": ["Discord"],
+  "الديسكورد": ["Discord"],
+  "discord": ["Discord"],
+  "diskord": ["Discord"],
+  "discrod": ["Discord"],
+
+  "سبوتيفاي": ["Spotify"],
+  "سبوتفاي": ["Spotify"],
+  "سبوتيفي": ["Spotify"],
+  "اسبوتيفاي": ["Spotify"],
+  "spotify": ["Spotify"],
+  "spotfy": ["Spotify"],
+  "spotifi": ["Spotify"],
+
+  "التيرمنال": ["Windows Terminal", "Terminal"],
+  "تيرمنال": ["Windows Terminal", "Terminal"],
+  "ترمنال": ["Windows Terminal", "Terminal"],
+  "الكونسول": ["Windows Terminal", "Terminal"],
+  "كونسول": ["Windows Terminal", "Terminal"],
+  "ويندوز تيرمنال": ["Windows Terminal", "Terminal"],
+  "windows terminal": ["Windows Terminal", "Terminal"],
+  "terminal": ["Windows Terminal", "Terminal"],
+  "wt": ["Windows Terminal", "Terminal"],
+
+  "بوويرشيل": ["Windows PowerShell", "PowerShell"],
+  "باورشيل": ["Windows PowerShell", "PowerShell"],
+  "بوورشيل": ["Windows PowerShell", "PowerShell"],
+  "باور شيل": ["Windows PowerShell", "PowerShell"],
+  "powershell": ["Windows PowerShell", "PowerShell"],
+  "pwsh": ["PowerShell 7", "Windows PowerShell", "PowerShell"],
+
+  "سي ام دي": ["Command Prompt"],
+  "موجه الاوامر": ["Command Prompt"],
+  "كوماند برومبت": ["Command Prompt"],
+  "cmd": ["Command Prompt"],
+  "command prompt": ["Command Prompt"],
+
+  "ورد": ["Word", "Microsoft Word"],
+  "وورد": ["Word", "Microsoft Word"],
+  "مايكروسوفت ورد": ["Word", "Microsoft Word"],
+  "word": ["Word", "Microsoft Word"],
+  "winword": ["Word", "Microsoft Word"],
+
+  "اكسل": ["Excel", "Microsoft Excel"],
+  "اكسيل": ["Excel", "Microsoft Excel"],
+  "مايكروسوفت اكسل": ["Excel", "Microsoft Excel"],
+  "excel": ["Excel", "Microsoft Excel"],
+  "exel": ["Excel", "Microsoft Excel"],
+
+  "باوربوينت": ["PowerPoint", "Microsoft PowerPoint"],
+  "باور بوينت": ["PowerPoint", "Microsoft PowerPoint"],
+  "بوربوينت": ["PowerPoint", "Microsoft PowerPoint"],
+  "مايكروسوفت باوربوينت": ["PowerPoint", "Microsoft PowerPoint"],
+  "powerpoint": ["PowerPoint", "Microsoft PowerPoint"],
+  "ppt": ["PowerPoint", "Microsoft PowerPoint"],
+
+  "اوتلوك": ["Outlook", "Microsoft Outlook"],
+  "اوت لوك": ["Outlook", "Microsoft Outlook"],
+  "outlook": ["Outlook", "Microsoft Outlook"],
+
+  "ون نوت": ["OneNote"],
+  "onenote": ["OneNote"],
+
+  "زوم": ["Zoom", "Zoom Workplace"],
+  "زووم": ["Zoom", "Zoom Workplace"],
+  "zoom": ["Zoom", "Zoom Workplace"],
+
+  "تيمز": ["Microsoft Teams", "Teams"],
+  "تيمس": ["Microsoft Teams", "Teams"],
+  "مايكروسوفت تيمز": ["Microsoft Teams", "Teams"],
+  "teams": ["Microsoft Teams", "Teams"],
+
+  "سلاك": ["Slack"],
+  "اسلاك": ["Slack"],
+  "slack": ["Slack"],
+
+  "ستيم": ["Steam"],
+  "استيم": ["Steam"],
+  "steam": ["Steam"],
+
+  "اوبس": ["OBS Studio", "OBS"],
+  "او بي اس": ["OBS Studio", "OBS"],
+  "obs": ["OBS Studio", "OBS"],
+
+  "فوتوشوب": ["Adobe Photoshop", "Photoshop"],
+  "فوتو شوب": ["Adobe Photoshop", "Photoshop"],
+  "photoshop": ["Adobe Photoshop", "Photoshop"],
+  "fotoshop": ["Adobe Photoshop", "Photoshop"],
+  "ps": ["Adobe Photoshop", "Photoshop"],
+
+  "اليستريتور": ["Adobe Illustrator", "Illustrator"],
+  "الستريتور": ["Adobe Illustrator", "Illustrator"],
+  "illustrator": ["Adobe Illustrator", "Illustrator"],
+
+  "بريمير": ["Adobe Premiere Pro", "Premiere Pro"],
+  "ادوبي بريمير": ["Adobe Premiere Pro", "Premiere Pro"],
+  "premiere": ["Adobe Premiere Pro", "Premiere Pro"],
+
+  "افتر افكتس": ["Adobe After Effects", "After Effects"],
+  "after effects": ["Adobe After Effects", "After Effects"],
+
+  "فيجما": ["Figma"],
+  "فيغما": ["Figma"],
+  "figma": ["Figma"],
+
+  "بوستمان": ["Postman"],
+  "بوست مان": ["Postman"],
+  "postman": ["Postman"],
+
+  "دوكر": ["Docker Desktop", "Docker"],
+  "دكر": ["Docker Desktop", "Docker"],
+  "docker": ["Docker Desktop", "Docker"],
+
+  "مدير المهام": ["Task Manager"],
+  "تاسك مانجر": ["Task Manager"],
+  "تاسك ماناجر": ["Task Manager"],
+  "task manager": ["Task Manager"],
+  "taskmgr": ["Task Manager"],
+
+  "الرسام": ["Paint"],
+  "رسام": ["Paint"],
+  "بينت": ["Paint"],
+  "بنت": ["Paint"],
+  "paint": ["Paint"],
+  "mspaint": ["Paint"],
+
+  "اداه القص": ["Snipping Tool"],
+  "اداة القص": ["Snipping Tool"],
+  "القص": ["Snipping Tool"],
+  "سنيبنج تول": ["Snipping Tool"],
+  "سنيبنج": ["Snipping Tool"],
+  "سكرين شوت": ["Snipping Tool"],
+  "snipping": ["Snipping Tool"],
+  "snipping tool": ["Snipping Tool"],
+
+  "الساعه": ["Clock"],
+  "ساعه": ["Clock"],
+  "clock": ["Clock"],
+
+  "المتجر": ["Microsoft Store"],
+  "مايكروسوفت ستور": ["Microsoft Store"],
+  "ستور": ["Microsoft Store"],
+  "store": ["Microsoft Store"],
+
+  "الصور": ["Photos"],
+  "فوتوز": ["Photos"],
+  "photos": ["Photos"],
+
+  "الكاميرا": ["Camera"],
+  "كاميرا": ["Camera"],
+  "camera": ["Camera"],
+
+  "جيت هب": ["GitHub Desktop", "GitHub"],
+  "جيتهااب": ["GitHub Desktop", "GitHub"],
+  "جيت هاب": ["GitHub Desktop", "GitHub"],
+  "غيت هب": ["GitHub Desktop", "GitHub"],
+  "github": ["GitHub Desktop", "GitHub"],
+  "git hub": ["GitHub Desktop", "GitHub"],
+
+  "كلود": ["Claude"],
+  "كلاود": ["Claude"],
+  "كلوود": ["Claude"],
+  "claude": ["Claude"],
+  "clod": ["Claude"],
+
+  "شات جي بي تي": ["ChatGPT"],
+  "تشات جي بي تي": ["ChatGPT"],
+  "جي بي تي": ["ChatGPT"],
+  "شاتبوت": ["ChatGPT"],
+  "chatgpt": ["ChatGPT"],
+  "chat gpt": ["ChatGPT"],
+  "gpt": ["ChatGPT"],
+
+  "جيميناي": ["Gemini"],
+  "جيميني": ["Gemini"],
+  "جميني": ["Gemini"],
+  "gemini": ["Gemini"],
+
+  "نوشن": ["Notion"],
+  "نووشن": ["Notion"],
+  "notion": ["Notion"],
+
+  "يوتيوب": ["YouTube"],
+  "يوتوب": ["YouTube"],
+  "اليوتيوب": ["YouTube"],
+  "youtube": ["YouTube"],
+  "yt": ["YouTube"],
+
+  "انستجرام": ["Instagram"],
+  "انستغرام": ["Instagram"],
+  "انستا": ["Instagram"],
+  "انستقرام": ["Instagram"],
+  "instagram": ["Instagram"],
+  "insta": ["Instagram"],
+
+  "فيسبوك": ["Facebook"],
+  "فيس بوك": ["Facebook"],
+  "الفيسبوك": ["Facebook"],
+  "الفيس": ["Facebook"],
+  "facebook": ["Facebook"],
+  "fb": ["Facebook"],
+
+  "ماسنجر": ["Messenger"],
+  "مسنجر": ["Messenger"],
+  "messenger": ["Messenger"],
+
+  "تيك توك": ["TikTok"],
+  "تيكتوك": ["TikTok"],
+  "تيك تووك": ["TikTok"],
+  "tiktok": ["TikTok"],
+
+  "تويتر": ["X", "Twitter"],
+  "اكس": ["X", "Twitter"],
+  "twitter": ["X", "Twitter"],
+  "x": ["X", "Twitter"],
+
+  "لينكد ان": ["LinkedIn"],
+  "لينكدان": ["LinkedIn"],
+  "linkedin": ["LinkedIn"],
+
+  "كانفا": ["Canva"],
+  "كانڤا": ["Canva"],
+  "canva": ["Canva"],
+
+  "جيميل": ["Gmail"],
+  "جي ميل": ["Gmail"],
+  "gmail": ["Gmail"],
+
+  "جوجل درايف": ["Google Drive"],
+  "درايف": ["Google Drive"],
+  "google drive": ["Google Drive"],
+
+  "خرائط جوجل": ["Google Maps"],
+  "جوجل مابس": ["Google Maps"],
+  "google maps": ["Google Maps"],
+  "maps": ["Google Maps"],
+
+  "الترجمه": ["Google Translate"],
+  "ترجمه جوجل": ["Google Translate"],
+  "translate": ["Google Translate"],
+
+  "جوجل": ["Google"],
+  "google": ["Google"],
+
+  "نتفليكس": ["Netflix"],
+  "نتفلكس": ["Netflix"],
+  "netflix": ["Netflix"],
+
+  "تويتش": ["Twitch"],
+  "توتش": ["Twitch"],
+  "twitch": ["Twitch"],
+
+  "ريديت": ["Reddit"],
+  "ريدت": ["Reddit"],
+  "reddit": ["Reddit"],
+
+  "فيرسل": ["Vercel"],
+  "vercel": ["Vercel"],
+
+  "كلاودفلير": ["Cloudflare"],
+  "cloudflare": ["Cloudflare"],
+
+  "سوبابيز": ["Supabase"],
+  "supabase": ["Supabase"],
+
+  "فايربيز": ["Firebase"],
+  "firebase": ["Firebase"],
+
+  "لينير": ["Linear"],
+  "linear": ["Linear"],
+
+  "تريلو": ["Trello"],
+  "trello": ["Trello"],
+
+  "جيرا": ["Jira"],
+  "jira": ["Jira"],
+
+  "بيربليكسيتي": ["Perplexity"],
+  "perplexity": ["Perplexity"],
+
+  "ديب سيك": ["DeepSeek"],
+  "deepseek": ["DeepSeek"],
+
+  "اوبن راوتر": ["OpenRouter"],
+  "openrouter": ["OpenRouter"],
+  "ريل واي": ["Railway"],
+  "ريلوى": ["Railway"],
+  "railway": ["Railway"],
+  "جوجل كونسول": ["Google Search Console"],
+  "جوجل سيرش كونسول": ["Google Search Console"],
+  "google console": ["Google Search Console"],
+  "google search console": ["Google Search Console"],
+
+  "ستاك اوفرفلو": ["Stack Overflow"],
+  "stackoverflow": ["Stack Overflow"],
+
+  "في ال سي": ["VLC media player", "VLC"],
+  "vlc": ["VLC media player", "VLC"],
+
+  "وينرار": ["WinRAR"],
+  "winrar": ["WinRAR"],
+
+  "سفن زيب": ["7-Zip"],
+  "7zip": ["7-Zip"],
+
+  "جيت": ["Git Bash", "Git"],
+  "جيت باش": ["Git Bash", "Git"],
+  "git": ["Git Bash", "Git"],
+  "git bash": ["Git Bash", "Git"],
+
+  "بايثون": ["Python"],
+  "python": ["Python"],
+
+  "نود": ["Node.js", "node"],
+  "node": ["Node.js", "node"],
+
+  "بلندر": ["Blender"],
+  "blender": ["Blender"],
+
+  "يونيتي": ["Unity Hub", "Unity"],
+  "unity": ["Unity Hub", "Unity"],
+
+  "جودو": ["Godot"],
+  "godot": ["Godot"],
+
+  "اني ديسك": ["AnyDesk"],
+  "anydesk": ["AnyDesk"],
+
+  "تيم فيور": ["TeamViewer"],
+  "teamviewer": ["TeamViewer"],
+
+  "فايبر": ["Viber"],
+  "viber": ["Viber"],
+
+  "سيجنال": ["Signal"],
+  "signal": ["Signal"],
+
+  "سكايب": ["Skype"],
+  "skype": ["Skype"],
+
+  "ون درايف": ["OneDrive"],
+  "onedrive": ["OneDrive"],
+
+  "دروب بوكس": ["Dropbox"],
+  "dropbox": ["Dropbox"],
+
+  "امازون": ["Amazon"],
+  "amazon": ["Amazon"],
+
+  "كورسيرا": ["Coursera"],
+  "coursera": ["Coursera"],
+
+  "يوديمي": ["Udemy"],
+  "udemy": ["Udemy"],
+
+  "ايبيك جيمز": ["Epic Games Launcher", "Epic Games"],
+  "epic games": ["Epic Games Launcher", "Epic Games"],
+
+  "روبلوكس": ["Roblox"],
+  "roblox": ["Roblox"],
+
+  "ماينكرافت": ["Minecraft Launcher", "Minecraft"],
+  "minecraft": ["Minecraft Launcher", "Minecraft"],
+
+  "بي دي اف": ["Adobe Acrobat", "Microsoft Edge"],
+  "اكروبات": ["Adobe Acrobat"],
+  "acrobat": ["Adobe Acrobat"],
+
+  "كاب كات": ["CapCut"],
+  "كابكات": ["CapCut"],
+  "capcut": ["CapCut"],
+
+  "دافينشي": ["DaVinci Resolve"],
+  "davinci": ["DaVinci Resolve"],
+
+  "اوداسيتي": ["Audacity"],
+  "audacity": ["Audacity"],
+
+  "جي ام بي": ["GIMP"],
+  "gimp": ["GIMP"],
+
+  "انك سكيب": ["Inkscape"],
+  "inkscape": ["Inkscape"],
+
+  "انتيليج": ["IntelliJ IDEA"],
+  "intellij": ["IntelliJ IDEA"],
+
+  "بايتشارم": ["PyCharm"],
+  "pycharm": ["PyCharm"],
+
+  "ويب ستورم": ["WebStorm"],
+  "webstorm": ["WebStorm"],
+
+  "انسمونيا": ["Insomnia"],
+  "insomnia": ["Insomnia"],
+
+  "دي بيفر": ["DBeaver"],
+  "dbeaver": ["DBeaver"],
+
+  "وورك بنش": ["MySQL Workbench"],
+  "workbench": ["MySQL Workbench"],
+
+  "مونجو": ["MongoDB Compass"],
+  "compass": ["MongoDB Compass"],
+
+  "اوبن في بي ان": ["OpenVPN"],
+  "openvpn": ["OpenVPN"],
+
+  "واير شيرك": ["Wireshark"],
+  "wireshark": ["Wireshark"],
+
+  "في ام وير": ["VMware Workstation", "VMware"],
+  "vmware": ["VMware Workstation", "VMware"],
+
+  "فيرتشوال بوكس": ["Oracle VM VirtualBox", "VirtualBox"],
+  "virtualbox": ["Oracle VM VirtualBox", "VirtualBox"],
+
+  "اكس كود": ["Xcode"],
+  "ديفلوبمنت تولز": ["Windows Terminal"],
+  "اداره الاجهزه": ["Device Manager"],
+  "ديفايس مانجر": ["Device Manager"],
+  "معلومات النظام": ["System Information"],
+  "الاله": ["Calculator"],
+  "حاسبه ويندوز": ["Calculator"],
+  "ويندوز ديفندر": ["Windows Security"],
+  "الحمايه": ["Windows Security"],
+  "ريجستري": ["Registry Editor"],
+  "regedit": ["Registry Editor"]
+}

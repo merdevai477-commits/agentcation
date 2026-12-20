@@ -1,0 +1,101 @@
+import path from 'node:path';
+import type { GatewayPlanTask } from './adapters';
+
+export const CLIENT_ALLOWED_TOOLS = new Set<string>([
+  'open_app',
+  'focus_app',
+  'open_url',
+  'find_project',
+  'open_cursor',
+  'launch_emulator',
+  'run_project_script',
+  'ask_in_app',
+  'type_text',
+  'press_keys',
+  'describe_screen',
+]);
+
+export function isPathInsideAllowedDirs(
+  candidatePath: string,
+  allowedDirs: readonly string[],
+): boolean {
+  if (allowedDirs.length === 0) return true;
+  const resolved = path.resolve(candidatePath).toLowerCase();
+  return allowedDirs.some((dir) => {
+    const base = path.resolve(dir).toLowerCase();
+    return resolved === base || resolved.startsWith(base + path.sep);
+  });
+}
+
+export function validateGatewayPlan(
+  plan: unknown,
+  allowedProjectDirs: readonly string[] = [],
+): { ok: true; notACommand?: true; tasks: GatewayPlanTask[] } | { ok: false; reason: string } {
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) {
+    return { ok: false, reason: 'Plan must be an object' };
+  }
+
+  const obj = plan as Record<string, unknown>;
+  if (obj.notACommand === true) {
+    return { ok: true, notACommand: true, tasks: [] };
+  }
+
+  if (!Array.isArray(obj.tasks) || obj.tasks.length === 0 || obj.tasks.length > 8) {
+    return { ok: false, reason: 'Plan tasks must be a non-empty array (max 8)' };
+  }
+
+  const validated: GatewayPlanTask[] = [];
+  for (const rawTask of obj.tasks) {
+    if (!rawTask || typeof rawTask !== 'object' || Array.isArray(rawTask)) {
+      return { ok: false, reason: 'Invalid task entry' };
+    }
+    const t = rawTask as Record<string, unknown>;
+    if (typeof t.id !== 'string' || !t.id.trim()) {
+      return { ok: false, reason: 'Task id missing' };
+    }
+    if (typeof t.tool !== 'string' || !CLIENT_ALLOWED_TOOLS.has(t.tool)) {
+      return { ok: false, reason: `Disallowed tool: ${String(t.tool)}` };
+    }
+    if (!t.args || typeof t.args !== 'object' || Array.isArray(t.args)) {
+      return { ok: false, reason: 'Task args must be an object' };
+    }
+    const args = t.args as Record<string, unknown>;
+
+    if (t.tool === 'open_url') {
+      if (typeof args.url !== 'string' || !args.url.startsWith('https://')) {
+        return { ok: false, reason: 'open_url only allows https:// URLs' };
+      }
+    }
+    if (t.tool === 'open_app' || t.tool === 'focus_app') {
+      if (typeof args.query !== 'string' || !args.query.trim()) {
+        return { ok: false, reason: `${t.tool} requires query` };
+      }
+    }
+    if (
+      (t.tool === 'open_cursor' || t.tool === 'run_project_script') &&
+      typeof args.project === 'string' &&
+      (args.project.includes('\\') || args.project.includes('/'))
+    ) {
+      if (!isPathInsideAllowedDirs(args.project, allowedProjectDirs)) {
+        return { ok: false, reason: 'Project path is outside allowedProjectDirs' };
+      }
+    }
+
+    validated.push({
+      id: t.id,
+      tool: t.tool,
+      args,
+      dependsOn: Array.isArray(t.dependsOn)
+        ? t.dependsOn.filter((d): d is string => typeof d === 'string')
+        : undefined,
+      successCheck: typeof t.successCheck === 'string' ? t.successCheck : undefined,
+      timeoutMs: typeof t.timeoutMs === 'number' ? t.timeoutMs : undefined,
+      onFail:
+        t.onFail === 'stop' || t.onFail === 'continue' || t.onFail === 'retry'
+          ? t.onFail
+          : undefined,
+    });
+  }
+
+  return { ok: true, tasks: validated };
+}

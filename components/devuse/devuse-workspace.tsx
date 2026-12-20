@@ -1,8 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Bot, PanelLeft, RotateCcw } from 'lucide-react'
 import type { Lang } from '@/lib/copy'
+import {
+  DEVUSE_SUPPORTED_API_VERSION,
+  getDesktop,
+  type DevuseDesktopBridge,
+  type DevuseEngineEvent,
+} from '@/lib/desktop-bridge'
 import { cn } from '@/lib/utils'
 import { DevuseComposer } from './devuse-composer'
 import { DevuseMessageList } from './devuse-message-list'
@@ -11,6 +17,7 @@ import {
   DEVUSE_MODES,
   devuseCopy,
   type DevuseModeId,
+  type DevuseRunState,
   type DevuseThread,
   type DevuseVariant,
 } from './types'
@@ -31,6 +38,54 @@ function createThread(lang: Lang, index: number, mode: DevuseModeId = 'assistant
   }
 }
 
+function applyEngineEvent(rs: DevuseRunState, ev: DevuseEngineEvent): DevuseRunState {
+  switch (ev.type) {
+    case 'arming':
+      return { ...rs, armingRemainingMs: ev.remainingMs }
+    case 'plan':
+      return { ...rs, armingRemainingMs: 0, plan: ev.tasks }
+    case 'step_started':
+    case 'step_progress':
+    case 'step_done':
+    case 'step_failed': {
+      const nextStatus =
+        ev.type === 'step_done' ? 'done' : ev.type === 'step_failed' ? 'failed' : 'running'
+      const existingIdx = rs.steps.findIndex(
+        (s) => s.taskId === ev.taskId && s.stepIndex === ev.stepIndex,
+      )
+      const nextStep = {
+        taskId: ev.taskId,
+        label: ev.label,
+        stepIndex: ev.stepIndex,
+        totalSteps: ev.totalSteps,
+        status: nextStatus as 'running' | 'done' | 'failed',
+        elapsedMs: ev.elapsedMs,
+        strategy: ev.strategy,
+        outcome: ev.outcome,
+      }
+      const nextSteps = [...rs.steps]
+      if (existingIdx >= 0) nextSteps[existingIdx] = nextStep
+      else nextSteps.push(nextStep)
+      return { ...rs, armingRemainingMs: 0, steps: nextSteps }
+    }
+    case 'question':
+      return { ...rs, question: { text: ev.text, options: ev.options } }
+    case 'needs_confirmation':
+      return { ...rs, confirmation: { action: ev.action, risk: ev.risk } }
+    case 'describe_result':
+      return {
+        ...rs,
+        describeResult: { text: ev.text, thumbnailDataUrl: ev.thumbnailDataUrl },
+      }
+    case 'result':
+      return {
+        ...rs,
+        armingRemainingMs: 0,
+        result: { ok: ev.ok, summary: ev.summary },
+      }
+  }
+}
+
 export function DevuseWorkspace({
   lang,
   variant,
@@ -45,6 +100,43 @@ export function DevuseWorkspace({
   const [activeThreadId, setActiveThreadId] = useState<string>(() => threads[0].id)
   const [draft, setDraft] = useState('')
   const [mobileThreadsOpen, setMobileThreadsOpen] = useState(false)
+  const [runningCommandId, setRunningCommandId] = useState<string | null>(null)
+  const [desktopDevuse, setDesktopDevuse] = useState<DevuseDesktopBridge | undefined>(undefined)
+
+  useEffect(() => {
+    const devuse = getDesktop()?.devuse
+    setDesktopDevuse(devuse)
+    if (!devuse?.isAvailable || devuse.apiVersion !== DEVUSE_SUPPORTED_API_VERSION) return
+
+    setThreads((prev) =>
+      prev.length === 1 && prev[0]!.messages.length === 0 && prev[0]!.mode === 'assistant'
+        ? [{ ...prev[0]!, mode: 'computer' }]
+        : prev,
+    )
+
+    return devuse.onEvent((ev) => {
+      setThreads((prev) =>
+        prev.map((thread) => ({
+          ...thread,
+          messages: thread.messages.map((m) =>
+            m.runState?.commandId === ev.id
+              ? { ...m, runState: applyEngineEvent(m.runState, ev) }
+              : m,
+          ),
+        })),
+      )
+      if (ev.type === 'result') {
+        setRunningCommandId((curr) => (curr === ev.id ? null : curr))
+      }
+    })
+  }, [])
+
+  const isComputerAvailable = Boolean(
+    desktopDevuse?.isAvailable && desktopDevuse.apiVersion === DEVUSE_SUPPORTED_API_VERSION,
+  )
+  const computerUnavailableReason = desktopDevuse?.isAvailable
+    ? copy.unsupportedApiError
+    : copy.desktopOnlyError
 
   const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0]
 
@@ -84,7 +176,7 @@ export function DevuseWorkspace({
     )
   }
 
-  function submitText(text: string) {
+  async function submitUserText(text: string) {
     const trimmed = text.trim()
     if (!trimmed) return
 
@@ -95,6 +187,68 @@ export function DevuseWorkspace({
       content: trimmed,
       createdAt: stamp,
     }
+
+    if (activeThread.mode === 'computer') {
+      if (!isComputerAvailable || !desktopDevuse || runningCommandId) return
+      const commandId = `cmd-${Date.now()}`
+      const assistantMsg = {
+        id: `a-${Date.now() + 1}`,
+        role: 'assistant' as const,
+        content: '',
+        createdAt: stamp,
+        runState: {
+          commandId,
+          steps: [],
+        },
+      }
+      setThreads((prev) =>
+        prev.map((t) => {
+          if (t.id !== activeThread.id) return t
+          const nextTitle =
+            t.messages.length === 0
+              ? trimmed.length > 32
+                ? `${trimmed.slice(0, 32)}…`
+                : trimmed
+              : t.title
+          return {
+            ...t,
+            title: nextTitle,
+            updatedAt: stamp,
+            messages: [...t.messages, userMsg, assistantMsg],
+          }
+        }),
+      )
+      setDraft('')
+      setRunningCommandId(commandId)
+      try {
+        await desktopDevuse.submit({
+          id: commandId,
+          sessionId: activeThread.id,
+          text: trimmed,
+        })
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        setRunningCommandId(null)
+        setThreads((prev) =>
+          prev.map((t) => ({
+            ...t,
+            messages: t.messages.map((m) =>
+              m.runState?.commandId === commandId
+                ? {
+                    ...m,
+                    runState: {
+                      ...m.runState,
+                      result: { ok: false, summary: msg },
+                    },
+                  }
+                : m,
+            ),
+          })),
+        )
+      }
+      return
+    }
+
     const placeholderMsg = {
       id: `a-${Date.now() + 1}`,
       role: 'assistant' as const,
@@ -178,11 +332,12 @@ export function DevuseWorkspace({
                       : 'border-sky-400/30 bg-sky-500/10 text-sky-200',
                   )}
                 >
-                  {copy.uiReadyBadge}
+                  {activeThread.mode === 'computer' ? copy.computerActiveBadge : copy.uiReadyBadge}
                 </span>
               </div>
               <p className="truncate text-[11px] text-slate-400">
-                {DEVUSE_MODES[activeThread.mode][lang].hint} · {copy.noBackendNotice}
+                {DEVUSE_MODES[activeThread.mode][lang].hint} ·{' '}
+                {activeThread.mode === 'computer' ? copy.computerNotice : copy.noBackendNotice}
               </p>
             </div>
           </div>
@@ -202,8 +357,48 @@ export function DevuseWorkspace({
         <DevuseMessageList
           lang={lang}
           variant={variant}
+          mode={activeThread.mode}
           messages={activeThread.messages}
-          onPickPrompt={(prompt) => submitText(prompt)}
+          onPickPrompt={(prompt) => void submitUserText(prompt)}
+          onCancelCommand={(id) => void desktopDevuse?.stop(id)}
+          onAnswerQuestion={(id, value) => {
+            setThreads((prev) =>
+              prev.map((t) => ({
+                ...t,
+                messages: t.messages.map((m) =>
+                  m.runState?.commandId === id && m.runState.question
+                    ? {
+                        ...m,
+                        runState: {
+                          ...m.runState,
+                          question: { ...m.runState.question, answered: value },
+                        },
+                      }
+                    : m,
+                ),
+              })),
+            )
+            void desktopDevuse?.answer(id, value)
+          }}
+          onConfirmAction={(id, approved) => {
+            setThreads((prev) =>
+              prev.map((t) => ({
+                ...t,
+                messages: t.messages.map((m) =>
+                  m.runState?.commandId === id && m.runState.confirmation
+                    ? {
+                        ...m,
+                        runState: {
+                          ...m.runState,
+                          confirmation: { ...m.runState.confirmation, decision: approved },
+                        },
+                      }
+                    : m,
+                ),
+              })),
+            )
+            void desktopDevuse?.confirm(id, approved)
+          }}
         />
 
         <DevuseComposer
@@ -211,9 +406,14 @@ export function DevuseWorkspace({
           variant={variant}
           draft={draft}
           mode={activeThread.mode}
+          isComputerAvailable={isComputerAvailable}
+          computerUnavailableReason={computerUnavailableReason}
+          isRunningCommand={runningCommandId !== null}
           onDraftChange={setDraft}
           onModeChange={handleModeChange}
-          onSend={() => submitText(draft)}
+          onSend={() => void submitUserText(draft)}
+          onStop={() => void desktopDevuse?.stop(runningCommandId ?? undefined)}
+          onDescribeScreen={() => void submitUserText(copy.describeScreenPrompt)}
         />
       </div>
     </section>

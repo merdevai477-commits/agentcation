@@ -1,0 +1,188 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  handleBrainPlan,
+  resetBrainStateForTest,
+  type BrainDeps,
+  type BrainMetadataLog,
+} from './devuse-brain'
+import { SlidingWindowLimiter } from './rate-limit'
+
+function makeDeps(overrides: Partial<BrainDeps> = {}): {
+  deps: BrainDeps
+  logs: BrainMetadataLog[]
+  warnings: string[]
+} {
+  const logs: BrainMetadataLog[] = []
+  const warnings: string[] = []
+  const deps: BrainDeps = {
+    callProvider: async () => ({
+      rawText: JSON.stringify({
+        tasks: [{ id: 't1', tool: 'open_app', args: { query: 'cursor' } }],
+      }),
+      promptTokens: 120,
+      completionTokens: 40,
+    }),
+    logMetadata: (entry) => logs.push(entry),
+    logWarning: (msg) => warnings.push(msg),
+    env: {
+      DEVUSE_ENABLED: 'true',
+      DEVUSE_BRAIN_PROVIDER: 'openrouter',
+      DEVUSE_BRAIN_MODEL: 'openai/gpt-4o-mini',
+      DEVUSE_BRAIN_API_KEY: 'test-key-never-logged',
+      DEVUSE_MAX_OUTPUT_TOKENS: '800',
+      DEVUSE_DAILY_SPEND_CAP: '5',
+    },
+    now: () => Date.UTC(2026, 11, 20, 12, 0, 0),
+    ...overrides,
+  }
+  return { deps, logs, warnings }
+}
+
+test('rejects unauthenticated requests', async () => {
+  resetBrainStateForTest()
+  const { deps } = makeDeps()
+  const res = await handleBrainPlan(
+    { userId: null, rawBody: { taskType: 'plan', text: 'open notepad', clientVersion: '0.1.1' } },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(res.status, 401)
+  assert.equal(res.body.error, 'unauthenticated')
+})
+
+test('rejects when DEVUSE_ENABLED=false kill switch is active', async () => {
+  resetBrainStateForTest()
+  const { deps } = makeDeps()
+  deps.env.DEVUSE_ENABLED = 'false'
+  const res = await handleBrainPlan(
+    { userId: 'u1', rawBody: { taskType: 'plan', text: 'open notepad', clientVersion: '0.1.1' } },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(res.status, 503)
+  assert.equal(res.body.error, 'disabled')
+})
+
+test('rejects images, oversized text, and client-supplied model/systemPrompt', async () => {
+  resetBrainStateForTest()
+  const { deps } = makeDeps()
+
+  const imgRes = await handleBrainPlan(
+    {
+      userId: 'u1',
+      rawBody: { taskType: 'plan', text: 'data:image/png;base64,AAA', clientVersion: '0.1.1' },
+    },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(imgRes.status, 400)
+
+  const extraFieldRes = await handleBrainPlan(
+    {
+      userId: 'u1',
+      rawBody: {
+        taskType: 'plan',
+        text: 'open notepad',
+        clientVersion: '0.1.1',
+        model: 'evil/model',
+      },
+    },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(extraFieldRes.status, 400)
+})
+
+test('enforces tool allowlist and retries once on invalid model output', async () => {
+  resetBrainStateForTest()
+  let calls = 0
+  const { deps } = makeDeps({
+    callProvider: async () => {
+      calls++
+      if (calls === 1) {
+        return {
+          rawText: JSON.stringify({
+            tasks: [{ id: 't1', tool: 'rm_rf_everything', args: {} }],
+          }),
+          promptTokens: 50,
+          completionTokens: 20,
+        }
+      }
+      return {
+        rawText: JSON.stringify({
+          tasks: [{ id: 't1', tool: 'open_url', args: { url: 'http://insecure.local' } }],
+        }),
+        promptTokens: 50,
+        completionTokens: 20,
+      }
+    },
+  })
+
+  const res = await handleBrainPlan(
+    { userId: 'u1', rawBody: { taskType: 'plan', text: 'do something', clientVersion: '0.1.1' } },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(calls, 2)
+  assert.equal(res.status, 502)
+  assert.equal(res.body.error, 'invalid_plan')
+})
+
+test('enforces per-user rate limit and global daily spend cap', async () => {
+  resetBrainStateForTest()
+  const { deps } = makeDeps()
+  const limiter = new SlidingWindowLimiter(1, 60_000)
+
+  const r1 = await handleBrainPlan(
+    { userId: 'u1', rawBody: { taskType: 'plan', text: 'open cursor', clientVersion: '0.1.1' } },
+    deps,
+    limiter,
+  )
+  assert.equal(r1.status, 200)
+
+  const r2 = await handleBrainPlan(
+    { userId: 'u1', rawBody: { taskType: 'plan', text: 'open cursor', clientVersion: '0.1.1' } },
+    deps,
+    limiter,
+  )
+  assert.equal(r2.status, 429)
+  assert.equal(r2.body.error, 'rate_limited')
+
+  deps.env.DEVUSE_DAILY_SPEND_CAP = '0.0001'
+  const r3 = await handleBrainPlan(
+    { userId: 'u2', rawBody: { taskType: 'plan', text: 'open cursor', clientVersion: '0.1.1' } },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(r3.status, 429)
+  assert.equal(r3.body.error, 'spend_cap_reached')
+})
+
+test('content-blind sentinel test: never logs command text or model response body', async () => {
+  resetBrainStateForTest()
+  const sentinel = 'SENTINEL_SECRET_COMMAND_XYZ_98765'
+  const { deps, logs, warnings } = makeDeps({
+    callProvider: async () => ({
+      rawText: JSON.stringify({
+        tasks: [{ id: 't1', tool: 'type_text', args: { text: sentinel } }],
+      }),
+      promptTokens: 100,
+      completionTokens: 25,
+    }),
+  })
+
+  const res = await handleBrainPlan(
+    { userId: 'u-sentinel', rawBody: { taskType: 'plan', text: sentinel, clientVersion: '0.1.1' } },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(res.status, 200)
+
+  const serializedLogs = JSON.stringify({ logs, warnings })
+  assert.equal(serializedLogs.includes(sentinel), false)
+  assert.equal(serializedLogs.includes('test-key-never-logged'), false)
+  assert.equal(logs.length, 1)
+  assert.equal(logs[0]?.userId, 'u-sentinel')
+  assert.equal(logs[0]?.promptTokens, 100)
+})

@@ -1,0 +1,23 @@
+{
+  "name": "@devuse/engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared Devuse computer-use command pipeline engine",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@computer-use/nut-js": "^4.2.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.8",
+    "typescript": "^5.7.2"
+  }
+}
