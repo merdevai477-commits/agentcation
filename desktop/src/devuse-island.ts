@@ -14,6 +14,7 @@ export interface IslandState {
 
 export class DevuseIsland implements VisibilityUiBridge {
   private win: BrowserWindow | null = null
+  private waterFlowWin: BrowserWindow | null = null
   private hideTimer: ReturnType<typeof setTimeout> | null = null
   private visible = false
   private currentState: IslandState = {
@@ -34,14 +35,55 @@ export class DevuseIsland implements VisibilityUiBridge {
     })
   }
 
+  private ensureWaterFlowWindow(): BrowserWindow {
+    if (this.waterFlowWin && !this.waterFlowWin.isDestroyed()) return this.waterFlowWin
+
+    const { x, y, width, height } = screen.getPrimaryDisplay().bounds
+    const overlay = new BrowserWindow({
+      width,
+      height,
+      x,
+      y,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      movable: false,
+      minimizable: false,
+      maximizable: false,
+      skipTaskbar: true,
+      focusable: false,
+      hasShadow: false,
+      thickFrame: false,
+      show: false,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webviewTag: false,
+      },
+    })
+
+    overlay.setFocusable(false)
+    overlay.setContentProtection(true)
+    overlay.setIgnoreMouseEvents(true)
+    overlay.setAlwaysOnTop(true, 'screen-saver')
+    void overlay.loadFile(path.join(__dirname, '..', 'renderer', 'water-flow.html'))
+    overlay.on('closed', () => {
+      if (this.waterFlowWin === overlay) this.waterFlowWin = null
+    })
+
+    this.waterFlowWin = overlay
+    return overlay
+  }
+
   private ensureWindow(): BrowserWindow {
     if (this.win && !this.win.isDestroyed()) return this.win
 
     const primary = screen.getPrimaryDisplay().workArea
-    const width = 460
-    const height = 132
+    const width = 490
+    const height = 148
     const x = Math.round(primary.x + (primary.width - width) / 2)
-    const y = Math.round(primary.y + primary.height - height - 12)
+    const y = Math.round(primary.y + primary.height - height - 10)
 
     const win = new BrowserWindow({
       width,
@@ -95,6 +137,12 @@ export class DevuseIsland implements VisibilityUiBridge {
       clearTimeout(this.hideTimer)
       this.hideTimer = null
     }
+    const halo = this.ensureWaterFlowWindow()
+    if (!halo.isVisible()) {
+      halo.showInactive()
+    }
+    halo.setAlwaysOnTop(true, 'screen-saver')
+
     const win = this.ensureWindow()
     if (!win.isVisible()) {
       win.showInactive()
@@ -108,6 +156,9 @@ export class DevuseIsland implements VisibilityUiBridge {
       clearTimeout(this.hideTimer)
       this.hideTimer = null
     }
+    if (this.waterFlowWin && !this.waterFlowWin.isDestroyed()) {
+      this.waterFlowWin.hide()
+    }
     if (this.win && !this.win.isDestroyed()) {
       this.win.hide()
     }
@@ -119,6 +170,10 @@ export class DevuseIsland implements VisibilityUiBridge {
       clearTimeout(this.hideTimer)
       this.hideTimer = null
     }
+    if (this.waterFlowWin && !this.waterFlowWin.isDestroyed()) {
+      this.waterFlowWin.destroy()
+    }
+    this.waterFlowWin = null
     if (this.win && !this.win.isDestroyed()) {
       this.win.destroy()
     }

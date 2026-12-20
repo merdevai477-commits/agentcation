@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
-  <title>Devuse Island</title>
+  <title>Devuse Liquid Glass Island</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -15,28 +15,100 @@
       color: #f8fafc;
       user-select: none;
     }
-    .wrap {
+    .devuse-island-wrap {
+      width: 100vw;
+      height: 100vh;
       display: flex;
       align-items: flex-end;
       justify-content: center;
-      width: 100%;
-      height: 100%;
-      padding: 8px;
+      padding: 8px 12px 10px;
+      background: transparent;
     }
-    .island {
+    .devuse-island {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
       width: 100%;
-      max-width: 440px;
-      border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(10, 12, 18, 0.92);
-      backdrop-filter: blur(18px);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      max-width: 460px;
+      min-height: 60px;
+      border-radius: 999px;
+      background: rgba(8, 12, 24, 0.42);
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.48),
+        0 0 0 1px rgba(255, 255, 255, 0.18),
+        0 0 26px rgba(34, 211, 238, 0.2);
       padding: 10px 14px;
       display: flex;
       flex-direction: column;
+      justify-content: center;
       gap: 8px;
+      transition: border-radius 200ms ease, box-shadow 200ms ease;
+    }
+    .devuse-island.is-expanded {
+      border-radius: 22px;
+    }
+    .devuse-island.tone-arming {
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.48),
+        0 0 0 1px rgba(251, 191, 36, 0.28),
+        0 0 26px rgba(245, 158, 11, 0.22);
+    }
+    .devuse-island.tone-error {
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.48),
+        0 0 0 1px rgba(251, 113, 133, 0.3),
+        0 0 26px rgba(244, 63, 94, 0.22);
+    }
+    .devuse-island__frost,
+    .devuse-island__tint,
+    .devuse-island__caustic,
+    .devuse-island__rim {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .devuse-island__frost {
+      z-index: 0;
+      background: rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(26px) saturate(180%) brightness(1.08);
+      -webkit-backdrop-filter: blur(26px) saturate(180%) brightness(1.08);
+    }
+    .devuse-island__tint {
+      z-index: 1;
+      background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.16) 0%,
+        rgba(255, 255, 255, 0.03) 35%,
+        rgba(56, 189, 248, 0.1) 65%,
+        rgba(124, 92, 255, 0.09) 100%
+      );
+      mix-blend-mode: soft-light;
+    }
+    .devuse-island__caustic {
+      z-index: 2;
+      background:
+        radial-gradient(ellipse 70% 60% at 18% 0%, rgba(255, 255, 255, 0.22), transparent 55%),
+        radial-gradient(ellipse 45% 50% at 85% 100%, rgba(34, 211, 238, 0.24), transparent 60%);
+      animation: devuse-caustic 7s ease-in-out infinite;
+    }
+    .devuse-island__rim {
+      z-index: 3;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.35),
+        inset 0 -1px 0 rgba(34, 211, 238, 0.18);
+    }
+    @keyframes devuse-caustic {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+    @keyframes devuse-pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.28); opacity: 0.65; }
     }
     .row {
+      position: relative;
+      z-index: 10;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -45,33 +117,55 @@
     .left {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
       min-width: 0;
       flex: 1;
     }
-    .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 999px;
-      background: #10b981;
+    .logo {
+      width: 32px;
+      height: 32px;
       flex-shrink: 0;
-      box-shadow: 0 0 10px rgba(16, 185, 129, 0.7);
+      filter: drop-shadow(0 0 10px rgba(76, 141, 255, 0.45));
     }
-    .dot.arming { background: #f59e0b; box-shadow: 0 0 10px rgba(245, 158, 11, 0.7); }
-    .dot.error { background: #f43f5e; box-shadow: 0 0 10px rgba(244, 63, 94, 0.7); }
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .devuse-pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #22d3ee;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.9);
+      animation: devuse-pulse 1.5s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    .devuse-pulse-dot.arming {
+      background: #fbbf24;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.9);
+    }
+    .devuse-pulse-dot.error {
+      background: #fb7185;
+      box-shadow: 0 0 10px rgba(251, 113, 133, 0.9);
+      animation: none;
+    }
     .title {
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 600;
+      color: #f8fafc;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .sub {
       font-size: 11px;
-      color: #94a3b8;
+      color: rgba(226, 232, 240, 0.78);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      margin-top: 1px;
     }
     .actions {
       display: flex;
@@ -80,42 +174,68 @@
       flex-shrink: 0;
     }
     button {
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(12px);
       color: #f8fafc;
       font-size: 11px;
       font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
       cursor: pointer;
+      transition: background 150ms ease, transform 120ms ease;
     }
-    button:hover { background: rgba(255, 255, 255, 0.16); }
+    button:hover { background: rgba(255, 255, 255, 0.18); }
+    button:active { transform: scale(0.96); }
     button.stop {
-      border-color: rgba(244, 63, 94, 0.45);
-      background: rgba(244, 63, 94, 0.22);
-      color: #fecdd3;
+      border-color: rgba(251, 113, 133, 0.45);
+      background: rgba(244, 63, 94, 0.26);
+      color: #ffe4e6;
     }
-    button.stop:hover { background: rgba(244, 63, 94, 0.35); }
+    button.stop:hover { background: rgba(244, 63, 94, 0.4); }
     button.approve {
-      border-color: rgba(16, 185, 129, 0.45);
-      background: rgba(16, 185, 129, 0.22);
-      color: #a7f3d0;
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.25);
+      color: #d1fae5;
     }
     .options {
+      position: relative;
+      z-index: 10;
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+      padding-top: 2px;
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="island" id="card" dir="auto">
+  <div class="devuse-island-wrap">
+    <div class="devuse-island" id="card" dir="auto">
+      <div class="devuse-island__frost"></div>
+      <div class="devuse-island__tint"></div>
+      <div class="devuse-island__caustic"></div>
+      <div class="devuse-island__rim"></div>
+
       <div class="row">
         <div class="left">
-          <span class="dot" id="dot"></span>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" class="logo">
+            <defs>
+              <linearGradient id="devuse-island-node" x1="12" y1="2" x2="20" y2="10" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#4c8dff" />
+                <stop offset="1" stop-color="#7c5cff" />
+              </linearGradient>
+            </defs>
+            <rect width="32" height="32" rx="9" fill="#0b1222" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
+            <path d="M16 7 8 25M16 7l8 18M11.1 18h9.8" stroke="#e8ecf6" stroke-opacity="0.86" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="16" cy="7" r="3.6" fill="url(#devuse-island-node)" />
+            <circle cx="8" cy="25" r="2.6" fill="#e8ecf6" />
+            <circle cx="24" cy="25" r="2.6" fill="#e8ecf6" />
+          </svg>
           <div style="min-width: 0; flex: 1;">
-            <div class="title" id="title">Devuse</div>
+            <div class="title-row">
+              <span class="devuse-pulse-dot" id="dot"></span>
+              <div class="title" id="title">Devuse شغال</div>
+            </div>
             <div class="sub" id="sub">Ready</div>
           </div>
         </div>
@@ -125,6 +245,7 @@
     </div>
   </div>
   <script>
+    const cardEl = document.getElementById('card');
     const dot = document.getElementById('dot');
     const titleEl = document.getElementById('title');
     const subEl = document.getElementById('sub');
@@ -133,8 +254,13 @@
 
     function render(state) {
       if (!state) return;
-      dot.className = 'dot' + (state.tone === 'arming' ? ' arming' : state.tone === 'error' ? ' error' : '');
-      titleEl.textContent = state.title || 'Devuse';
+      const expanded = state.mode === 'question' || state.mode === 'confirm';
+      cardEl.className = 'devuse-island'
+        + (expanded ? ' is-expanded' : '')
+        + (state.tone === 'arming' ? ' tone-arming' : state.tone === 'error' ? ' tone-error' : '');
+      dot.className = 'devuse-pulse-dot'
+        + (state.tone === 'arming' ? ' arming' : state.tone === 'error' ? ' error' : '');
+      titleEl.textContent = state.title || 'Devuse شغال';
       subEl.textContent = state.subtitle || '';
       actionsEl.innerHTML = '';
       optionsEl.innerHTML = '';
@@ -143,23 +269,23 @@
       if (state.mode === 'arming' && state.commandId) {
         const btn = document.createElement('button');
         btn.className = 'stop';
-        btn.textContent = 'Cancel';
+        btn.textContent = 'إلغاء';
         btn.onclick = () => window.islandBridge.sendAction({ kind: 'cancel', id: state.commandId });
         actionsEl.appendChild(btn);
       } else if (state.mode === 'running') {
         const btn = document.createElement('button');
         btn.className = 'stop';
-        btn.textContent = 'Stop (Ctrl+Shift+X)';
+        btn.textContent = 'إيقاف';
         btn.onclick = () => window.islandBridge.sendAction({ kind: 'stop', id: state.commandId });
         actionsEl.appendChild(btn);
       } else if (state.mode === 'confirm' && state.commandId) {
         const yes = document.createElement('button');
         yes.className = 'approve';
-        yes.textContent = 'Approve';
+        yes.textContent = 'موافقة';
         yes.onclick = () => window.islandBridge.sendAction({ kind: 'confirm', id: state.commandId, approved: true });
         const no = document.createElement('button');
         no.className = 'stop';
-        no.textContent = 'Reject';
+        no.textContent = 'رفض';
         no.onclick = () => window.islandBridge.sendAction({ kind: 'confirm', id: state.commandId, approved: false });
         actionsEl.appendChild(yes);
         actionsEl.appendChild(no);
