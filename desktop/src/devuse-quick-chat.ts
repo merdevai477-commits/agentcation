@@ -7,7 +7,10 @@ export class DevuseQuickChat {
   private loaded = false
   private lastShownAt = 0
 
-  constructor(private readonly onSubmitCommand: (text: string) => void) {
+  constructor(
+    private readonly onSubmitCommand: (text: string) => void,
+    private readonly onOpenApp: () => void,
+  ) {
     ipcMain.on('quick-chat:submit', (event, raw: unknown) => {
       if (!this.win || this.win.isDestroyed()) return
       if (event.sender.id !== this.win.webContents.id) return
@@ -23,6 +26,13 @@ export class DevuseQuickChat {
       if (event.sender.id !== this.win.webContents.id) return
       this.hide()
     })
+
+    ipcMain.on('quick-chat:open-app', (event) => {
+      if (!this.win || this.win.isDestroyed()) return
+      if (event.sender.id !== this.win.webContents.id) return
+      this.hide()
+      this.onOpenApp()
+    })
   }
 
   warmup(): void {
@@ -33,10 +43,10 @@ export class DevuseQuickChat {
     if (this.win && !this.win.isDestroyed()) return this.win
 
     const primary = screen.getPrimaryDisplay().workArea
-    const width = 580
-    const height = 196
+    const width = 640
+    const height = 248
     const x = Math.round(primary.x + (primary.width - width) / 2)
-    const y = Math.round(primary.y + Math.max(80, Math.round(primary.height * 0.22)))
+    const y = Math.round(primary.y + Math.max(60, Math.round(primary.height * 0.2)))
 
     this.loaded = false
     const win = new BrowserWindow({
@@ -46,6 +56,7 @@ export class DevuseQuickChat {
       y,
       frame: false,
       transparent: true,
+      hasShadow: false,
       resizable: false,
       movable: true,
       minimizable: false,

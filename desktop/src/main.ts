@@ -83,13 +83,16 @@ function start() {
   createWindow()
   devuseHost = new DevuseHostService(() => mainWindow)
   devuseHost.registerIpc()
-  devuseQuickChat = new DevuseQuickChat((text) => {
-    devuseHost?.submitCommandDirect({
-      id: `qc-${Date.now()}`,
-      sessionId: 'quick-chat',
-      text,
-    })
-  })
+  devuseQuickChat = new DevuseQuickChat(
+    (text) => {
+      devuseHost?.submitCommandDirect({
+        id: `qc-${Date.now()}`,
+        sessionId: 'quick-chat',
+        text,
+      })
+    },
+    () => navigateTo('/dashboard/devuse'),
+  )
   devuseQuickChat.warmup()
   try {
     const ok = globalShortcut.register('CommandOrControl+Shift+X', () => {

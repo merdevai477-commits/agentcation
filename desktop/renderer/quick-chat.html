@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
-  <title>Devuse Quick Chat</title>
+  <title>Devuse Quick Command</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -11,77 +11,178 @@
       height: 100%;
       background: transparent;
       overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Cairo", Roboto, sans-serif;
       color: #f8fafc;
+      user-select: none;
     }
     .wrap {
       width: 100%;
       height: 100%;
-      padding: 10px;
+      padding: 28px;
       display: flex;
       align-items: center;
       justify-content: center;
+      background: transparent;
     }
     .panel {
       position: relative;
       isolation: isolate;
       overflow: hidden;
       width: 100%;
-      border-radius: 22px;
-      background: rgba(8, 12, 24, 0.88);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 26px;
+      background: rgba(7, 11, 22, 0.56);
       box-shadow:
-        0 24px 60px rgba(0, 0, 0, 0.65),
-        0 0 36px rgba(34, 211, 238, 0.16),
-        inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      padding: 14px 16px;
+        0 18px 36px rgba(0, 0, 0, 0.45),
+        0 0 0 1px rgba(255, 255, 255, 0.18),
+        0 0 28px rgba(34, 211, 238, 0.18);
+      padding: 16px 18px 15px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
+      animation: pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes pop-in {
+      from { opacity: 0; transform: scale(0.96) translateY(-6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .glass-frost,
+    .glass-tint,
+    .glass-caustic,
+    .glass-rim {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .glass-frost {
+      z-index: 0;
+      background: rgba(255, 255, 255, 0.03);
+      backdrop-filter: blur(32px) saturate(190%) brightness(1.06);
+      -webkit-backdrop-filter: blur(32px) saturate(190%) brightness(1.06);
+    }
+    .glass-tint {
+      z-index: 1;
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(255, 255, 255, 0.02) 38%,
+        rgba(34, 211, 238, 0.11) 70%,
+        rgba(124, 92, 255, 0.12) 100%
+      );
+      mix-blend-mode: soft-light;
+    }
+    .glass-caustic {
+      z-index: 2;
+      background:
+        radial-gradient(ellipse 65% 55% at 85% 0%, rgba(34, 211, 238, 0.24), transparent 60%),
+        radial-gradient(ellipse 55% 55% at 12% 100%, rgba(124, 92, 255, 0.24), transparent 60%);
+      animation: caustic-breathe 6s ease-in-out infinite;
+    }
+    .glass-rim {
+      z-index: 3;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.36),
+        inset 0 -1px 0 rgba(34, 211, 238, 0.18);
+    }
+    @keyframes caustic-breathe {
+      0%, 100% { opacity: 0.72; }
+      50% { opacity: 1; }
+    }
+    @keyframes pulse-dot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.65; }
+    }
+    .header,
+    .input-row,
+    .footer-row {
+      position: relative;
+      z-index: 10;
     }
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      cursor: pointer;
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
+      min-width: 0;
+    }
+    .logo-box {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 12px rgba(76, 141, 255, 0.5));
+    }
+    .title-line {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #22d3ee;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.95);
+      animation: pulse-dot 1.6s ease-in-out infinite;
     }
     .brand-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: #f8fafc;
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      background: linear-gradient(90deg, #ffffff, #bae6fd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
     .brand-sub {
-      font-size: 10.5px;
-      color: #94a3b8;
+      font-size: 11px;
+      color: rgba(226, 232, 240, 0.72);
+      margin-top: 1px;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .hint-pill {
+      font-size: 10px;
+      color: rgba(186, 230, 253, 0.85);
+      border: 1px solid rgba(34, 211, 238, 0.24);
+      background: rgba(34, 211, 238, 0.08);
+      border-radius: 999px;
+      padding: 3px 9px;
     }
     .kbd {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 10px;
-      color: #cbd5e1;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
-      border-radius: 6px;
-      padding: 2px 6px;
+      color: rgba(226, 232, 240, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 7px;
+      padding: 2px 7px;
     }
     .input-row {
       display: flex;
       align-items: center;
       gap: 8px;
-      border-radius: 14px;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.04);
-      padding: 6px 8px 6px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(5, 8, 18, 0.48);
+      padding: 6px 12px 6px 7px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: border-color 160ms ease, box-shadow 160ms ease;
     }
     .input-row:focus-within {
-      border-color: rgba(34, 211, 238, 0.55);
-      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.14);
+      border-color: rgba(34, 211, 238, 0.65);
+      box-shadow:
+        0 0 0 2px rgba(34, 211, 238, 0.16),
+        0 0 24px rgba(34, 211, 238, 0.15);
     }
     input {
       flex: 1;
@@ -89,66 +190,91 @@
       border: none;
       outline: none;
       color: #f8fafc;
-      font-size: 13.5px;
-      padding: 6px 4px;
+      font-size: 14px;
+      padding: 7px 4px;
+      user-select: text;
     }
-    input::placeholder { color: #64748b; }
+    input::placeholder { color: rgba(148, 163, 184, 0.75); }
     .send-btn {
       border: none;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #22d3ee, #4c8dff);
+      border-radius: 11px;
+      background: linear-gradient(135deg, #22d3ee 0%, #4c8dff 60%, #7c5cff 100%);
       color: #020617;
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 700;
-      padding: 8px 14px;
+      padding: 9px 16px;
       cursor: pointer;
+      box-shadow: 0 4px 16px rgba(34, 211, 238, 0.35);
+      transition: transform 120ms ease, filter 150ms ease;
     }
-    .send-btn:hover { opacity: 0.92; }
+    .send-btn:hover { filter: brightness(1.1); }
+    .send-btn:active { transform: scale(0.96); }
+    .footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .chips {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
     }
     .chip {
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(255, 255, 255, 0.04);
-      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(10px);
+      color: #e2e8f0;
       font-size: 11px;
-      padding: 4px 10px;
+      padding: 5px 11px;
       border-radius: 999px;
       cursor: pointer;
+      transition: all 140ms ease;
     }
     .chip:hover {
-      border-color: rgba(34, 211, 238, 0.4);
-      background: rgba(34, 211, 238, 0.12);
-      color: #fff;
+      border-color: rgba(34, 211, 238, 0.48);
+      background: rgba(34, 211, 238, 0.14);
+      color: #ffffff;
+      transform: translateY(-1px);
     }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <form class="panel" id="form" dir="auto">
-      <div class="header">
+    <form class="panel" id="form" title="اضغط مرتين لفتح تطبيق Agentication">
+      <div class="glass-frost"></div>
+      <div class="glass-tint"></div>
+      <div class="glass-caustic"></div>
+      <div class="glass-rim"></div>
+
+      <div class="header" id="header">
         <div class="brand">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" width="28" height="28">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" class="logo-box">
             <defs>
               <linearGradient id="qc-node" x1="12" y1="2" x2="20" y2="10" gradientUnits="userSpaceOnUse">
                 <stop stop-color="#4c8dff" />
                 <stop offset="1" stop-color="#7c5cff" />
               </linearGradient>
             </defs>
-            <rect width="32" height="32" rx="9" fill="#0b1222" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
-            <path d="M16 7 8 25M16 7l8 18M11.1 18h9.8" stroke="#e8ecf6" stroke-opacity="0.88" stroke-width="2.2" stroke-linecap="round" />
+            <rect width="32" height="32" rx="9" fill="#0b1222" stroke="rgba(255,255,255,0.18)" stroke-width="1" />
+            <path d="M16 7 8 25M16 7l8 18M11.1 18h9.8" stroke="#e8ecf6" stroke-opacity="0.9" stroke-width="2.2" stroke-linecap="round" />
             <circle cx="16" cy="7" r="3.6" fill="url(#qc-node)" />
             <circle cx="8" cy="25" r="2.6" fill="#e8ecf6" />
             <circle cx="24" cy="25" r="2.6" fill="#e8ecf6" />
           </svg>
           <div>
-            <div class="brand-title">Devuse Quick Command</div>
-            <div class="brand-sub">أكتب أمرك للكمبيوتر وسيتولى Devuse التنفيذ فوراً</div>
+            <div class="title-line">
+              <span class="pulse"></span>
+              <span class="brand-title">Devuse</span>
+            </div>
+            <div class="brand-sub">اكتب أمرك للكمبيوتر وسيتولى Devuse التنفيذ فوراً</div>
           </div>
         </div>
-        <span class="kbd">Esc</span>
+        <div class="header-right">
+          <span class="hint-pill">دبل كليك لفتح التطبيق</span>
+          <span class="kbd">Esc</span>
+        </div>
       </div>
 
       <div class="input-row">
@@ -156,10 +282,12 @@
         <button type="submit" class="send-btn">تنفيذ</button>
       </div>
 
-      <div class="chips">
-        <button type="button" class="chip" data-cmd="افتح النوت باد واكتب مرحباً">افتح النوت باد واكتب مرحباً</button>
-        <button type="button" class="chip" data-cmd="افتح كروم">افتح كروم</button>
-        <button type="button" class="chip" data-cmd="اوصف الشاشة">اوصف الشاشة</button>
+      <div class="footer-row">
+        <div class="chips">
+          <button type="button" class="chip" data-cmd="افتح النوت باد واكتب مرحباً">افتح النوت باد واكتب مرحباً</button>
+          <button type="button" class="chip" data-cmd="افتح كروم">افتح كروم</button>
+          <button type="button" class="chip" data-cmd="اوصف الشاشة">اوصف الشاشة</button>
+        </div>
       </div>
     </form>
   </div>
@@ -177,6 +305,11 @@
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       send(input.value);
+    });
+
+    form.addEventListener('dblclick', (e) => {
+      if (e.target === input || e.target.closest('button')) return;
+      window.quickChat.openApp();
     });
 
     document.querySelectorAll('.chip').forEach((btn) => {
