@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import {
   Activity,
   AlertTriangle,
+  Bot,
   FolderGit2,
   GitPullRequest,
   Home,
@@ -69,6 +70,14 @@ export function DaveCommandPalette({
         hint: '/dashboard/monitoring',
         keywords: 'logs railway monitoring stream output',
         icon: Activity,
+      },
+      {
+        id: 'devuse',
+        href: '/dashboard/devuse',
+        label: 'Devuse',
+        hint: '/dashboard/devuse',
+        keywords: 'devuse chat agent ai assistant',
+        icon: Bot,
       },
       {
         id: 'projects',

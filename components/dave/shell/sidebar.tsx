@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
+  Bot,
   FolderGit2,
   GitPullRequest,
   Home,
@@ -82,6 +83,11 @@ export function DaveSidebar({
           href: '/dashboard/monitoring',
           label: lang === 'ar' ? 'اللوجات الحية' : 'Live Logs',
           icon: Activity,
+        },
+        {
+          href: '/dashboard/devuse',
+          label: 'Devuse',
+          icon: Bot,
         },
       ],
     },

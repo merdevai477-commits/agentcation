@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import {
+  Bot,
   ChevronRight,
   Home,
   Menu,
@@ -48,6 +49,7 @@ export function BiznizSidebar({ userName, companyName, unreadCount = 0 }: Props)
     { href: '/dashboard/messages', label: nav.messages, icon: MessageSquare, badge: unreadCount },
     { href: '/dashboard/clients', label: nav.clients, icon: Users },
     { href: '/dashboard/customize', label: nav.customize, icon: SlidersHorizontal },
+    { href: '/dashboard/devuse', label: nav.devuse, icon: Bot },
     { href: '/dashboard/authenticate', label: nav.authenticate, icon: Plug },
     { href: '/dashboard/settings', label: nav.settings, icon: Settings },
   ]
