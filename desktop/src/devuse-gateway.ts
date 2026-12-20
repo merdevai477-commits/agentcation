@@ -3,6 +3,8 @@ import type {
   ModelAdapter,
   ModelDescribeRequest,
   ModelDescribeResponse,
+  ModelLocateRequest,
+  ModelLocateResponse,
   ModelPlanRequest,
   ModelPlanResponse,
 } from '@devuse/engine'
@@ -37,6 +39,22 @@ const GatewaySuccessSchema = z.object({
 const GatewayDescribeSuccessSchema = z.object({
   ok: z.literal(true),
   summary: z.string().min(1),
+})
+
+const GatewayLocateSuccessSchema = z.object({
+  ok: z.literal(true),
+  target: z.union([
+    z.object({
+      found: z.literal(true),
+      xNorm: z.number().min(0).max(1),
+      yNorm: z.number().min(0).max(1),
+      label: z.string().min(1),
+    }),
+    z.object({
+      found: z.literal(false),
+      reason: z.string().min(1),
+    }),
+  ]),
 })
 
 const GatewayErrorSchema = z.object({
@@ -133,6 +151,38 @@ export class GatewayBrainAdapter implements ModelAdapter {
         const parsedOk = GatewayDescribeSuccessSchema.safeParse(data)
         if (parsedOk.success) return parsedOk.data
         return { ok: false, error: 'provider_error' }
+      }
+      if (res.status === 401) return { ok: false, error: 'unauthenticated' }
+      const parsedErr = GatewayErrorSchema.safeParse(data)
+      if (parsedErr.success) return parsedErr.data
+      const fallbackCode: GatewayErrorCode =
+        res.status === 429 ? 'rate_limited' : res.status === 503 ? 'disabled' : 'provider_error'
+      return { ok: false, error: fallbackCode }
+    } catch {
+      return { ok: false, error: 'unreachable' }
+    }
+  }
+
+  async locate(req: ModelLocateRequest): Promise<ModelLocateResponse> {
+    const payload = {
+      taskType: 'locate' as const,
+      text: req.text.slice(0, 1200),
+      imageDataUrl: req.imageDataUrl,
+      ...(req.locale ? { locale: req.locale } : {}),
+      clientVersion: req.clientVersion,
+    }
+    try {
+      const res = await this.fetchFn(this.endpointUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(22_000),
+      })
+      const data = await res.json().catch(() => null)
+      if (res.ok) {
+        const parsedOk = GatewayLocateSuccessSchema.safeParse(data)
+        if (parsedOk.success) return parsedOk.data
+        return { ok: false, error: 'invalid_plan' }
       }
       if (res.status === 401) return { ok: false, error: 'unauthenticated' }
       const parsedErr = GatewayErrorSchema.safeParse(data)

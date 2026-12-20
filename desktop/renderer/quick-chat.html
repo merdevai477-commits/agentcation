@@ -272,6 +272,7 @@
           </div>
         </div>
         <div class="header-right">
+          <button type="button" class="chip" id="btn-settings" title="إعدادات Devuse (حساب Chrome والمشاريع)">⚙ الإعدادات</button>
           <span class="hint-pill">دبل كليك لفتح التطبيق</span>
           <span class="kbd">Esc</span>
         </div>
@@ -312,7 +313,12 @@
       window.quickChat.openApp();
     });
 
-    document.querySelectorAll('.chip').forEach((btn) => {
+    document.getElementById('btn-settings').addEventListener('click', (e) => {
+      e.stopPropagation();
+      window.quickChat.openSettings();
+    });
+
+    document.querySelectorAll('.chip[data-cmd]').forEach((btn) => {
       btn.addEventListener('click', () => send(btn.getAttribute('data-cmd')));
     });
 

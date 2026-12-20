@@ -10,6 +10,7 @@ export class DevuseQuickChat {
   constructor(
     private readonly onSubmitCommand: (text: string) => void,
     private readonly onOpenApp: () => void,
+    private readonly onOpenSettings: () => void,
   ) {
     ipcMain.on('quick-chat:submit', (event, raw: unknown) => {
       if (!this.win || this.win.isDestroyed()) return
@@ -32,6 +33,13 @@ export class DevuseQuickChat {
       if (event.sender.id !== this.win.webContents.id) return
       this.hide()
       this.onOpenApp()
+    })
+
+    ipcMain.on('quick-chat:open-settings', (event) => {
+      if (!this.win || this.win.isDestroyed()) return
+      if (event.sender.id !== this.win.webContents.id) return
+      this.hide()
+      this.onOpenSettings()
     })
   }
 

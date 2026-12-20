@@ -4,6 +4,7 @@ import path from 'node:path'
 export interface TrayActions {
   show(): void
   openQuickChat(): void
+  openDevuseSettings(): void
   navigate(path: string): void
   checkForUpdates(): void
   quit(): void
@@ -17,6 +18,7 @@ export function createTray(actions: TrayActions): Tray {
   const build = () =>
     Menu.buildFromTemplate([
       { label: 'Devuse Quick Chat (Ctrl+Shift+U)', click: () => actions.openQuickChat() },
+      { label: 'Devuse Settings (Chrome & Projects)', click: () => actions.openDevuseSettings() },
       { label: 'Open Agentication', click: () => actions.show() },
       { type: 'separator' },
       { label: 'Dashboard', click: () => actions.navigate('/dashboard') },

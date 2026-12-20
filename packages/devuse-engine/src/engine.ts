@@ -4,6 +4,7 @@ import { realDeps } from './appLauncher';
 import { setAppLogger } from './appLogger';
 import { parseCommand } from './commandParser';
 import { runCommandPipeline, type PipelineRunOptions } from './commandPipeline';
+import { findProject, openCursor } from './localTools';
 import { LocationMemoryService } from './locationMemory';
 import { validateGatewayPlan } from './planValidator';
 import { stopPsWorker } from './psWorker';
@@ -216,9 +217,114 @@ export function createDevuseEngine(
           const preParsed = parseCommand(input.text);
           const isDescribeRequest =
             preParsed.intent === 'describe_screen' ||
-            /وصف المشكلة|ايه المشكلة|إيه المشكلة|ما المشكلة|اوصف الشاشة|اشرح الخطأ|describe.*problem|what.*error/i.test(
+            /وصف المشكل[ةه]|ايه المشكل[ةه]|إيه المشكل[ةه]|ما المشكل[ةه]|اوصف الشاش[ةه]|اشرح الخط[أا]|شايف ا[يي]ه?|بص على الشاش[ةه]|قولي شايف|describe.*screen|describe.*problem|what.*see|what.*error/i.test(
               input.text,
             );
+
+          const isVisualClickRequest =
+            !isDescribeRequest &&
+            /^(اضغط|دوس|كليك|انقر|click|press)\s+(على|علي|on|the)?\s*.+/i.test(
+              input.text.trim(),
+            );
+
+          if (isVisualClickRequest && adapters.model?.locate && adapters.capture?.capturePrimaryScreenDataUrl && adapters.clickAt) {
+            const hasConsent = settings?.visionConsentGranted === true;
+            if (!hasConsent) {
+              const granted = adapters.requestVisionConsent
+                ? await adapters.requestVisionConsent()
+                : false;
+              if (!granted) {
+                queue.push({
+                  type: 'result',
+                  id: input.id,
+                  ok: false,
+                  summary: 'تم إلغاء التحكم بالماوس لعدم منح الإذن. / Screen consent declined.',
+                });
+                return;
+              }
+            }
+            queue.push({
+              type: 'step_started',
+              id: input.id,
+              taskId: 'visual-click',
+              label: settings?.language === 'en' ? 'Locating target on screen' : 'تحديد العنصر على الشاشة',
+              stepIndex: 0,
+              totalSteps: 1,
+              elapsedMs: 0,
+            });
+            const t0 = Date.now();
+            const imageDataUrl = await adapters.capture.capturePrimaryScreenDataUrl();
+            if (!imageDataUrl) {
+              queue.push({
+                type: 'result',
+                id: input.id,
+                ok: false,
+                summary: 'تعذر التقاط الشاشة. / Could not capture screen.',
+              });
+              return;
+            }
+            const locRes = await adapters.model.locate({
+              taskType: 'locate',
+              text: input.text,
+              imageDataUrl,
+              locale: settings?.language ?? 'ar',
+              clientVersion: adapters.clientVersion ?? '0.1.8',
+            });
+            if (!locRes.ok) {
+              queue.push({
+                type: 'result',
+                id: input.id,
+                ok: false,
+                summary: formatGatewayError(locRes.error),
+              });
+              return;
+            }
+            if (!locRes.target.found) {
+              queue.push({
+                type: 'step_failed',
+                id: input.id,
+                taskId: 'visual-click',
+                label: input.text,
+                stepIndex: 0,
+                totalSteps: 1,
+                elapsedMs: Date.now() - t0,
+                outcome: { launched: false, foreground: false, ready: false, reason: locRes.target.reason },
+              });
+              queue.push({
+                type: 'result',
+                id: input.id,
+                ok: false,
+                summary: `لم أجد العنصر على الشاشة: ${locRes.target.reason}`,
+              });
+              return;
+            }
+            const clickRes = await adapters.clickAt(locRes.target.xNorm, locRes.target.yNorm);
+            queue.push({
+              type: clickRes.ok ? 'step_done' : 'step_failed',
+              id: input.id,
+              taskId: 'visual-click',
+              label: locRes.target.label,
+              stepIndex: 0,
+              totalSteps: 1,
+              elapsedMs: Date.now() - t0,
+              strategy: 'visual_mouse_click',
+              outcome: {
+                launched: clickRes.ok,
+                foreground: clickRes.ok,
+                ready: clickRes.ok,
+                reason: clickRes.reason,
+              },
+            });
+            queue.push({
+              type: 'result',
+              id: input.id,
+              ok: clickRes.ok,
+              summary: clickRes.ok
+                ? `تم الضغط على "${locRes.target.label}" بالماوس.`
+                : clickRes.reason || 'تعذر الضغط بالماوس.',
+            });
+            return;
+          }
 
           if (isDescribeRequest) {
             if (adapters.disableDescribeScreen) {
@@ -487,7 +593,15 @@ export function createDevuseEngine(
             return;
           }
 
-          if (res.handoffToVlm || !res.handled) {
+          const shouldFallbackToBrain =
+            res.handoffToVlm ||
+            !res.handled ||
+            (!res.ok &&
+              Boolean(adapters.model) &&
+              input.text.trim().split(/\s+/).length >= 3 &&
+              res.taskResults.some((r) => r.reason === 'not_found'));
+
+          if (shouldFallbackToBrain) {
             if (adapters.model) {
               const gatewayRes = await adapters.model.plan({
                 taskType: 'plan',
@@ -558,6 +672,34 @@ export function createDevuseEngine(
               const taskResults = await executeTaskPlan(
                 gwTasks,
                 async (task: Task) => {
+                  if (task.tool === 'open_project' || String(task.tool) === 'open_cursor') {
+                    const projQuery = String(task.args.project ?? task.args.query ?? '');
+                    const dirs = allowedProjectDirs.length > 0 ? allowedProjectDirs : undefined;
+                    const found = findProject(projQuery, dirs);
+                    const match = found.matches[0];
+                    if (!match) {
+                      return {
+                        ok: false,
+                        strategyUsed: 'open_cursor',
+                        route: 'project',
+                        reason: 'not_found',
+                        detail: `المشروع "${projQuery}" غير موجود في المجلدات المسموحة.`,
+                      };
+                    }
+                    const opened = await openCursor(match.path);
+                    return {
+                      ok: opened.ok,
+                      strategyUsed: 'open_cursor',
+                      route: 'project',
+                      detail: opened.summary,
+                      outcome: {
+                        launched: opened.ok,
+                        foreground: opened.ok,
+                        ready: opened.ok,
+                        strategy: 'open_cursor',
+                      },
+                    };
+                  }
                   const sub = await pipelineRunner(
                     String(task.args.query ?? task.args.url ?? input.text),
                     opts,

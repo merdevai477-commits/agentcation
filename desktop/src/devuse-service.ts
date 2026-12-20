@@ -1,6 +1,7 @@
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, safeStorage, session, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, desktopCapturer, ipcMain, safeStorage, screen, session, type IpcMainInvokeEvent } from 'electron'
 import os from 'node:os'
 import path from 'node:path'
+import { mouse, Point, straightTo } from '@computer-use/nut-js'
 import {
   createDevuseEngine,
   type DevuseEngine,
@@ -10,6 +11,7 @@ import { resolveServerUrl } from './config'
 import { launchChromeWithProfile, listChromeProfiles } from './devuse-chrome'
 import { GatewayBrainAdapter } from './devuse-gateway'
 import { DevuseIsland } from './devuse-island'
+import { showDevuseModal } from './devuse-modal'
 import {
   assertSupportedApiVersion,
   assertTrustedDevuseSender,
@@ -88,22 +90,36 @@ export class DevuseHostService {
       requestVisionConsent: async () => {
         const current = this.settingsStore.getSettings()
         if (current.visionConsentGranted) return true
-        const win = this.getMainWindow()
-        const res = await dialog.showMessageBox(win ?? undefined!, {
-          type: 'question',
-          buttons: ['رفض / Cancel', 'موافقة دائمة / Allow Always'],
-          defaultId: 1,
-          cancelId: 0,
-          title: 'إذن وصف الشاشة والمشاكل — Devuse',
-          message: 'السماح لـ Devuse بتصوير الشاشة لتحليل المشاكل؟',
-          detail:
-            'سيتم طلب موافقتك مرة واحدة فقط. لن تظهر نافذة Devuse أو الهالة في اللقطة، وسيتم التحليل عبر سيرفر Agentication فقط.',
-        })
-        if (res.response === 1) {
+        const res = await showDevuseModal<{ approved: boolean }>(
+          {
+            mode: 'consent',
+            title: 'إذن رؤية الشاشة والتحكم البصري — Devuse',
+            message: 'السماح لـ Devuse بتصوير الشاشة لتحليل المشاكل والضغط بالماوس؟',
+            detail:
+              'سيتم طلب موافقتك مرة واحدة فقط وتُحفظ دائماً. لن تظهر نافذة Devuse أو الهالة في اللقطة، ويمكنك تعديل الإذن لاحقاً من إعدادات Devuse.',
+            confirmLabel: 'موافقة دائمة',
+            cancelLabel: 'رفض',
+          },
+          { width: 520, height: 310 },
+        )
+        if (res?.approved) {
           this.settingsStore.updateSettings({ visionConsentGranted: true })
           return true
         }
         return false
+      },
+      clickAt: async (xNorm, yNorm) => {
+        try {
+          const display = screen.getPrimaryDisplay()
+          const scale = display.scaleFactor || 1
+          const px = Math.round((display.bounds.x + xNorm * display.bounds.width) * scale)
+          const py = Math.round((display.bounds.y + yNorm * display.bounds.height) * scale)
+          await mouse.move(straightTo(new Point(px, py)))
+          await mouse.leftClick()
+          return { ok: true }
+        } catch (err) {
+          return { ok: false, reason: err instanceof Error ? err.message : String(err) }
+        }
       },
       resolveChromeProfile: async () => this.ensurePreferredChromeProfile(),
       openChrome: async () => {
@@ -144,20 +160,49 @@ export class DevuseHostService {
       },
       confirm: {
         confirmHighRisk: async (action, risk) => {
-          const win = this.getMainWindow()
-          const res = await dialog.showMessageBox(win ?? undefined!, {
-            type: risk === 'high' ? 'warning' : 'question',
-            buttons: ['Cancel', 'Approve'],
-            defaultId: 0,
-            cancelId: 0,
-            title: 'Devuse Confirmation',
-            message: 'Allow this action?',
-            detail: action,
-          })
-          return res.response === 1
+          const res = await showDevuseModal<{ approved: boolean }>(
+            {
+              mode: 'consent',
+              title: risk === 'high' ? 'تأكيد إجراء حساس — Devuse' : 'تأكيد الإجراء — Devuse',
+              message: 'هل تريد السماح بتنفيذ هذا الإجراء؟',
+              detail: action,
+              confirmLabel: 'موافقة',
+              cancelLabel: 'إلغاء',
+            },
+            { width: 500, height: 280 },
+          )
+          return res?.approved === true
         },
       },
     })
+  }
+
+  async openSettingsModal(): Promise<void> {
+    const profiles = listChromeProfiles()
+    const current = this.settingsStore.getSettings()
+    const res = await showDevuseModal<{
+      settings?: {
+        preferredChromeProfile?: string
+        visionConsentGranted?: boolean
+        allowedProjectDirs?: string[]
+      }
+    }>(
+      {
+        mode: 'settings',
+        settings: current,
+        profiles,
+      },
+      { width: 580, height: 540 },
+    )
+    if (res?.settings) {
+      this.settingsStore.updateSettings({
+        preferredChromeProfile: res.settings.preferredChromeProfile || undefined,
+        visionConsentGranted: res.settings.visionConsentGranted === true,
+        allowedProjectDirs: Array.isArray(res.settings.allowedProjectDirs)
+          ? res.settings.allowedProjectDirs
+          : current.allowedProjectDirs,
+      })
+    }
   }
 
   private async ensurePreferredChromeProfile(): Promise<string | undefined> {
@@ -173,22 +218,17 @@ export class DevuseHostService {
       return only
     }
 
-    const win = this.getMainWindow()
-    const choices = profiles.slice(0, 6)
-    const buttons = [...choices.map((p) => p.label), 'إلغاء / Cancel']
-    const res = await dialog.showMessageBox(win ?? undefined!, {
-      type: 'question',
-      buttons,
-      defaultId: 0,
-      cancelId: buttons.length - 1,
-      title: 'اختر حساب Google Chrome — Devuse',
-      message: 'اختر حساب جوجل الذي سيفتحه Devuse دائماً في Chrome:',
-      detail: 'سيتم حفظ اختيارك مرة واحدة فقط ولن يُطلب منك مرة أخرى.',
-    })
-    if (res.response >= 0 && res.response < choices.length) {
-      const chosen = choices[res.response]!.directory
-      this.settingsStore.updateSettings({ preferredChromeProfile: chosen })
-      return chosen
+    const res = await showDevuseModal<{ directory: string | null }>(
+      {
+        mode: 'chrome_picker',
+        profiles,
+        selected: saved ?? '',
+      },
+      { width: 540, height: 440 },
+    )
+    if (res?.directory) {
+      this.settingsStore.updateSettings({ preferredChromeProfile: res.directory })
+      return res.directory
     }
     return undefined
   }

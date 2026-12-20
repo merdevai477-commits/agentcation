@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+  <title>Devuse</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Cairo", Roboto, sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+    .wrap {
+      width: 100%;
+      height: 100%;
+      padding: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      width: 100%;
+      max-height: 100%;
+      border-radius: 26px;
+      background: rgba(7, 11, 22, 0.86);
+      box-shadow:
+        0 20px 44px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(255, 255, 255, 0.18),
+        0 0 32px rgba(34, 211, 238, 0.16);
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .glass-frost, .glass-tint, .glass-rim {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .glass-frost {
+      z-index: 0;
+      backdrop-filter: blur(32px) saturate(180%);
+      -webkit-backdrop-filter: blur(32px) saturate(180%);
+    }
+    .glass-tint {
+      z-index: 1;
+      background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(34,211,238,0.08) 65%, rgba(124,92,255,0.1));
+      mix-blend-mode: soft-light;
+    }
+    .glass-rim {
+      z-index: 2;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -1px 0 rgba(34,211,238,0.16);
+    }
+    .content {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 0;
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .title {
+      font-size: 16px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #fff, #bae6fd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .sub {
+      font-size: 12px;
+      color: rgba(226, 232, 240, 0.78);
+      line-height: 1.55;
+      margin-top: 2px;
+    }
+    .scroll-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding-left: 4px;
+    }
+    .profile-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      text-align: right;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04);
+      padding: 10px 13px;
+      color: #f8fafc;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .profile-item:hover, .profile-item.is-selected {
+      border-color: rgba(34,211,238,0.55);
+      background: rgba(34,211,238,0.13);
+    }
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #22d3ee, #7c5cff);
+      color: #020617;
+      font-weight: 800;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .p-name { font-size: 13px; font-weight: 600; }
+    .p-email { font-size: 11px; color: #94a3b8; }
+    .badge {
+      font-size: 10px;
+      color: #a5f3fc;
+      border: 1px solid rgba(34,211,238,0.35);
+      background: rgba(34,211,238,0.12);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    .section-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+    .dir-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.03);
+      padding: 7px 10px;
+      font-size: 11.5px;
+      color: #e2e8f0;
+      direction: ltr;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04);
+      padding: 10px 13px;
+      font-size: 12.5px;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 4px;
+    }
+    button.btn {
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.06);
+      color: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 9px 16px;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    button.btn:hover { background: rgba(255,255,255,0.14); }
+    button.btn-primary {
+      border: none;
+      background: linear-gradient(135deg, #22d3ee, #4c8dff 60%, #7c5cff);
+      color: #020617;
+      font-weight: 700;
+      box-shadow: 0 4px 18px rgba(34,211,238,0.3);
+    }
+    button.btn-primary:hover { filter: brightness(1.08); }
+    button.btn-danger {
+      border-color: rgba(251,113,133,0.4);
+      background: rgba(244,63,94,0.18);
+      color: #ffe4e6;
+    }
+    button.btn-sm {
+      padding: 4px 10px;
+      font-size: 11px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="glass-frost"></div>
+      <div class="glass-tint"></div>
+      <div class="glass-rim"></div>
+      <div class="content" id="root"></div>
+    </div>
+  </div>
+  <script>
+    const root = document.getElementById('root');
+
+    const logoSvg = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" width="38" height="38" style="flex-shrink:0;filter:drop-shadow(0 0 12px rgba(76,141,255,0.5))">
+        <defs><linearGradient id="m-node" x1="12" y1="2" x2="20" y2="10" gradientUnits="userSpaceOnUse"><stop stop-color="#4c8dff"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs>
+        <rect width="32" height="32" rx="9" fill="#0b1222" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+        <path d="M16 7 8 25M16 7l8 18M11.1 18h9.8" stroke="#e8ecf6" stroke-opacity="0.9" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="16" cy="7" r="3.6" fill="url(#m-node)"/>
+        <circle cx="8" cy="25" r="2.6" fill="#e8ecf6"/>
+        <circle cx="24" cy="25" r="2.6" fill="#e8ecf6"/>
+      </svg>`;
+
+    function renderConsent(data) {
+      root.innerHTML = `
+        <div class="head">
+          ${logoSvg}
+          <div>
+            <div class="title">${data.title || 'إذن Devuse'}</div>
+            <div class="sub">${data.message || ''}</div>
+          </div>
+        </div>
+        ${data.detail ? `<div class="sub" style="padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);">${data.detail}</div>` : ''}
+        <div class="actions">
+          <button class="btn" id="btn-cancel">${data.cancelLabel || 'رفض'}</button>
+          <button class="btn btn-primary" id="btn-ok">${data.confirmLabel || 'موافقة دائمة'}</button>
+        </div>
+      `;
+      document.getElementById('btn-cancel').onclick = () => window.devuseModal.resolve({ approved: false });
+      document.getElementById('btn-ok').onclick = () => window.devuseModal.resolve({ approved: true });
+    }
+
+    function renderChromePicker(data) {
+      const profiles = Array.isArray(data.profiles) ? data.profiles : [];
+      root.innerHTML = `
+        <div class="head">
+          ${logoSvg}
+          <div>
+            <div class="title">اختر حساب Google Chrome</div>
+            <div class="sub">اختر الحساب الذي سيفتحه Devuse دائماً (يمكنك تغييره لاحقاً من الإعدادات في أي وقت).</div>
+          </div>
+        </div>
+        <div class="scroll-list" id="plist"></div>
+        <div class="actions">
+          <button class="btn" id="btn-cancel">إلغاء</button>
+        </div>
+      `;
+      const list = document.getElementById('plist');
+      for (const p of profiles) {
+        const btn = document.createElement('button');
+        btn.className = 'profile-item' + (p.directory === data.selected ? ' is-selected' : '');
+        const initial = (p.name || p.directory || 'G').charAt(0).toUpperCase();
+        btn.innerHTML = `
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <span class="avatar">${initial}</span>
+            <div style="min-width:0;">
+              <div class="p-name">${p.name}</div>
+              <div class="p-email">${p.email || p.directory}</div>
+            </div>
+          </div>
+          ${p.directory === data.selected ? '<span class="badge">الحالي</span>' : ''}
+        `;
+        btn.onclick = () => window.devuseModal.resolve({ directory: p.directory });
+        list.appendChild(btn);
+      }
+      document.getElementById('btn-cancel').onclick = () => window.devuseModal.resolve({ directory: null });
+    }
+
+    function renderSettings(data) {
+      const state = {
+        preferredChromeProfile: data.settings.preferredChromeProfile || '',
+        visionConsentGranted: Boolean(data.settings.visionConsentGranted),
+        allowedProjectDirs: [...(data.settings.allowedProjectDirs || [])],
+      };
+      const profiles = Array.isArray(data.profiles) ? data.profiles : [];
+
+      function paint() {
+        root.innerHTML = `
+          <div class="head">
+            ${logoSvg}
+            <div>
+              <div class="title">إعدادات وتخصيص Devuse</div>
+              <div class="sub">تحكم في حساب Google Chrome، مجلدات مشاريع الكود، وإذن رؤية الشاشة.</div>
+            </div>
+          </div>
+
+          <div class="scroll-list" style="max-height:330px;">
+            <div>
+              <div class="section-label">حساب Google Chrome الافتراضي (${profiles.length} حساب)</div>
+              <div style="display:flex;flex-direction:column;gap:6px;" id="s-profiles"></div>
+            </div>
+
+            <div style="margin-top:8px;">
+              <div class="toggle-row">
+                <span>السماح بوصف الشاشة والتحكم البصري بالماوس</span>
+                <input type="checkbox" id="s-vision" ${state.visionConsentGranted ? 'checked' : ''} style="width:18px;height:18px;accent-color:#22d3ee;cursor:pointer;" />
+              </div>
+            </div>
+
+            <div style="margin-top:8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+                <span class="section-label" style="margin:0;">مجلدات مشاريع الكود (Cursor / VS Code)</span>
+                <button class="btn btn-sm" id="btn-add-dir">+ إضافة مجلد</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;" id="s-dirs"></div>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button class="btn" id="btn-close">إلغاء</button>
+            <button class="btn btn-primary" id="btn-save">حفظ الإعدادات</button>
+          </div>
+        `;
+
+        const sp = document.getElementById('s-profiles');
+        for (const p of profiles) {
+          const b = document.createElement('button');
+          b.className = 'profile-item' + (p.directory === state.preferredChromeProfile ? ' is-selected' : '');
+          const initial = (p.name || 'G').charAt(0).toUpperCase();
+          b.innerHTML = `
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="avatar">${initial}</span>
+              <div>
+                <div class="p-name">${p.name}</div>
+                <div class="p-email">${p.email || p.directory}</div>
+              </div>
+            </div>
+            ${p.directory === state.preferredChromeProfile ? '<span class="badge">مُختار</span>' : ''}
+          `;
+          b.onclick = () => { state.preferredChromeProfile = p.directory; paint(); };
+          sp.appendChild(b);
+        }
+
+        document.getElementById('s-vision').onchange = (e) => {
+          state.visionConsentGranted = e.target.checked;
+        };
+
+        const sd = document.getElementById('s-dirs');
+        if (state.allowedProjectDirs.length === 0) {
+          sd.innerHTML = '<div class="sub">لم تضف مجلدات مخصصة بعد (يستخدم المجلدات الافتراضية).</div>';
+        } else {
+          state.allowedProjectDirs.forEach((dir, idx) => {
+            const row = document.createElement('div');
+            row.className = 'dir-row';
+            row.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${dir}</span>`;
+            const rm = document.createElement('button');
+            rm.className = 'btn btn-danger btn-sm';
+            rm.textContent = 'حذف';
+            rm.onclick = () => { state.allowedProjectDirs.splice(idx, 1); paint(); };
+            row.appendChild(rm);
+            sd.appendChild(row);
+          });
+        }
+
+        document.getElementById('btn-add-dir').onclick = async () => {
+          const picked = await window.devuseModal.pickFolder();
+          if (picked && !state.allowedProjectDirs.includes(picked)) {
+            state.allowedProjectDirs.push(picked);
+            paint();
+          }
+        };
+
+        document.getElementById('btn-close').onclick = () => window.devuseModal.resolve(null);
+        document.getElementById('btn-save').onclick = () => window.devuseModal.resolve({ settings: state });
+      }
+
+      paint();
+    }
+
+    window.devuseModal.onInit((payload) => {
+      if (!payload) return;
+      if (payload.mode === 'consent') renderConsent(payload);
+      else if (payload.mode === 'chrome_picker') renderChromePicker(payload);
+      else if (payload.mode === 'settings') renderSettings(payload);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') window.devuseModal.resolve(null);
+    });
+  </script>
+</body>
+</html>

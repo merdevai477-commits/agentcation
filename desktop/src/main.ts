@@ -92,6 +92,7 @@ function start() {
       })
     },
     () => navigateTo('/dashboard/devuse'),
+    () => void devuseHost?.openSettingsModal(),
   )
   devuseQuickChat.warmup()
   try {
@@ -113,6 +114,7 @@ function start() {
   tray = createTray({
     show: showWindow,
     openQuickChat: () => devuseQuickChat?.toggle(),
+    openDevuseSettings: () => void devuseHost?.openSettingsModal(),
     navigate: (p) => navigateTo(p),
     checkForUpdates: checkForUpdatesManually,
     quit: () => {

@@ -90,9 +90,27 @@ export type ModelDescribeResponse =
   | { ok: true; summary: string }
   | { ok: false; error: GatewayErrorCode; message?: string };
 
+export interface ModelLocateRequest {
+  taskType: 'locate';
+  text: string;
+  imageDataUrl: string;
+  locale?: string;
+  clientVersion: string;
+}
+
+export type ModelLocateResponse =
+  | {
+      ok: true;
+      target:
+        | { found: true; xNorm: number; yNorm: number; label: string }
+        | { found: false; reason: string };
+    }
+  | { ok: false; error: GatewayErrorCode; message?: string };
+
 export interface ModelAdapter {
   plan(req: ModelPlanRequest): Promise<ModelPlanResponse>;
   describe?(req: ModelDescribeRequest): Promise<ModelDescribeResponse>;
+  locate?(req: ModelLocateRequest): Promise<ModelLocateResponse>;
 }
 
 export interface EngineAdapters {
@@ -110,6 +128,7 @@ export interface EngineAdapters {
   requestVisionConsent?: () => Promise<boolean>;
   resolveChromeProfile?: () => Promise<string | undefined>;
   openChrome?: () => Promise<{ ok: boolean; profileName?: string; reason?: string }>;
+  clickAt?: (xNorm: number, yNorm: number) => Promise<{ ok: boolean; reason?: string }>;
 }
 
 let currentPathsAdapter: PathsAdapter = {

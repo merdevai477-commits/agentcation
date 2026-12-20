@@ -55,10 +55,46 @@ export const BrainDescribeRequestSchema = z
   })
   .strict()
 
-export const BrainAnyRequestSchema = z.union([BrainRequestSchema, BrainDescribeRequestSchema])
+export const BrainLocateRequestSchema = z
+  .object({
+    taskType: z.literal('locate'),
+    text: z.string().trim().min(1).max(DEVUSE_MAX_TEXT_LEN),
+    imageDataUrl: z
+      .string()
+      .min(32)
+      .max(DEVUSE_MAX_IMAGE_DATA_URL_LEN)
+      .refine((v) => IMAGE_DATA_URL_RE.test(v), 'Invalid imageDataUrl'),
+    locale: z.string().trim().max(16).optional(),
+    clientVersion: z.string().trim().min(1).max(32),
+  })
+  .strict()
+
+export const BrainLocateResponseSchema = z.union([
+  z
+    .object({
+      found: z.literal(true),
+      xNorm: z.number().min(0).max(1),
+      yNorm: z.number().min(0).max(1),
+      label: z.string().min(1).max(120),
+    })
+    .strict(),
+  z
+    .object({
+      found: z.literal(false),
+      reason: z.string().min(1).max(200),
+    })
+    .strict(),
+])
+
+export const BrainAnyRequestSchema = z.union([
+  BrainRequestSchema,
+  BrainDescribeRequestSchema,
+  BrainLocateRequestSchema,
+])
 
 export type BrainRequest = z.infer<typeof BrainRequestSchema>
 export type BrainDescribeRequest = z.infer<typeof BrainDescribeRequestSchema>
+export type BrainLocateRequest = z.infer<typeof BrainLocateRequestSchema>
 
 const PlanTaskSchema = z
   .object({
@@ -126,7 +162,7 @@ export type BrainErrorCode =
 
 export interface BrainMetadataLog {
   userId: string
-  taskType: 'plan' | 'describe'
+  taskType: 'plan' | 'describe' | 'locate'
   model: string
   promptTokens: number
   completionTokens: number
@@ -162,17 +198,17 @@ export interface BrainDeps {
   now: () => number
 }
 
-const FIXED_SYSTEM_PROMPT = `You are Devuse Brain, a strict JSON command planner for Windows desktop automation.
+const FIXED_SYSTEM_PROMPT = `You are Devuse Brain, a smart Windows desktop automation planner fluent in Egyptian Arabic (عامية مصرية), Gulf/Levantine Arabic, Arabizi (فرانكو), typos, and English.
 Return ONLY valid JSON matching one of:
 1) { "notACommand": true }
 2) { "tasks": [{ "id": "t1", "tool": "<allowed_tool>", "args": { ... }, "timeoutMs": 10000, "onFail": "stop" }], "clarification"?: { "question": "...", "options": ["..."] } }
 
 Allowed tools:
-- open_app: args { "query": string }
+- open_app: args { "query": string } (apps like cursor, chrome, notepad, whatsapp, spotify, vscode, discord, calculator)
 - focus_app: args { "query": string }
-- open_url: args { "url": "https://..." } (https only)
+- open_url: args { "url": "https://..." } (https only — use Google search URLs https://www.google.com/search?q=... for web questions/searches, or direct https sites like railway.app, chatgpt.com, figma.com, youtube.com, github.com)
 - find_project: args { "query": string }
-- open_cursor: args { "project": string }
+- open_cursor: args { "project": string } (open a coding project by name in Cursor / code editor)
 - launch_emulator: args { "avd"?: string }
 - run_project_script: args { "project": string, "script": string }
 - ask_in_app: args { "targetApp": string, "question": string }
@@ -180,8 +216,16 @@ Allowed tools:
 - press_keys: args { "keys": string[] }
 - describe_screen: args { "target": "screen" | "active_window" }
 
-Examples (Arabic / Egyptian / Arabizi / English):
+Colloquial & typo examples:
 - "افتح كرسر وريل واي" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"open_url","args":{"url":"https://railway.app"}}]}
+- "افتح كروم واسال عن اسعار الدهب" -> {"tasks":[{"id":"t1","tool":"open_url","args":{"url":"https://www.google.com/search?q=%D8%A7%D8%B3%D8%B9%D8%A7%D8%B1+%D8%A7%D9%84%D8%B0%D9%87%D8%A8"}}]}
+- "دورلي على سعر الدولار النهارده" -> {"tasks":[{"id":"t1","tool":"open_url","args":{"url":"https://www.google.com/search?q=%D8%B3%D8%B9%D8%B1+%D8%A7%D9%84%D8%AF%D9%88%D9%84%D8%A7%D8%B1+%D8%A7%D9%84%D9%8A%D9%88%D9%85"}}]}
+- "افتح مشروع agentcation على كرسر" -> {"tasks":[{"id":"t1","tool":"open_cursor","args":{"project":"agentcation"}}]}
+- "شغللي مشروع 90plus في محرر الكود" -> {"tasks":[{"id":"t1","tool":"open_cursor","args":{"project":"90plus"}}]}
+- "افتح النوت باد واكتب ازيك يا صاحبي" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"notepad"}},{"id":"t2","tool":"type_text","args":{"text":"ازيك يا صاحبي"}}]}
+- "افتح كروا" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"chrome"}}]}
+- "افتح الشاشه وقولي شايف اي" -> {"tasks":[{"id":"t1","tool":"describe_screen","args":{"target":"screen"}}]}
+- "بص على الشاشة وقلي ايه المشكلة" -> {"tasks":[{"id":"t1","tool":"describe_screen","args":{"target":"screen"}}]}
 - "afta7 el notepad" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"notepad"}}]}
 - "شغل محاكي الاندرويد" -> {"tasks":[{"id":"t1","tool":"launch_emulator","args":{}}]}
 - "ازيك يا ديف يوز" -> {"notACommand":true}
@@ -252,12 +296,25 @@ export async function defaultCallProvider(
   }
 
   const json = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>
+    choices?: Array<{
+      message?: {
+        content?: string | Array<{ type?: string; text?: string }>
+        reasoning?: string
+      }
+    }>
     usage?: { prompt_tokens?: number; completion_tokens?: number }
   }
-  const rawText = json.choices?.[0]?.message?.content ?? ''
+  const rawContent = json.choices?.[0]?.message?.content
+  let rawText = ''
+  if (typeof rawContent === 'string') {
+    rawText = rawContent
+  } else if (Array.isArray(rawContent)) {
+    rawText = rawContent
+      .map((part) => (typeof part.text === 'string' ? part.text : ''))
+      .join('\n')
+  }
   return {
-    rawText,
+    rawText: rawText.trim(),
     promptTokens: json.usage?.prompt_tokens ?? 0,
     completionTokens: json.usage?.completion_tokens ?? 0,
   }
@@ -361,12 +418,11 @@ export async function handleBrainPlan(
   }
 
   const provider = deps.env.DEVUSE_BRAIN_PROVIDER || 'openrouter'
+  const visionPrimary = deps.env.DEVUSE_VISION_MODEL || 'openai/gpt-4o-mini'
+  const visionFallback = 'google/gemini-2.5-flash'
   const primaryModel =
-    taskType === 'describe'
-      ? deps.env.DEVUSE_VISION_MODEL ||
-        deps.env.DEVUSE_BRAIN_MODEL ||
-        deps.env.OPENROUTER_MODEL ||
-        'openai/gpt-4o-mini'
+    taskType === 'describe' || taskType === 'locate'
+      ? visionPrimary
       : deps.env.DEVUSE_BRAIN_MODEL || deps.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini'
   const fallbackModel = deps.env.DEVUSE_BRAIN_FALLBACK_MODEL
   const apiKey = deps.env.DEVUSE_BRAIN_API_KEY || deps.env.OPENROUTER_API_KEY || ''
@@ -388,44 +444,101 @@ export async function handleBrainPlan(
 
   if (parsedReq.data.taskType === 'describe') {
     const descReq = parsedReq.data
-    const langHint = descReq.locale === 'en' ? 'English' : 'Arabic'
-    try {
-      const out = await deps.callProvider({
-        provider,
-        model: primaryModel,
-        apiKey,
-        systemPrompt: `You are Devuse Screen Assistant. Describe what is visible on the screen and explain any error or issue clearly in ${langHint}. Be concise and actionable.`,
-        userPrompt: descReq.text,
-        imageDataUrl: descReq.imageDataUrl,
-        jsonMode: false,
-        maxOutputTokens,
-        timeoutMs: 25_000,
-        noRetention: true,
-      })
-      dailySpendUsd += estimateCostUsd(out.promptTokens, out.completionTokens)
-      deps.logMetadata({
-        userId: params.userId,
-        taskType: 'describe',
-        model: primaryModel,
-        promptTokens: out.promptTokens,
-        completionTokens: out.completionTokens,
-        latencyMs: deps.now() - startedAt,
-        status: 200,
-      })
-      return { status: 200, body: { ok: true, summary: out.rawText.trim() || 'No description returned.' } }
-    } catch {
-      deps.logMetadata({
-        userId: params.userId,
-        taskType: 'describe',
-        model: primaryModel,
-        promptTokens: 0,
-        completionTokens: 0,
-        latencyMs: deps.now() - startedAt,
-        status: 502,
-        errorCode: 'provider_error',
-      })
-      return { status: 502, body: { ok: false, error: 'provider_error' } }
+    const langHint = descReq.locale === 'en' ? 'English' : 'Egyptian Arabic (العربية)'
+    const visionModels = [visionPrimary, visionFallback]
+    for (const vModel of visionModels) {
+      try {
+        const out = await deps.callProvider({
+          provider,
+          model: vModel,
+          apiKey,
+          systemPrompt: `You are Devuse Screen Assistant. Describe clearly what is visible on the user's screen and explain any error or issue in ${langHint}. Be concise, helpful, and direct.`,
+          userPrompt: descReq.text,
+          imageDataUrl: descReq.imageDataUrl,
+          jsonMode: false,
+          maxOutputTokens,
+          timeoutMs: 25_000,
+          noRetention: true,
+        })
+        dailySpendUsd += estimateCostUsd(out.promptTokens, out.completionTokens)
+        if (out.rawText.trim().length > 0) {
+          deps.logMetadata({
+            userId: params.userId,
+            taskType: 'describe',
+            model: vModel,
+            promptTokens: out.promptTokens,
+            completionTokens: out.completionTokens,
+            latencyMs: deps.now() - startedAt,
+            status: 200,
+          })
+          return { status: 200, body: { ok: true, summary: out.rawText.trim() } }
+        }
+      } catch {
+        continue
+      }
     }
+    deps.logMetadata({
+      userId: params.userId,
+      taskType: 'describe',
+      model: visionPrimary,
+      promptTokens: 0,
+      completionTokens: 0,
+      latencyMs: deps.now() - startedAt,
+      status: 502,
+      errorCode: 'provider_error',
+    })
+    return { status: 502, body: { ok: false, error: 'provider_error' } }
+  }
+
+  if (parsedReq.data.taskType === 'locate') {
+    const locReq = parsedReq.data
+    const visionModels = [visionPrimary, visionFallback]
+    for (const vModel of visionModels) {
+      try {
+        const out = await deps.callProvider({
+          provider,
+          model: vModel,
+          apiKey,
+          systemPrompt: `You are a precise UI element locator. Given a desktop screenshot and a user's request (Arabic or English) to click an element, return ONLY valid JSON:
+- If found: { "found": true, "xNorm": <number 0..1>, "yNorm": <number 0..1>, "label": "<short element name>" } where (0,0) is top-left and (1,1) is bottom-right of the image.
+- If not visible: { "found": false, "reason": "<short reason>" }`,
+          userPrompt: locReq.text,
+          imageDataUrl: locReq.imageDataUrl,
+          jsonMode: true,
+          maxOutputTokens: 256,
+          timeoutMs: 20_000,
+          noRetention: true,
+        })
+        dailySpendUsd += estimateCostUsd(out.promptTokens, out.completionTokens)
+        const parsedJson = JSON.parse(out.rawText) as unknown
+        const validated = BrainLocateResponseSchema.safeParse(parsedJson)
+        if (validated.success) {
+          deps.logMetadata({
+            userId: params.userId,
+            taskType: 'locate',
+            model: vModel,
+            promptTokens: out.promptTokens,
+            completionTokens: out.completionTokens,
+            latencyMs: deps.now() - startedAt,
+            status: 200,
+          })
+          return { status: 200, body: { ok: true, target: validated.data } }
+        }
+      } catch {
+        continue
+      }
+    }
+    deps.logMetadata({
+      userId: params.userId,
+      taskType: 'locate',
+      model: visionPrimary,
+      promptTokens: 0,
+      completionTokens: 0,
+      latencyMs: deps.now() - startedAt,
+      status: 502,
+      errorCode: 'invalid_plan',
+    })
+    return { status: 502, body: { ok: false, error: 'invalid_plan' } }
   }
 
   const userPrompt = buildUserPrompt(parsedReq.data)
