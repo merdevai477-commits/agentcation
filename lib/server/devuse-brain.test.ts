@@ -186,3 +186,56 @@ test('content-blind sentinel test: never logs command text or model response bod
   assert.equal(logs[0]?.userId, 'u-sentinel')
   assert.equal(logs[0]?.promptTokens, 100)
 })
+
+test('supports taskType: describe with valid imageDataUrl and never logs image or prompt', async () => {
+  resetBrainStateForTest()
+  const sentinelText = 'SENTINEL_PROBLEM_TEXT_123'
+  const fakeImg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA=='
+  const { deps, logs, warnings } = makeDeps({
+    callProvider: async (input) => {
+      assert.equal(input.imageDataUrl, fakeImg)
+      assert.equal(input.jsonMode, false)
+      return {
+        rawText: 'يظهر خطأ في نافذة التطبيق.',
+        promptTokens: 300,
+        completionTokens: 45,
+      }
+    },
+  })
+
+  const okRes = await handleBrainPlan(
+    {
+      userId: 'u-desc',
+      rawBody: {
+        taskType: 'describe',
+        text: sentinelText,
+        imageDataUrl: fakeImg,
+        locale: 'ar',
+        clientVersion: '0.1.4',
+      },
+    },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(okRes.status, 200)
+  assert.equal(okRes.body.summary, 'يظهر خطأ في نافذة التطبيق.')
+
+  const serialized = JSON.stringify({ logs, warnings })
+  assert.equal(serialized.includes(sentinelText), false)
+  assert.equal(serialized.includes('/9j/4AAQ'), false)
+
+  const badImgRes = await handleBrainPlan(
+    {
+      userId: 'u-desc',
+      rawBody: {
+        taskType: 'describe',
+        text: 'describe',
+        imageDataUrl: 'https://evil.example/a.png',
+        clientVersion: '0.1.4',
+      },
+    },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(badImgRes.status, 400)
+})

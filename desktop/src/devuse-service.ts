@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, safeStorage, session, type IpcMainInvokeEvent } from 'electron'
 import os from 'node:os'
 import path from 'node:path'
 import {
@@ -7,6 +7,7 @@ import {
   type EngineEvent,
 } from '@devuse/engine'
 import { resolveServerUrl } from './config'
+import { launchChromeWithProfile, listChromeProfiles } from './devuse-chrome'
 import { GatewayBrainAdapter } from './devuse-gateway'
 import { DevuseIsland } from './devuse-island'
 import {
@@ -83,7 +84,59 @@ export class DevuseHostService {
       model: gatewayModel,
       clientVersion: app.getVersion(),
       disableDirectProvider: true,
-      disableDescribeScreen: true,
+      disableDescribeScreen: false,
+      requestVisionConsent: async () => {
+        const current = this.settingsStore.getSettings()
+        if (current.visionConsentGranted) return true
+        const win = this.getMainWindow()
+        const res = await dialog.showMessageBox(win ?? undefined!, {
+          type: 'question',
+          buttons: ['رفض / Cancel', 'موافقة دائمة / Allow Always'],
+          defaultId: 1,
+          cancelId: 0,
+          title: 'إذن وصف الشاشة والمشاكل — Devuse',
+          message: 'السماح لـ Devuse بتصوير الشاشة لتحليل المشاكل؟',
+          detail:
+            'سيتم طلب موافقتك مرة واحدة فقط. لن تظهر نافذة Devuse أو الهالة في اللقطة، وسيتم التحليل عبر سيرفر Agentication فقط.',
+        })
+        if (res.response === 1) {
+          this.settingsStore.updateSettings({ visionConsentGranted: true })
+          return true
+        }
+        return false
+      },
+      resolveChromeProfile: async () => this.ensurePreferredChromeProfile(),
+      openChrome: async () => {
+        const profile = await this.ensurePreferredChromeProfile()
+        const profiles = listChromeProfiles()
+        const matched = profiles.find((p) => p.directory === profile)
+        const res = launchChromeWithProfile(profile)
+        return { ok: res.ok, profileName: matched?.label, reason: res.reason }
+      },
+      capture: {
+        listSources: async () => {
+          const sources = await desktopCapturer.getSources({
+            types: ['screen', 'window'],
+            thumbnailSize: { width: 1280, height: 720 },
+          })
+          return sources.map((s) => ({
+            id: s.id,
+            name: s.name,
+            displayId: s.display_id,
+            kind: s.id.startsWith('screen:') ? ('screen' as const) : ('window' as const),
+          }))
+        },
+        capturePrimaryScreenDataUrl: async () => {
+          const sources = await desktopCapturer.getSources({
+            types: ['screen'],
+            thumbnailSize: { width: 1280, height: 720 },
+          })
+          const primary = sources[0]
+          if (!primary) return undefined
+          const jpeg = primary.thumbnail.toJPEG(78)
+          return `data:image/jpeg;base64,${jpeg.toString('base64')}`
+        },
+      },
       logger: {
         info: (msg) => logger.info(`[devuse] ${String(msg)}`),
         warn: (msg) => logger.warn(`[devuse] ${String(msg)}`),
@@ -105,6 +158,39 @@ export class DevuseHostService {
         },
       },
     })
+  }
+
+  private async ensurePreferredChromeProfile(): Promise<string | undefined> {
+    const saved = this.settingsStore.getSettings().preferredChromeProfile
+    const profiles = listChromeProfiles()
+    if (saved && profiles.some((p) => p.directory === saved)) {
+      return saved
+    }
+    if (profiles.length === 0) return undefined
+    if (profiles.length === 1) {
+      const only = profiles[0]!.directory
+      this.settingsStore.updateSettings({ preferredChromeProfile: only })
+      return only
+    }
+
+    const win = this.getMainWindow()
+    const choices = profiles.slice(0, 6)
+    const buttons = [...choices.map((p) => p.label), 'إلغاء / Cancel']
+    const res = await dialog.showMessageBox(win ?? undefined!, {
+      type: 'question',
+      buttons,
+      defaultId: 0,
+      cancelId: buttons.length - 1,
+      title: 'اختر حساب Google Chrome — Devuse',
+      message: 'اختر حساب جوجل الذي سيفتحه Devuse دائماً في Chrome:',
+      detail: 'سيتم حفظ اختيارك مرة واحدة فقط ولن يُطلب منك مرة أخرى.',
+    })
+    if (res.response >= 0 && res.response < choices.length) {
+      const chosen = choices[res.response]!.directory
+      this.settingsStore.updateSettings({ preferredChromeProfile: chosen })
+      return chosen
+    }
+    return undefined
   }
 
   private assertSender(event: IpcMainInvokeEvent): void {

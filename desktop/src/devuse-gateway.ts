@@ -1,6 +1,8 @@
 import type {
   GatewayErrorCode,
   ModelAdapter,
+  ModelDescribeRequest,
+  ModelDescribeResponse,
   ModelPlanRequest,
   ModelPlanResponse,
 } from '@devuse/engine'
@@ -30,6 +32,11 @@ const GatewaySuccessSchema = z.object({
         .optional(),
     }),
   ]),
+})
+
+const GatewayDescribeSuccessSchema = z.object({
+  ok: z.literal(true),
+  summary: z.string().min(1),
 })
 
 const GatewayErrorSchema = z.object({
@@ -98,6 +105,38 @@ export class GatewayBrainAdapter implements ModelAdapter {
       if (parsedErr.success) {
         return parsedErr.data
       }
+      const fallbackCode: GatewayErrorCode =
+        res.status === 429 ? 'rate_limited' : res.status === 503 ? 'disabled' : 'provider_error'
+      return { ok: false, error: fallbackCode }
+    } catch {
+      return { ok: false, error: 'unreachable' }
+    }
+  }
+
+  async describe(req: ModelDescribeRequest): Promise<ModelDescribeResponse> {
+    const payload = {
+      taskType: 'describe' as const,
+      text: req.text.slice(0, 1200),
+      imageDataUrl: req.imageDataUrl,
+      ...(req.locale ? { locale: req.locale } : {}),
+      clientVersion: req.clientVersion,
+    }
+    try {
+      const res = await this.fetchFn(this.endpointUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(28_000),
+      })
+      const data = await res.json().catch(() => null)
+      if (res.ok) {
+        const parsedOk = GatewayDescribeSuccessSchema.safeParse(data)
+        if (parsedOk.success) return parsedOk.data
+        return { ok: false, error: 'provider_error' }
+      }
+      if (res.status === 401) return { ok: false, error: 'unauthenticated' }
+      const parsedErr = GatewayErrorSchema.safeParse(data)
+      if (parsedErr.success) return parsedErr.data
       const fallbackCode: GatewayErrorCode =
         res.status === 429 ? 'rate_limited' : res.status === 503 ? 'disabled' : 'provider_error'
       return { ok: false, error: fallbackCode }

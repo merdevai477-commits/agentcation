@@ -1,5 +1,6 @@
 import { setPathsAdapter, type EngineAdapters, type GatewayErrorCode } from './adapters';
 import { AppIndexService } from './appIndex';
+import { realDeps } from './appLauncher';
 import { setAppLogger } from './appLogger';
 import { parseCommand } from './commandParser';
 import { runCommandPipeline, type PipelineRunOptions } from './commandPipeline';
@@ -212,9 +213,15 @@ export function createDevuseEngine(
               ? await Promise.resolve(adapters.secrets.getSecret('vlmApiKey'))
               : undefined;
 
-          if (adapters.disableDescribeScreen) {
-            const preParsed = parseCommand(input.text);
-            if (preParsed.intent === 'describe_screen') {
+          const preParsed = parseCommand(input.text);
+          const isDescribeRequest =
+            preParsed.intent === 'describe_screen' ||
+            /وصف المشكلة|ايه المشكلة|إيه المشكلة|ما المشكلة|اوصف الشاشة|اشرح الخطأ|describe.*problem|what.*error/i.test(
+              input.text,
+            );
+
+          if (isDescribeRequest) {
+            if (adapters.disableDescribeScreen) {
               queue.push({
                 type: 'result',
                 id: input.id,
@@ -223,6 +230,135 @@ export function createDevuseEngine(
               });
               return;
             }
+            if (!adapters.model?.describe || !adapters.capture?.capturePrimaryScreenDataUrl) {
+              queue.push({
+                type: 'result',
+                id: input.id,
+                ok: false,
+                summary: 'Screen description is not configured in this build.',
+              });
+              return;
+            }
+            const hasConsent = settings?.visionConsentGranted === true;
+            if (!hasConsent) {
+              const granted = adapters.requestVisionConsent
+                ? await adapters.requestVisionConsent()
+                : false;
+              if (!granted) {
+                queue.push({
+                  type: 'result',
+                  id: input.id,
+                  ok: false,
+                  summary: 'تم إلغاء وصف الشاشة لعدم منح الإذن. / Screen capture consent declined.',
+                });
+                return;
+              }
+            }
+            queue.push({
+              type: 'step_started',
+              id: input.id,
+              taskId: 'describe',
+              label: settings?.language === 'en' ? 'Analyzing screen' : 'تحليل الشاشة ووصف المشكلة',
+              stepIndex: 0,
+              totalSteps: 1,
+              elapsedMs: 0,
+            });
+            const t0 = Date.now();
+            const imageDataUrl = await adapters.capture.capturePrimaryScreenDataUrl();
+            if (!imageDataUrl) {
+              queue.push({
+                type: 'result',
+                id: input.id,
+                ok: false,
+                summary: 'تعذر التقاط الشاشة. / Could not capture screen.',
+              });
+              return;
+            }
+            const descRes = await adapters.model.describe({
+              taskType: 'describe',
+              text: input.text,
+              imageDataUrl,
+              locale: settings?.language ?? 'ar',
+              clientVersion: adapters.clientVersion ?? '0.1.4',
+            });
+            if (!descRes.ok) {
+              queue.push({
+                type: 'result',
+                id: input.id,
+                ok: false,
+                summary: formatGatewayError(descRes.error),
+              });
+              return;
+            }
+            queue.push({
+              type: 'step_done',
+              id: input.id,
+              taskId: 'describe',
+              label: settings?.language === 'en' ? 'Screen analyzed' : 'تم تحليل الشاشة',
+              stepIndex: 0,
+              totalSteps: 1,
+              elapsedMs: Date.now() - t0,
+              outcome: { launched: true, foreground: true, ready: true },
+            });
+            queue.push({
+              type: 'describe_result',
+              id: input.id,
+              text: descRes.summary,
+              thumbnailDataUrl: imageDataUrl,
+            });
+            queue.push({
+              type: 'result',
+              id: input.id,
+              ok: true,
+              summary: descRes.summary,
+            });
+            return;
+          }
+
+          const isDirectChromeRequest =
+            adapters.openChrome &&
+            /^(افتح|شغل|open)?\s*(جوجل\s*)?(كروم|كروا|chrome|google\s*chrome)$/i.test(
+              input.text.trim(),
+            );
+          if (isDirectChromeRequest && adapters.openChrome) {
+            queue.push({
+              type: 'step_started',
+              id: input.id,
+              taskId: 'chrome',
+              label: 'Google Chrome',
+              stepIndex: 0,
+              totalSteps: 1,
+              elapsedMs: 0,
+            });
+            const t0 = Date.now();
+            const chromeRes = await adapters.openChrome();
+            queue.push({
+              type: chromeRes.ok ? 'step_done' : 'step_failed',
+              id: input.id,
+              taskId: 'chrome',
+              label: chromeRes.profileName ? `Chrome (${chromeRes.profileName})` : 'Google Chrome',
+              stepIndex: 0,
+              totalSteps: 1,
+              elapsedMs: Date.now() - t0,
+              strategy: 'chrome_profile',
+              outcome: {
+                launched: chromeRes.ok,
+                foreground: chromeRes.ok,
+                ready: chromeRes.ok,
+                reason: chromeRes.reason,
+              },
+            });
+            queue.push({
+              type: 'result',
+              id: input.id,
+              ok: chromeRes.ok,
+              summary: chromeRes.ok
+                ? chromeRes.profileName
+                  ? `تم فتح كروم بحساب ${chromeRes.profileName}`
+                  : 'تم فتح جوجل كروم.'
+                : chromeRes.reason || 'تعذر فتح جوجل كروم.',
+            });
+            return;
           }
 
           beginUserSession(input.text.slice(0, 64), {
@@ -280,6 +416,9 @@ export function createDevuseEngine(
           const opts: PipelineRunOptions = {
             index,
             locations,
+            deps: adapters.resolveChromeProfile
+              ? { ...realDeps, resolveChromeProfile: adapters.resolveChromeProfile }
+              : undefined,
             signal: controller.signal,
             vlmBaseUrl: directDisabled ? undefined : vlmBaseUrl,
             vlmApiKey,

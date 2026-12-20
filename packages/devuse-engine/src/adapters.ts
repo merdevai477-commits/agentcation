@@ -14,6 +14,8 @@ export interface DevuseSettings {
   vlmBaseUrl?: string;
   allowedProjectDirs: string[];
   language?: 'ar' | 'en';
+  visionConsentGranted?: boolean;
+  preferredChromeProfile?: string;
 }
 
 export interface SettingsAdapter {
@@ -29,6 +31,7 @@ export interface SecretStore {
 export interface CaptureAdapter {
   listSources(): Promise<CaptureSource[]>;
   captureScreen?(sourceId: string): Promise<string | undefined>;
+  capturePrimaryScreenDataUrl?(): Promise<string | undefined>;
 }
 
 export interface ConfirmAdapter {
@@ -75,8 +78,21 @@ export type ModelPlanResponse =
     }
   | { ok: false; error: GatewayErrorCode; message?: string };
 
+export interface ModelDescribeRequest {
+  taskType: 'describe';
+  text: string;
+  imageDataUrl: string;
+  locale?: string;
+  clientVersion: string;
+}
+
+export type ModelDescribeResponse =
+  | { ok: true; summary: string }
+  | { ok: false; error: GatewayErrorCode; message?: string };
+
 export interface ModelAdapter {
   plan(req: ModelPlanRequest): Promise<ModelPlanResponse>;
+  describe?(req: ModelDescribeRequest): Promise<ModelDescribeResponse>;
 }
 
 export interface EngineAdapters {
@@ -91,6 +107,9 @@ export interface EngineAdapters {
   clientVersion?: string;
   disableDirectProvider?: boolean;
   disableDescribeScreen?: boolean;
+  requestVisionConsent?: () => Promise<boolean>;
+  resolveChromeProfile?: () => Promise<string | undefined>;
+  openChrome?: () => Promise<{ ok: boolean; profileName?: string; reason?: string }>;
 }
 
 let currentPathsAdapter: PathsAdapter = {

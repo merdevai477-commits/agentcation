@@ -50,6 +50,8 @@ export class NativeDevuseSettingsStore implements SettingsAdapter {
       armingDelayMs: DEVUSE_MIN_ARMING_MS,
       allowedProjectDirs: [],
       language: 'ar',
+      visionConsentGranted: false,
+      preferredChromeProfile: undefined,
     }
     try {
       if (!fs.existsSync(this.filePath)) return defaults
@@ -63,6 +65,11 @@ export class NativeDevuseSettingsStore implements SettingsAdapter {
           ? parsed.allowedProjectDirs.filter((d): d is string => typeof d === 'string' && d.trim().length > 0)
           : [],
         language: parsed.language === 'en' ? 'en' : 'ar',
+        visionConsentGranted: parsed.visionConsentGranted === true,
+        preferredChromeProfile:
+          typeof parsed.preferredChromeProfile === 'string' && parsed.preferredChromeProfile.trim()
+            ? parsed.preferredChromeProfile.trim()
+            : undefined,
       }
     } catch {
       return defaults

@@ -38,7 +38,27 @@ export const BrainRequestSchema = z
     }
   })
 
+export const DEVUSE_MAX_IMAGE_DATA_URL_LEN = 2_500_000
+const IMAGE_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i
+
+export const BrainDescribeRequestSchema = z
+  .object({
+    taskType: z.literal('describe'),
+    text: z.string().trim().min(1).max(DEVUSE_MAX_TEXT_LEN),
+    imageDataUrl: z
+      .string()
+      .min(32)
+      .max(DEVUSE_MAX_IMAGE_DATA_URL_LEN)
+      .refine((v) => IMAGE_DATA_URL_RE.test(v), 'Invalid imageDataUrl'),
+    locale: z.string().trim().max(16).optional(),
+    clientVersion: z.string().trim().min(1).max(32),
+  })
+  .strict()
+
+export const BrainAnyRequestSchema = z.union([BrainRequestSchema, BrainDescribeRequestSchema])
+
 export type BrainRequest = z.infer<typeof BrainRequestSchema>
+export type BrainDescribeRequest = z.infer<typeof BrainDescribeRequestSchema>
 
 const PlanTaskSchema = z
   .object({
@@ -106,7 +126,7 @@ export type BrainErrorCode =
 
 export interface BrainMetadataLog {
   userId: string
-  taskType: 'plan'
+  taskType: 'plan' | 'describe'
   model: string
   promptTokens: number
   completionTokens: number
@@ -127,6 +147,8 @@ export interface BrainProviderCallInput {
   apiKey: string
   systemPrompt: string
   userPrompt: string
+  imageDataUrl?: string
+  jsonMode?: boolean
   maxOutputTokens: number
   timeoutMs: number
   noRetention: boolean
@@ -193,14 +215,21 @@ export async function defaultCallProvider(
     ? 'https://openrouter.ai/api/v1/chat/completions'
     : 'https://api.openai.com/v1/chat/completions'
 
+  const userContent = input.imageDataUrl
+    ? [
+        { type: 'text', text: input.userPrompt },
+        { type: 'image_url', image_url: { url: input.imageDataUrl } },
+      ]
+    : input.userPrompt
+
   const body: Record<string, unknown> = {
     model: input.model,
     max_tokens: input.maxOutputTokens,
     temperature: 0,
-    response_format: { type: 'json_object' },
+    ...(input.jsonMode !== false ? { response_format: { type: 'json_object' } } : {}),
     messages: [
       { role: 'system', content: input.systemPrompt },
-      { role: 'user', content: input.userPrompt },
+      { role: 'user', content: userContent },
     ],
   }
 
@@ -280,7 +309,7 @@ export async function handleBrainPlan(
     return { status: 503, body: { ok: false, error: 'disabled' } }
   }
 
-  const parsedReq = BrainRequestSchema.safeParse(params.rawBody)
+  const parsedReq = BrainAnyRequestSchema.safeParse(params.rawBody)
   if (!parsedReq.success) {
     deps.logMetadata({
       userId: params.userId,
@@ -295,10 +324,12 @@ export async function handleBrainPlan(
     return { status: 400, body: { ok: false, error: 'bad_request' } }
   }
 
+  const taskType = parsedReq.data.taskType
+
   if (!limiter.check(`devuse:${params.userId}`).allowed) {
     deps.logMetadata({
       userId: params.userId,
-      taskType: 'plan',
+      taskType,
       model: 'none',
       promptTokens: 0,
       completionTokens: 0,
@@ -318,7 +349,7 @@ export async function handleBrainPlan(
   if (Number.isFinite(spendCap) && dailySpendUsd >= spendCap) {
     deps.logMetadata({
       userId: params.userId,
-      taskType: 'plan',
+      taskType,
       model: 'none',
       promptTokens: 0,
       completionTokens: 0,
@@ -331,7 +362,12 @@ export async function handleBrainPlan(
 
   const provider = deps.env.DEVUSE_BRAIN_PROVIDER || 'openrouter'
   const primaryModel =
-    deps.env.DEVUSE_BRAIN_MODEL || deps.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini'
+    taskType === 'describe'
+      ? deps.env.DEVUSE_VISION_MODEL ||
+        deps.env.DEVUSE_BRAIN_MODEL ||
+        deps.env.OPENROUTER_MODEL ||
+        'openai/gpt-4o-mini'
+      : deps.env.DEVUSE_BRAIN_MODEL || deps.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini'
   const fallbackModel = deps.env.DEVUSE_BRAIN_FALLBACK_MODEL
   const apiKey = deps.env.DEVUSE_BRAIN_API_KEY || deps.env.OPENROUTER_API_KEY || ''
   const maxOutputTokens = Math.max(
@@ -348,6 +384,48 @@ export async function handleBrainPlan(
     deps.logWarning(
       `Provider "${provider}" cannot enforce OpenRouter data_collection=deny; ensure zero-retention at provider account level.`,
     )
+  }
+
+  if (parsedReq.data.taskType === 'describe') {
+    const descReq = parsedReq.data
+    const langHint = descReq.locale === 'en' ? 'English' : 'Arabic'
+    try {
+      const out = await deps.callProvider({
+        provider,
+        model: primaryModel,
+        apiKey,
+        systemPrompt: `You are Devuse Screen Assistant. Describe what is visible on the screen and explain any error or issue clearly in ${langHint}. Be concise and actionable.`,
+        userPrompt: descReq.text,
+        imageDataUrl: descReq.imageDataUrl,
+        jsonMode: false,
+        maxOutputTokens,
+        timeoutMs: 25_000,
+        noRetention: true,
+      })
+      dailySpendUsd += estimateCostUsd(out.promptTokens, out.completionTokens)
+      deps.logMetadata({
+        userId: params.userId,
+        taskType: 'describe',
+        model: primaryModel,
+        promptTokens: out.promptTokens,
+        completionTokens: out.completionTokens,
+        latencyMs: deps.now() - startedAt,
+        status: 200,
+      })
+      return { status: 200, body: { ok: true, summary: out.rawText.trim() || 'No description returned.' } }
+    } catch {
+      deps.logMetadata({
+        userId: params.userId,
+        taskType: 'describe',
+        model: primaryModel,
+        promptTokens: 0,
+        completionTokens: 0,
+        latencyMs: deps.now() - startedAt,
+        status: 502,
+        errorCode: 'provider_error',
+      })
+      return { status: 502, body: { ok: false, error: 'provider_error' } }
+    }
   }
 
   const userPrompt = buildUserPrompt(parsedReq.data)

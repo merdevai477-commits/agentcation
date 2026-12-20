@@ -111,6 +111,7 @@ export interface LauncherDeps {
   exists(p: string): boolean;
   now(): number;
   verifyForeground?(spec: { pid?: number; procRegex?: string; titleRegex?: string }): Promise<{ ok: boolean }>;
+  resolveChromeProfile?(): Promise<string | undefined>;
 }
 
 export interface PlannedStrategy {
@@ -713,7 +714,7 @@ export async function openApp(
 /** Open an allowlisted https:// URL directly in the browser without shell interpolation. */
 export async function openWebUrl(
   url: string,
-  deps: Pick<LauncherDeps, 'spawnDetached' | 'exists' | 'now'> = realDeps,
+  deps: Pick<LauncherDeps, 'spawnDetached' | 'exists' | 'now' | 'resolveChromeProfile'> = realDeps,
 ): Promise<LaunchResult> {
   await assertVisibleAndActive(url);
   const t0 = deps.now();
@@ -736,8 +737,20 @@ export async function openWebUrl(
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
   ];
   const exe = browsers.find((b) => deps.exists(b)) ?? 'explorer.exe';
+  let chromeProfile: string | undefined;
+  if (exe.toLowerCase().endsWith('chrome.exe') && deps.resolveChromeProfile) {
+    try {
+      chromeProfile = await deps.resolveChromeProfile();
+    } catch {
+      chromeProfile = undefined;
+    }
+  }
+  const args =
+    chromeProfile && exe.toLowerCase().endsWith('chrome.exe')
+      ? [`--profile-directory=${chromeProfile}`, url]
+      : [url];
   try {
-    const { pid } = await deps.spawnDetached(exe, [url]);
+    const { pid } = await deps.spawnDetached(exe, args);
     return {
       ok: true,
       strategyUsed: 'open_url',
