@@ -15,6 +15,7 @@
   "main": "dist/main.js",
   "scripts": {
     "sync:shared": "node scripts/sync-shared.mjs",
+    "sync:engine": "npm --prefix C:/devuse/agents-eval/UI-TARS-desktop/packages/devuse-engine run build && npm pack C:/devuse/agents-eval/UI-TARS-desktop/packages/devuse-engine --pack-destination vendor && npm install ./vendor/devuse-engine-0.1.0.tgz",
     "build:icons": "node scripts/generate-icons.mjs",
     "build:ts": "npm run sync:shared && tsc -p tsconfig.json",
     "test": "npm run build:ts && node --test \"dist/**/*.test.js\"",
@@ -25,8 +26,12 @@
     "release:win": "electron-builder --win --publish always"
   },
   "dependencies": {
+    "@computer-use/nut-js": "^4.2.0",
+    "@devuse/engine": "file:vendor/devuse-engine-0.1.0.tgz",
     "electron-log": "^5.2.4",
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "sharp": "^0.33.3",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, Notification, session, shell, type IpcMainInvokeEvent } from 'electron'
 import path from 'node:path'
 import { AuthStateStore } from './auth-state'
 import {
@@ -14,6 +14,7 @@ import {
   validateSafeRelativePath,
 } from './config'
 import { extractDeepLinkFromArgv, parseDeepLink } from './deep-link'
+import { DevuseHostService } from './devuse-service'
 import { logger } from './logger'
 import { createTray } from './tray'
 import { checkForUpdatesManually, setupUpdater } from './updater'
@@ -28,6 +29,7 @@ let splashWindow: BrowserWindow | null = null
 let tray: Electron.Tray | null = null
 let isQuitting = false
 let pendingDeepLink: string | null = null
+let devuseHost: DevuseHostService | null = null
 
 // Server reads this on the very first request, so the sign-in banner paints correctly with no flash.
 app.userAgentFallback = `${app.userAgentFallback} ${DESKTOP_UA_PREFIX}${app.getVersion()}`
@@ -54,6 +56,8 @@ if (!app.requestSingleInstanceLock()) {
   })
   app.on('before-quit', () => {
     isQuitting = true
+    devuseHost?.dispose()
+    globalShortcut.unregisterAll()
   })
   app.on('window-all-closed', () => {
     /* stay alive in the tray */
@@ -74,6 +78,17 @@ function registerProtocol() {
 function start() {
   lockDownSession()
   createWindow()
+  devuseHost = new DevuseHostService(() => mainWindow)
+  devuseHost.registerIpc()
+  try {
+    const ok = globalShortcut.register('CommandOrControl+Shift+X', () => {
+      logger.info('[devuse] emergency stop hotkey triggered (Ctrl+Shift+X)')
+      devuseHost?.emergencyStop()
+    })
+    logger.info(`[devuse] globalShortcut CommandOrControl+Shift+X registered=${ok}`)
+  } catch (err) {
+    logger.warn(`[devuse] failed to register emergency stop hotkey: ${String(err)}`)
+  }
   tray = createTray({
     show: showWindow,
     navigate: (p) => navigateTo(p),

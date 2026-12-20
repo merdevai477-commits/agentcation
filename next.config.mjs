@@ -12,6 +12,21 @@ const nextConfig = {
   experimental: {
     agentUpgrade: 'security',
   },
+  async headers() {
+    return [
+      {
+        source: '/dashboard/devuse',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value:
+              "default-src 'self'; script-src 'self' 'unsafe-inline' https://*.clerk.accounts.dev https://clerk.agintication.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://img.clerk.com; connect-src 'self' https://*.clerk.accounts.dev https://clerk.agintication.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+          },
+          { key: 'X-Frame-Options', value: 'DENY' },
+        ],
+      },
+    ]
+  },
 }
 
 export default nextConfig

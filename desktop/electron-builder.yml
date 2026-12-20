@@ -16,6 +16,11 @@ files:
   - "!**/*.map"
 
 asar: true
+asarUnpack:
+  - "node_modules/@computer-use/**"
+  - "node_modules/sharp/**"
+  - "node_modules/@img/**"
+  - "node_modules/@devuse/engine/dist/*.json"
 
 # Single source of truth: PROTOCOL_SCHEME in lib/desktop-constants.ts (verified by build:icons).
 protocols:

@@ -32,3 +32,4 @@ desktop/dist/
 desktop/release/
 desktop/build/
 desktop/src/shared/
+desktop/vendor/devuse-engine-*.tgz
