@@ -330,7 +330,8 @@ export async function handleBrainPlan(
   }
 
   const provider = deps.env.DEVUSE_BRAIN_PROVIDER || 'openrouter'
-  const primaryModel = deps.env.DEVUSE_BRAIN_MODEL || 'openai/gpt-4o-mini'
+  const primaryModel =
+    deps.env.DEVUSE_BRAIN_MODEL || deps.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini'
   const fallbackModel = deps.env.DEVUSE_BRAIN_FALLBACK_MODEL
   const apiKey = deps.env.DEVUSE_BRAIN_API_KEY || deps.env.OPENROUTER_API_KEY || ''
   const maxOutputTokens = Math.max(

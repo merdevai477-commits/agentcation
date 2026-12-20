@@ -1,0 +1,507 @@
+import { setPathsAdapter, type EngineAdapters, type GatewayErrorCode } from './adapters';
+import { AppIndexService } from './appIndex';
+import { setAppLogger } from './appLogger';
+import { parseCommand } from './commandParser';
+import { runCommandPipeline, type PipelineRunOptions } from './commandPipeline';
+import { LocationMemoryService } from './locationMemory';
+import { validateGatewayPlan } from './planValidator';
+import { stopPsWorker } from './psWorker';
+import { executeTaskPlan, type StepEvent } from './taskExecutor';
+import type { Task } from './taskPlanner';
+import {
+  beginUserSession,
+  clampArmingDelayMs,
+  endUserSession,
+  lockGateOnStop,
+  setVisibilityUiBridge,
+} from './visibilityGate';
+
+export interface TaskView {
+  id: string;
+  label: string;
+  tool: string;
+}
+
+export interface StepOutcomeView {
+  launched: boolean;
+  foreground: boolean;
+  ready: boolean;
+  fallback?: string;
+  reason?: string;
+}
+
+export type EngineEvent =
+  | { type: 'arming'; id: string; remainingMs: number }
+  | { type: 'plan'; id: string; tasks: TaskView[] }
+  | {
+      type: 'step_started' | 'step_progress' | 'step_done' | 'step_failed';
+      id: string;
+      taskId: string;
+      label: string;
+      stepIndex: number;
+      totalSteps: number;
+      elapsedMs: number;
+      strategy?: string;
+      outcome?: StepOutcomeView;
+    }
+  | { type: 'question'; id: string; text: string; options: string[] }
+  | { type: 'needs_confirmation'; id: string; action: string; risk: 'low' | 'high' }
+  | { type: 'describe_result'; id: string; text: string; thumbnailDataUrl?: string }
+  | { type: 'result'; id: string; ok: boolean; summary: string };
+
+export interface SubmitCommandInput {
+  id: string;
+  sessionId: string;
+  text: string;
+}
+
+export interface DevuseEngine {
+  submitCommand(input: SubmitCommandInput): AsyncIterable<EngineEvent>;
+  answer(id: string, value: string): void;
+  confirm(id: string, approved: boolean): void;
+  stop(id?: string): void;
+}
+
+export const VLM_UNAVAILABLE_MESSAGE =
+  "this needs visual control, which isn't available in this version";
+
+interface ActiveRun {
+  id: string;
+  sessionId: string;
+  controller: AbortController;
+  pendingAnswer?: (value: string) => void;
+  pendingConfirm?: (approved: boolean) => void;
+}
+
+class AsyncEventQueue<T> implements AsyncIterable<T> {
+  private readonly buffer: T[] = [];
+  private readonly waiters: Array<(res: IteratorResult<T>) => void> = [];
+  private closed = false;
+
+  push(item: T): void {
+    if (this.closed) return;
+    const waiter = this.waiters.shift();
+    if (waiter) {
+      waiter({ value: item, done: false });
+    } else {
+      this.buffer.push(item);
+    }
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    while (this.waiters.length > 0) {
+      const waiter = this.waiters.shift();
+      if (waiter) waiter({ value: undefined as unknown as T, done: true });
+    }
+  }
+
+  [Symbol.asyncIterator](): AsyncIterator<T> {
+    return {
+      next: (): Promise<IteratorResult<T>> => {
+        if (this.buffer.length > 0) {
+          const item = this.buffer.shift()!;
+          return Promise.resolve({ value: item, done: false });
+        }
+        if (this.closed) {
+          return Promise.resolve({ value: undefined as unknown as T, done: true });
+        }
+        return new Promise<IteratorResult<T>>((resolve) => {
+          this.waiters.push(resolve);
+        });
+      },
+    };
+  }
+}
+
+function mapStepEvent(commandId: string, ev: StepEvent): EngineEvent {
+  return {
+    type: ev.type,
+    id: commandId,
+    taskId: ev.taskId,
+    label: ev.label,
+    stepIndex: ev.stepIndex,
+    totalSteps: ev.totalSteps,
+    elapsedMs: ev.elapsedMs,
+    strategy: ev.strategy,
+    outcome: ev.reason
+      ? {
+          launched: ev.ok === true,
+          foreground: ev.ok === true,
+          ready: ev.ok === true,
+          reason: ev.reason,
+        }
+      : undefined,
+  };
+}
+
+function formatGatewayError(code: GatewayErrorCode): string {
+  switch (code) {
+    case 'unauthenticated':
+      return 'Please sign in to use the Devuse Brain. / يرجى تسجيل الدخول لاستخدام Brain.'
+    case 'disabled':
+      return 'Devuse Brain is currently disabled on the server. / خدمة Brain معطلة حالياً.'
+    case 'rate_limited':
+      return 'Too many Brain requests. Please wait a moment. / تم تجاوز حد الطلبات مؤقتاً.'
+    case 'spend_cap_reached':
+      return 'Daily Brain limit reached. Local commands still work. / تم الوصول للحد اليومي.'
+    case 'invalid_plan':
+      return 'Brain returned an invalid plan and it was blocked. / تم رفض خطة غير صالحة.'
+    case 'unreachable':
+      return 'Brain unreachable. Local commands still work. / تعذر الاتصال بالخادم، الأوامر المحلية تعمل.'
+    default:
+      return 'Brain unavailable right now. Local commands still work. / تعذر تشغيل Brain حالياً.'
+  }
+}
+
+export function createDevuseEngine(
+  adapters: EngineAdapters = {},
+  pipelineRunner: typeof runCommandPipeline = runCommandPipeline,
+): DevuseEngine {
+  if (adapters.logger) setAppLogger(adapters.logger);
+  if (adapters.paths) setPathsAdapter(adapters.paths);
+  if (adapters.visibility) setVisibilityUiBridge(adapters.visibility);
+
+  let activeRun: ActiveRun | null = null;
+
+  function applySettings(): {
+    armingDelayMs: number;
+    describeModelName?: string;
+    vlmBaseUrl?: string;
+  } {
+    const settings = adapters.settings?.getSettings();
+    return {
+      armingDelayMs: clampArmingDelayMs(settings?.armingDelayMs ?? 3000),
+      describeModelName: settings?.describeModelName,
+      vlmBaseUrl: settings?.vlmBaseUrl,
+    };
+  }
+
+  return {
+    submitCommand(input: SubmitCommandInput): AsyncIterable<EngineEvent> {
+      const queue = new AsyncEventQueue<EngineEvent>();
+
+      if (activeRun !== null) {
+        queue.push({
+          type: 'result',
+          id: input.id,
+          ok: false,
+          summary: 'A command is already running. Stop it or wait for it to finish.',
+        });
+        queue.close();
+        return queue;
+      }
+
+      const controller = new AbortController();
+      const run: ActiveRun = {
+        id: input.id,
+        sessionId: input.sessionId,
+        controller,
+      };
+      activeRun = run;
+
+      void (async () => {
+        try {
+          const { armingDelayMs, describeModelName, vlmBaseUrl } = applySettings();
+          const settings = adapters.settings?.getSettings();
+          const allowedProjectDirs = settings?.allowedProjectDirs ?? [];
+          const directDisabled = adapters.disableDirectProvider === true;
+          const vlmApiKey =
+            !directDisabled && adapters.secrets
+              ? await Promise.resolve(adapters.secrets.getSecret('vlmApiKey'))
+              : undefined;
+
+          if (adapters.disableDescribeScreen) {
+            const preParsed = parseCommand(input.text);
+            if (preParsed.intent === 'describe_screen') {
+              queue.push({
+                type: 'result',
+                id: input.id,
+                ok: false,
+                summary: 'not available in this version',
+              });
+              return;
+            }
+          }
+
+          beginUserSession(input.text.slice(0, 64), {
+            totalSteps: 1,
+            armingDelayMs,
+          });
+
+          if (armingDelayMs > 0) {
+            let remaining = armingDelayMs;
+            while (remaining > 0) {
+              if (controller.signal.aborted) {
+                queue.push({
+                  type: 'result',
+                  id: input.id,
+                  ok: false,
+                  summary: 'Cancelled before execution.',
+                });
+                return;
+              }
+              queue.push({ type: 'arming', id: input.id, remainingMs: remaining });
+              const slice = Math.min(1000, remaining);
+              await new Promise<void>((resolve) => {
+                const timer = setTimeout(resolve, slice);
+                controller.signal.addEventListener(
+                  'abort',
+                  () => {
+                    clearTimeout(timer);
+                    resolve();
+                  },
+                  { once: true },
+                );
+              });
+              remaining -= slice;
+            }
+          }
+
+          if (controller.signal.aborted) {
+            queue.push({
+              type: 'result',
+              id: input.id,
+              ok: false,
+              summary: 'Cancelled by user.',
+            });
+            return;
+          }
+
+          const userDir = adapters.paths?.getUserDataDir();
+          const index = new AppIndexService(
+            userDir ? `${userDir}/app-index.json` : undefined,
+          );
+          const locations = new LocationMemoryService(
+            userDir ? `${userDir}/app-locations.json` : undefined,
+          );
+
+          const opts: PipelineRunOptions = {
+            index,
+            locations,
+            signal: controller.signal,
+            vlmBaseUrl: directDisabled ? undefined : vlmBaseUrl,
+            vlmApiKey,
+            describeModelName: directDisabled ? undefined : describeModelName,
+            onPlanPreview: (plan) => {
+              queue.push({
+                type: 'plan',
+                id: input.id,
+                tasks: plan.tasks.map((t) => ({
+                  id: t.id,
+                  label: t.label,
+                  tool: t.tool,
+                })),
+              });
+            },
+            onEvent: (ev) => {
+              queue.push(mapStepEvent(input.id, ev));
+            },
+          };
+
+          const res = await pipelineRunner(input.text, opts);
+
+          if (controller.signal.aborted) {
+            queue.push({
+              type: 'result',
+              id: input.id,
+              ok: false,
+              summary: 'Stopped by user.',
+            });
+            return;
+          }
+
+          if (res.ambiguousQuestion) {
+            const candidates = res.taskResults
+              .flatMap((r) => (r.detail ? [r.detail] : []))
+              .slice(0, 4);
+            queue.push({
+              type: 'question',
+              id: input.id,
+              text: res.ambiguousQuestion,
+              options: candidates,
+            });
+            const answer = await new Promise<string>((resolve) => {
+              run.pendingAnswer = resolve;
+              controller.signal.addEventListener('abort', () => resolve(''), {
+                once: true,
+              });
+            });
+            run.pendingAnswer = undefined;
+            if (!answer || controller.signal.aborted) {
+              queue.push({
+                type: 'result',
+                id: input.id,
+                ok: false,
+                summary: res.ambiguousQuestion,
+              });
+              return;
+            }
+            const followUp = await pipelineRunner(answer, opts);
+            queue.push({
+              type: 'result',
+              id: input.id,
+              ok: followUp.ok,
+              summary: followUp.summary || (followUp.ok ? 'Done.' : 'Failed.'),
+            });
+            return;
+          }
+
+          if (res.handoffToVlm || !res.handled) {
+            if (adapters.model) {
+              const gatewayRes = await adapters.model.plan({
+                taskType: 'plan',
+                text: input.text,
+                locale: settings?.language ?? 'ar',
+                clientVersion: adapters.clientVersion ?? '0.1.1',
+              });
+              if (!gatewayRes.ok) {
+                queue.push({
+                  type: 'result',
+                  id: input.id,
+                  ok: false,
+                  summary: formatGatewayError(gatewayRes.error),
+                });
+                return;
+              }
+              const validated = validateGatewayPlan(gatewayRes.plan, allowedProjectDirs);
+              if (!validated.ok) {
+                queue.push({
+                  type: 'result',
+                  id: input.id,
+                  ok: false,
+                  summary: `Invalid plan blocked: ${validated.reason}`,
+                });
+                return;
+              }
+              if (validated.notACommand) {
+                queue.push({
+                  type: 'result',
+                  id: input.id,
+                  ok: false,
+                  summary: 'This message is not a computer command.',
+                });
+                return;
+              }
+              if (
+                adapters.disableDescribeScreen &&
+                validated.tasks.some((t) => t.tool === 'describe_screen')
+              ) {
+                queue.push({
+                  type: 'result',
+                  id: input.id,
+                  ok: false,
+                  summary: 'not available in this version',
+                });
+                return;
+              }
+              const gwTasks: Task[] = validated.tasks.map((t) => ({
+                id: t.id,
+                tool: t.tool as Task['tool'],
+                label: String(t.args.query ?? t.args.url ?? t.tool),
+                args: t.args,
+                timeoutMs: t.timeoutMs ?? 10_000,
+                dependsOn: t.dependsOn ?? [],
+                successCheck: { kind: 'none' },
+                maxAttempts: 2,
+                onFail: t.onFail === 'continue' ? 'skip' : 'retry_alt',
+              }));
+              queue.push({
+                type: 'plan',
+                id: input.id,
+                tasks: gwTasks.map((t) => ({
+                  id: t.id,
+                  label: t.label,
+                  tool: t.tool,
+                })),
+              });
+              const taskResults = await executeTaskPlan(
+                gwTasks,
+                async (task: Task) => {
+                  const sub = await pipelineRunner(
+                    String(task.args.query ?? task.args.url ?? input.text),
+                    opts,
+                  );
+                  const first = sub.taskResults[0];
+                  return {
+                    ok: sub.ok,
+                    strategyUsed: first?.strategyUsed ?? 'gateway_plan',
+                    route: first?.route ?? 'none',
+                    detail: first?.detail ?? sub.summary,
+                    reason: first?.reason,
+                    outcome: first?.outcome ?? sub.outcome,
+                  };
+                },
+                {
+                  signal: controller.signal,
+                  onEvent: (ev: StepEvent) => queue.push(mapStepEvent(input.id, ev)),
+                },
+              );
+              const allOk = taskResults.length > 0 && taskResults.every((r) => r.ok);
+              queue.push({
+                type: 'result',
+                id: input.id,
+                ok: allOk,
+                summary:
+                  taskResults.map((r) => r.detail || r.strategyUsed).join(' · ') ||
+                  (allOk ? 'Done.' : 'Failed.'),
+              });
+              return;
+            }
+            queue.push({
+              type: 'result',
+              id: input.id,
+              ok: false,
+              summary: VLM_UNAVAILABLE_MESSAGE,
+            });
+            return;
+          }
+
+          queue.push({
+            type: 'result',
+            id: input.id,
+            ok: res.ok,
+            summary: res.summary || (res.ok ? 'Done.' : 'Failed.'),
+          });
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          queue.push({
+            type: 'result',
+            id: input.id,
+            ok: false,
+            summary: message,
+          });
+        } finally {
+          endUserSession();
+          if (activeRun?.id === input.id) {
+            activeRun = null;
+          }
+          queue.close();
+        }
+      })();
+
+      return queue;
+    },
+
+    answer(id: string, value: string): void {
+      if (activeRun?.id !== id) return;
+      activeRun.pendingAnswer?.(value);
+    },
+
+    confirm(id: string, approved: boolean): void {
+      if (activeRun?.id !== id) return;
+      activeRun.pendingConfirm?.(approved);
+    },
+
+    stop(id?: string): void {
+      lockGateOnStop();
+      stopPsWorker();
+      if (!activeRun) return;
+      if (id && activeRun.id !== id) return;
+      activeRun.controller.abort();
+      activeRun.pendingAnswer?.('');
+      activeRun.pendingConfirm?.(false);
+    },
+  };
+}

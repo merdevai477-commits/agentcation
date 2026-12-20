@@ -108,6 +108,12 @@ export function DevuseWorkspace({
     setDesktopDevuse(devuse)
     if (!devuse?.isAvailable || devuse.apiVersion !== DEVUSE_SUPPORTED_API_VERSION) return
 
+    setThreads((prev) =>
+      prev.length === 1 && prev[0]!.messages.length === 0 && prev[0]!.mode === 'assistant'
+        ? [{ ...prev[0]!, mode: 'computer' }]
+        : prev,
+    )
+
     return devuse.onEvent((ev) => {
       setThreads((prev) =>
         prev.map((thread) => ({
