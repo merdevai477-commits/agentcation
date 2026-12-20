@@ -15,9 +15,11 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "baseUrl": ".",
+    "typeRoots": ["../../desktop/node_modules/@types"],
     "paths": {
       "@computer-use/nut-js": ["../../desktop/node_modules/@computer-use/nut-js"],
-      "electron": ["../../desktop/node_modules/electron"]
+      "electron": ["../../desktop/node_modules/electron"],
+      "zod": ["../../desktop/node_modules/zod"]
     }
   },
   "include": ["src/**/*"],

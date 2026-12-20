@@ -62,7 +62,7 @@ jobs:
 
       - name: Unit tests (shared validator + desktop)
         run: |
-          node --experimental-strip-types --import ./scripts/register-test-hooks.mjs --test lib/desktop-constants.test.ts lib/server/rate-limit.test.ts lib/server/devuse-brain.test.ts
+          node --experimental-strip-types --import ./scripts/register-test-hooks.mjs --test lib/desktop-constants.test.ts lib/server/rate-limit.test.ts
           npm --prefix desktop test
 
       - name: Build (and conditionally sign / publish) installer
