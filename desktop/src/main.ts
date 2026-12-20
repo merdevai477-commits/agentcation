@@ -14,6 +14,7 @@ import {
   validateSafeRelativePath,
 } from './config'
 import { extractDeepLinkFromArgv, parseDeepLink } from './deep-link'
+import { DevuseQuickChat } from './devuse-quick-chat'
 import { DevuseHostService } from './devuse-service'
 import { logger } from './logger'
 import { createTray } from './tray'
@@ -30,6 +31,7 @@ let tray: Electron.Tray | null = null
 let isQuitting = false
 let pendingDeepLink: string | null = null
 let devuseHost: DevuseHostService | null = null
+let devuseQuickChat: DevuseQuickChat | null = null
 
 // Server reads this on the very first request, so the sign-in banner paints correctly with no flash.
 app.userAgentFallback = `${app.userAgentFallback} ${DESKTOP_UA_PREFIX}${app.getVersion()}`
@@ -56,6 +58,7 @@ if (!app.requestSingleInstanceLock()) {
   })
   app.on('before-quit', () => {
     isQuitting = true
+    devuseQuickChat?.destroy()
     devuseHost?.dispose()
     globalShortcut.unregisterAll()
   })
@@ -80,14 +83,28 @@ function start() {
   createWindow()
   devuseHost = new DevuseHostService(() => mainWindow)
   devuseHost.registerIpc()
+  devuseQuickChat = new DevuseQuickChat((text) => {
+    devuseHost?.submitCommandDirect({
+      id: `qc-${Date.now()}`,
+      sessionId: 'quick-chat',
+      text,
+    })
+  })
   try {
     const ok = globalShortcut.register('CommandOrControl+Shift+X', () => {
       logger.info('[devuse] emergency stop hotkey triggered (Ctrl+Shift+X)')
       devuseHost?.emergencyStop()
     })
     logger.info(`[devuse] globalShortcut CommandOrControl+Shift+X registered=${ok}`)
+    const qc1 = globalShortcut.register('CommandOrControl+Shift+U', () => {
+      devuseQuickChat?.toggle()
+    })
+    const qc2 = globalShortcut.register('Alt+Shift+D', () => {
+      devuseQuickChat?.toggle()
+    })
+    logger.info(`[devuse] quick-chat shortcuts Ctrl+Shift+U=${qc1} Alt+Shift+D=${qc2}`)
   } catch (err) {
-    logger.warn(`[devuse] failed to register emergency stop hotkey: ${String(err)}`)
+    logger.warn(`[devuse] failed to register global shortcuts: ${String(err)}`)
   }
   tray = createTray({
     show: showWindow,

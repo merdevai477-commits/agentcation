@@ -93,10 +93,11 @@ export function DevuseComposer({
               <button
                 type="button"
                 onClick={onStop}
-                className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/20 px-2.5 py-1 text-[11px] font-medium text-rose-200 transition hover:bg-rose-500/30"
+                title={copy.stopBtn}
+                aria-label={copy.stopBtn}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-rose-400/45 bg-rose-500/20 shadow-[0_0_14px_rgba(244,63,94,0.35)] transition hover:bg-rose-500/35"
               >
-                <Square size={11} />
-                <span>{copy.stopBtn}</span>
+                <span className="block h-3 w-3 rounded-[3px] bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.85)]" />
               </button>
             ) : (
               <button
@@ -117,23 +118,25 @@ export function DevuseComposer({
           {computerUnavailableReason || copy.desktopOnlyError}
         </div>
       ) : (
-        <div className="flex items-end gap-2 rounded-2xl border border-white/[0.1] bg-white/[0.03] p-2 transition focus-within:border-white/20">
+        <div className="flex items-end gap-2 rounded-2xl border border-white/[0.12] bg-white/[0.04] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition focus-within:border-cyan-400/45 focus-within:shadow-[0_0_0_2px_rgba(34,211,238,0.12)]">
           <textarea
             rows={2}
             value={draft}
             onChange={(e) => onDraftChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={isComputer ? copy.computerPlaceholder : copy.placeholder}
-            className="max-h-36 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
+            className="max-h-36 min-h-[44px] flex-1 resize-none bg-transparent px-2.5 py-1.5 text-[13px] text-slate-100 placeholder:text-slate-500 focus:outline-none"
           />
           <button
             type="submit"
             disabled={!canSend}
             className={cn(
-              'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40',
-              isDave
-                ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                : 'bg-sky-500 text-slate-950 hover:bg-sky-400',
+              'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40',
+              isComputer
+                ? 'bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)] hover:brightness-110'
+                : isDave
+                  ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                  : 'bg-sky-500 text-slate-950 hover:bg-sky-400',
             )}
           >
             <Send size={13} />

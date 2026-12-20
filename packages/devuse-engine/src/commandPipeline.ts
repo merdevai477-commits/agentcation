@@ -718,17 +718,22 @@ export async function runCommandPipeline(
   }
 
   // If plan contains visual/VLM steps after initial deterministic steps, execute deterministic prefix first
+  let lastOpenedAppHint: string | undefined;
   const taskResults = await executeTaskPlan(
     plan.tasks,
     async (task, ctx): Promise<AttemptOutcome> => {
       if (task.tool === 'open_app' || task.tool === 'focus_app') {
-        return runOpenAppTask(task, ctx, {
+        const res = await runOpenAppTask(task, ctx, {
           index,
           locations,
           deps,
           timings,
           allowCascadeSearch: options.allowCascadeSearch !== false,
         });
+        if (res.ok) {
+          lastOpenedAppHint = res.matchedApp || String(task.args.query ?? '').trim() || undefined;
+        }
+        return res;
       }
       if (task.tool === 'open_url') {
         const url = String(task.args.url ?? '');
@@ -824,6 +829,11 @@ export async function runCommandPipeline(
         };
       }
       if (task.tool === 'type_text') {
+        if (lastOpenedAppHint) {
+          await new Promise((r) => setTimeout(r, 450));
+          const escaped = lastOpenedAppHint.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          await focusWindowByTitleRegex(escaped).catch(() => undefined);
+        }
         const res = await typeText(String(task.args.text ?? ''));
         return {
           ok: res.ok,
@@ -841,6 +851,11 @@ export async function runCommandPipeline(
         };
       }
       if (task.tool === 'press_keys') {
+        if (lastOpenedAppHint) {
+          await new Promise((r) => setTimeout(r, 300));
+          const escaped = lastOpenedAppHint.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          await focusWindowByTitleRegex(escaped).catch(() => undefined);
+        }
         const res = await pressKeys(String(task.args.keys ?? ''));
         return {
           ok: res.ok,

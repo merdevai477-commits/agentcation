@@ -280,10 +280,19 @@ export function DevuseWorkspace({
   return (
     <section
       className={cn(
-        'flex h-[calc(100dvh-11.5rem)] min-h-[540px] flex-col overflow-hidden rounded-2xl border border-white/[0.08] lg:flex-row',
-        isDave ? 'bg-white/[0.02]' : 'bz-glass',
+        'relative flex h-[calc(100dvh-11.5rem)] min-h-[560px] flex-col overflow-hidden rounded-3xl border border-white/[0.1] shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-2xl lg:flex-row',
+        isDave ? 'bg-[#070b14]/90' : 'bz-glass bg-[#080d1a]/80',
       )}
     >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-24 end-12 h-64 w-64 rounded-full bg-cyan-500/10 blur-3xl"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-24 start-20 h-64 w-64 rounded-full bg-violet-500/10 blur-3xl"
+      />
+
       <DevuseSidebar
         lang={lang}
         variant={variant}
@@ -298,38 +307,41 @@ export function DevuseWorkspace({
         openMobile={mobileThreadsOpen}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.015] px-5 py-3.5 backdrop-blur-xl">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileThreadsOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] text-slate-300 lg:hidden"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-slate-300 lg:hidden"
             >
               <PanelLeft size={13} />
               <span>{copy.toggleThreads}</span>
             </button>
-            <div
-              className={cn(
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border',
-                isDave
-                  ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300'
-                  : 'border-sky-400/30 bg-sky-500/15 text-sky-300',
-              )}
-            >
-              <Bot size={16} />
+            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[#0b1222] shadow-[0_0_20px_rgba(34,211,238,0.2)]">
+              <img src="/logo-mark.svg" alt="Devuse" width={22} height={22} />
+              <span
+                className={cn(
+                  'absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[#070b14]',
+                  activeThread.mode === 'computer' && isComputerAvailable
+                    ? 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)]'
+                    : 'bg-slate-500',
+                )}
+              />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="truncate text-sm font-semibold text-white">
+                <h2 className="truncate text-sm font-semibold tracking-tight text-white">
                   {activeThread.title}
                 </h2>
                 <span
                   className={cn(
-                    'rounded-full border px-2 py-0.5 font-mono text-[10px]',
-                    isDave
-                      ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
-                      : 'border-sky-400/30 bg-sky-500/10 text-sky-200',
+                    'rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium',
+                    activeThread.mode === 'computer'
+                      ? 'border-cyan-400/35 bg-cyan-500/15 text-cyan-200'
+                      : isDave
+                        ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
+                        : 'border-sky-400/30 bg-sky-500/10 text-sky-200',
                   )}
                 >
                   {activeThread.mode === 'computer' ? copy.computerActiveBadge : copy.uiReadyBadge}
@@ -342,16 +354,28 @@ export function DevuseWorkspace({
             </div>
           </div>
 
-          {activeThread.messages.length > 0 ? (
-            <button
-              type="button"
-              onClick={handleClearActive}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-slate-300 transition hover:border-white/20 hover:bg-white/[0.06] hover:text-white"
-            >
-              <RotateCcw size={12} />
-              <span>{copy.clearChat}</span>
-            </button>
-          ) : null}
+          <div className="flex items-center gap-2">
+            {isComputerAvailable ? (
+              <span
+                className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] text-slate-300 sm:inline-flex"
+                title="Open floating Devuse Quick Chat anywhere"
+              >
+                <span>{lang === 'ar' ? 'شات سريع' : 'Quick Chat'}</span>
+                <kbd className="rounded bg-black/50 px-1.5 py-0.5 text-cyan-300">Ctrl+Shift+U</kbd>
+              </span>
+            ) : null}
+
+            {activeThread.messages.length > 0 ? (
+              <button
+                type="button"
+                onClick={handleClearActive}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
+              >
+                <RotateCcw size={12} />
+                <span>{copy.clearChat}</span>
+              </button>
+            ) : null}
+          </div>
         </header>
 
         <DevuseMessageList

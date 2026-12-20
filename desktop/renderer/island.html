@@ -193,6 +193,30 @@
       color: #ffe4e6;
     }
     button.stop:hover { background: rgba(244, 63, 94, 0.4); }
+    button.stop-icon {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      background: rgba(244, 63, 94, 0.2);
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.35);
+    }
+    button.stop-icon:hover {
+      background: rgba(244, 63, 94, 0.38);
+      box-shadow: 0 0 18px rgba(244, 63, 94, 0.55);
+    }
+    .red-square {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: #f43f5e;
+      box-shadow: 0 0 8px rgba(244, 63, 94, 0.85);
+      display: block;
+    }
     button.approve {
       border-color: rgba(52, 211, 153, 0.45);
       background: rgba(16, 185, 129, 0.25);
@@ -268,14 +292,18 @@
 
       if (state.mode === 'arming' && state.commandId) {
         const btn = document.createElement('button');
-        btn.className = 'stop';
-        btn.textContent = 'إلغاء';
+        btn.className = 'stop-icon';
+        btn.title = 'إلغاء (Ctrl+Shift+X)';
+        btn.setAttribute('aria-label', 'Cancel');
+        btn.innerHTML = '<span class="red-square"></span>';
         btn.onclick = () => window.islandBridge.sendAction({ kind: 'cancel', id: state.commandId });
         actionsEl.appendChild(btn);
       } else if (state.mode === 'running') {
         const btn = document.createElement('button');
-        btn.className = 'stop';
-        btn.textContent = 'إيقاف';
+        btn.className = 'stop-icon';
+        btn.title = 'إيقاف (Ctrl+Shift+X)';
+        btn.setAttribute('aria-label', 'Stop');
+        btn.innerHTML = '<span class="red-square"></span>';
         btn.onclick = () => window.islandBridge.sendAction({ kind: 'stop', id: state.commandId });
         actionsEl.appendChild(btn);
       } else if (state.mode === 'confirm' && state.commandId) {

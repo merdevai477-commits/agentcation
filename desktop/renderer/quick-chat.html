@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+  <title>Devuse Quick Chat</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f8fafc;
+    }
+    .wrap {
+      width: 100%;
+      height: 100%;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .panel {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      width: 100%;
+      border-radius: 22px;
+      background: rgba(8, 12, 24, 0.88);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.65),
+        0 0 36px rgba(34, 211, 238, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .brand-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+    .brand-sub {
+      font-size: 10.5px;
+      color: #94a3b8;
+    }
+    .kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 6px;
+      padding: 2px 6px;
+    }
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      padding: 6px 8px 6px 12px;
+    }
+    .input-row:focus-within {
+      border-color: rgba(34, 211, 238, 0.55);
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.14);
+    }
+    input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #f8fafc;
+      font-size: 13.5px;
+      padding: 6px 4px;
+    }
+    input::placeholder { color: #64748b; }
+    .send-btn {
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #22d3ee, #4c8dff);
+      color: #020617;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 14px;
+      cursor: pointer;
+    }
+    .send-btn:hover { opacity: 0.92; }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: #cbd5e1;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .chip:hover {
+      border-color: rgba(34, 211, 238, 0.4);
+      background: rgba(34, 211, 238, 0.12);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <form class="panel" id="form" dir="auto">
+      <div class="header">
+        <div class="brand">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" width="28" height="28">
+            <defs>
+              <linearGradient id="qc-node" x1="12" y1="2" x2="20" y2="10" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#4c8dff" />
+                <stop offset="1" stop-color="#7c5cff" />
+              </linearGradient>
+            </defs>
+            <rect width="32" height="32" rx="9" fill="#0b1222" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
+            <path d="M16 7 8 25M16 7l8 18M11.1 18h9.8" stroke="#e8ecf6" stroke-opacity="0.88" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="16" cy="7" r="3.6" fill="url(#qc-node)" />
+            <circle cx="8" cy="25" r="2.6" fill="#e8ecf6" />
+            <circle cx="24" cy="25" r="2.6" fill="#e8ecf6" />
+          </svg>
+          <div>
+            <div class="brand-title">Devuse Quick Command</div>
+            <div class="brand-sub">أكتب أمرك للكمبيوتر وسيتولى Devuse التنفيذ فوراً</div>
+          </div>
+        </div>
+        <span class="kbd">Esc</span>
+      </div>
+
+      <div class="input-row">
+        <input id="input" type="text" dir="auto" placeholder="مثال: افتح النوت باد واكتب مرحباً — أو افتح كروم..." autocomplete="off" />
+        <button type="submit" class="send-btn">تنفيذ</button>
+      </div>
+
+      <div class="chips">
+        <button type="button" class="chip" data-cmd="افتح النوت باد واكتب مرحباً">افتح النوت باد واكتب مرحباً</button>
+        <button type="button" class="chip" data-cmd="افتح كروم">افتح كروم</button>
+        <button type="button" class="chip" data-cmd="اوصف الشاشة">اوصف الشاشة</button>
+      </div>
+    </form>
+  </div>
+  <script>
+    const form = document.getElementById('form');
+    const input = document.getElementById('input');
+
+    function send(text) {
+      const clean = (text || '').trim();
+      if (!clean) return;
+      input.value = '';
+      window.quickChat.submit(clean);
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      send(input.value);
+    });
+
+    document.querySelectorAll('.chip').forEach((btn) => {
+      btn.addEventListener('click', () => send(btn.getAttribute('data-cmd')));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        window.quickChat.close();
+      }
+    });
+
+    window.quickChat.onFocusInput(() => {
+      input.focus();
+      input.select();
+    });
+  </script>
+</body>
+</html>

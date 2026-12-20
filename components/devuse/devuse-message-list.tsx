@@ -70,34 +70,24 @@ export function DevuseMessageList({
 
   if (messages.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center">
-        <div
-          className={cn(
-            'mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border',
-            isDave
-              ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300'
-              : 'border-sky-400/30 bg-sky-500/15 text-sky-300',
-          )}
-        >
-          <Sparkles size={22} />
+      <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
+        <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/15 bg-[#0b1222] shadow-[0_0_40px_rgba(34,211,238,0.22)]">
+          <img src="/logo-mark.svg" alt="Devuse" width={36} height={36} />
         </div>
-        <h2 className="text-lg font-semibold text-white">{copy.welcomeTitle}</h2>
-        <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
+        <h2 className="bg-gradient-to-r from-white via-cyan-100 to-sky-200 bg-clip-text text-xl font-semibold tracking-tight text-transparent">
+          {copy.welcomeTitle}
+        </h2>
+        <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-400">
           {copy.welcomeBody}
         </p>
 
-        <div className="mt-6 grid w-full max-w-xl gap-2 sm:grid-cols-3">
+        <div className="mt-7 grid w-full max-w-xl gap-2.5 sm:grid-cols-3">
           {starterPrompts.map((prompt) => (
             <button
               key={prompt}
               type="button"
               onClick={() => onPickPrompt(prompt)}
-              className={cn(
-                'rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 text-start text-xs leading-relaxed text-slate-300 transition',
-                isDave
-                  ? 'hover:border-emerald-400/30 hover:bg-emerald-500/10 hover:text-white'
-                  : 'hover:border-sky-400/35 hover:bg-sky-500/10 hover:text-white',
-              )}
+              className="rounded-2xl border border-white/[0.1] bg-white/[0.03] p-3.5 text-start text-xs leading-relaxed text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition hover:border-cyan-400/40 hover:bg-cyan-500/10 hover:text-white"
             >
               {prompt}
             </button>
@@ -298,10 +288,11 @@ export function DevuseMessageList({
                     <button
                       type="button"
                       onClick={() => onCancelCommand(rs.commandId)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/35 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-500/25"
+                      title={copy.stopBtn}
+                      aria-label={copy.stopBtn}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-rose-400/45 bg-rose-500/20 shadow-[0_0_12px_rgba(244,63,94,0.3)] transition hover:bg-rose-500/35"
                     >
-                      <Square size={10} />
-                      <span>{copy.stopBtn}</span>
+                      <span className="block h-3 w-3 rounded-[3px] bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.85)]" />
                     </button>
                   )}
                 </div>

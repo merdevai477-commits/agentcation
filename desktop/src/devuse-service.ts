@@ -236,56 +236,69 @@ export class DevuseHostService {
     }, COMMAND_WATCHDOG_MS)
   }
 
+  submitCommandDirect(input: { id: string; sessionId: string; text: string }): { accepted: boolean } {
+    if (!this.rateLimiter.tryConsume()) {
+      throw new Error('Rate limit exceeded. Please wait a moment.')
+    }
+    if (this.activeCommandId !== null) {
+      const busyEvent: EngineEvent = {
+        type: 'result',
+        id: input.id,
+        ok: false,
+        summary: 'A command is already running. Stop it or wait for it to finish.',
+      }
+      this.emitToRenderer(busyEvent)
+      return { accepted: false }
+    }
+
+    // Minimize Agentication main window so the desktop is clear and target apps take foreground cleanly.
+    const mainWin = this.getMainWindow()
+    if (mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized()) {
+      mainWin.minimize()
+    }
+
+    this.activeCommandId = input.id
+    this.armWatchdog(input.id)
+
+    void (async () => {
+      try {
+        for await (const ev of this.engine.submitCommand({
+          id: input.id,
+          sessionId: input.sessionId,
+          text: input.text,
+        })) {
+          this.emitToRenderer(ev)
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        logger.error(`[devuse] engine execution error: ${msg}`)
+        this.emitToRenderer({
+          type: 'result',
+          id: input.id,
+          ok: false,
+          summary: `Engine error: ${msg}`,
+        })
+      } finally {
+        this.clearWatchdog()
+        if (this.activeCommandId === input.id) {
+          this.activeCommandId = null
+        }
+      }
+    })()
+
+    return { accepted: true }
+  }
+
   registerIpc(): void {
     ipcMain.handle('devuse:submit', (event, rawPayload: unknown) => {
       this.assertSender(event)
       const parsed = DevuseSubmitSchema.parse(rawPayload)
       assertSupportedApiVersion(parsed.apiVersion)
-
-      if (!this.rateLimiter.tryConsume()) {
-        throw new Error('Rate limit exceeded. Please wait a moment.')
-      }
-      if (this.activeCommandId !== null) {
-        const busyEvent: EngineEvent = {
-          type: 'result',
-          id: parsed.id,
-          ok: false,
-          summary: 'A command is already running. Stop it or wait for it to finish.',
-        }
-        this.emitToRenderer(busyEvent)
-        return { accepted: false }
-      }
-
-      this.activeCommandId = parsed.id
-      this.armWatchdog(parsed.id)
-
-      void (async () => {
-        try {
-          for await (const ev of this.engine.submitCommand({
-            id: parsed.id,
-            sessionId: parsed.sessionId,
-            text: parsed.text,
-          })) {
-            this.emitToRenderer(ev)
-          }
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err)
-          logger.error(`[devuse] engine execution error: ${msg}`)
-          this.emitToRenderer({
-            type: 'result',
-            id: parsed.id,
-            ok: false,
-            summary: `Engine error: ${msg}`,
-          })
-        } finally {
-          this.clearWatchdog()
-          if (this.activeCommandId === parsed.id) {
-            this.activeCommandId = null
-          }
-        }
-      })()
-
-      return { accepted: true }
+      return this.submitCommandDirect({
+        id: parsed.id,
+        sessionId: parsed.sessionId,
+        text: parsed.text,
+      })
     })
 
     ipcMain.handle('devuse:answer', (event, rawPayload: unknown) => {
