@@ -1,8 +1,11 @@
 import { BrowserWindow, ipcMain, screen } from 'electron'
 import path from 'node:path'
+import { logger } from './logger'
 
 export class DevuseQuickChat {
   private win: BrowserWindow | null = null
+  private loaded = false
+  private lastShownAt = 0
 
   constructor(private readonly onSubmitCommand: (text: string) => void) {
     ipcMain.on('quick-chat:submit', (event, raw: unknown) => {
@@ -22,15 +25,20 @@ export class DevuseQuickChat {
     })
   }
 
+  warmup(): void {
+    this.ensureWindow()
+  }
+
   private ensureWindow(): BrowserWindow {
     if (this.win && !this.win.isDestroyed()) return this.win
 
     const primary = screen.getPrimaryDisplay().workArea
     const width = 580
-    const height = 188
+    const height = 196
     const x = Math.round(primary.x + (primary.width - width) / 2)
     const y = Math.round(primary.y + Math.max(80, Math.round(primary.height * 0.22)))
 
+    this.loaded = false
     const win = new BrowserWindow({
       width,
       height,
@@ -54,15 +62,26 @@ export class DevuseQuickChat {
     })
 
     win.setContentProtection(true)
-    win.setAlwaysOnTop(true, 'floating')
+    win.setAlwaysOnTop(true, 'screen-saver')
     void win.loadFile(path.join(__dirname, '..', 'renderer', 'quick-chat.html'))
+    win.webContents.once('did-finish-load', () => {
+      this.loaded = true
+      if (!win.isDestroyed() && win.isVisible()) {
+        win.webContents.send('quick-chat:focus')
+      }
+    })
     win.on('blur', () => {
+      // Ignore transient blur fired right as globalShortcut keys are released on Windows.
+      if (Date.now() - this.lastShownAt < 600) return
       if (!win.isDestroyed() && win.isVisible()) {
         win.hide()
       }
     })
     win.on('closed', () => {
-      if (this.win === win) this.win = null
+      if (this.win === win) {
+        this.win = null
+        this.loaded = false
+      }
     })
 
     this.win = win
@@ -73,11 +92,23 @@ export class DevuseQuickChat {
     const win = this.ensureWindow()
     if (win.isVisible()) {
       win.hide()
+      logger.info('[devuse] quick-chat hidden')
       return
     }
+    const primary = screen.getPrimaryDisplay().workArea
+    const [w] = win.getSize()
+    const x = Math.round(primary.x + (primary.width - (w ?? 580)) / 2)
+    const y = Math.round(primary.y + Math.max(80, Math.round(primary.height * 0.22)))
+    win.setPosition(x, y)
+    this.lastShownAt = Date.now()
+    win.setAlwaysOnTop(true, 'screen-saver')
     win.show()
+    win.moveTop()
     win.focus()
-    win.webContents.send('quick-chat:focus')
+    if (this.loaded) {
+      win.webContents.send('quick-chat:focus')
+    }
+    logger.info('[devuse] quick-chat shown')
   }
 
   hide(): void {
@@ -91,5 +122,6 @@ export class DevuseQuickChat {
       this.win.destroy()
     }
     this.win = null
+    this.loaded = false
   }
 }

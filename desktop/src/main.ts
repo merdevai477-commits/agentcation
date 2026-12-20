@@ -90,6 +90,7 @@ function start() {
       text,
     })
   })
+  devuseQuickChat.warmup()
   try {
     const ok = globalShortcut.register('CommandOrControl+Shift+X', () => {
       logger.info('[devuse] emergency stop hotkey triggered (Ctrl+Shift+X)')
@@ -99,15 +100,16 @@ function start() {
     const qc1 = globalShortcut.register('CommandOrControl+Shift+U', () => {
       devuseQuickChat?.toggle()
     })
-    const qc2 = globalShortcut.register('Alt+Shift+D', () => {
+    const qc2 = globalShortcut.register('CommandOrControl+Shift+Space', () => {
       devuseQuickChat?.toggle()
     })
-    logger.info(`[devuse] quick-chat shortcuts Ctrl+Shift+U=${qc1} Alt+Shift+D=${qc2}`)
+    logger.info(`[devuse] quick-chat shortcuts Ctrl+Shift+U=${qc1} Ctrl+Shift+Space=${qc2}`)
   } catch (err) {
     logger.warn(`[devuse] failed to register global shortcuts: ${String(err)}`)
   }
   tray = createTray({
     show: showWindow,
+    openQuickChat: () => devuseQuickChat?.toggle(),
     navigate: (p) => navigateTo(p),
     checkForUpdates: checkForUpdatesManually,
     quit: () => {
