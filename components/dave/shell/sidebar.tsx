@@ -235,7 +235,7 @@ export function DaveSidebar({
 
       {open ? (
         <div className="dv-drawer" onClick={() => setOpen(false)}>
-          <aside className="dv-sidebar dv-drawer__panel" onClick={(e) => e.stopPropagation()}>
+          <aside className="dv-sidebar dv-drawer__panel is-open" onClick={(e) => e.stopPropagation()}>
             {Nav}
           </aside>
         </div>
