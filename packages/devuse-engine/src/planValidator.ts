@@ -13,6 +13,7 @@ export const CLIENT_ALLOWED_TOOLS = new Set<string>([
   'type_text',
   'press_keys',
   'describe_screen',
+  'click_on_screen',
 ]);
 
 export function isPathInsideAllowedDirs(
@@ -69,6 +70,11 @@ export function validateGatewayPlan(
     if (t.tool === 'open_app' || t.tool === 'focus_app') {
       if (typeof args.query !== 'string' || !args.query.trim()) {
         return { ok: false, reason: `${t.tool} requires query` };
+      }
+    }
+    if (t.tool === 'click_on_screen') {
+      if (typeof args.target !== 'string' || !args.target.trim()) {
+        return { ok: false, reason: 'click_on_screen requires target' };
       }
     }
     if (

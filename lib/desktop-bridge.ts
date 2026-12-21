@@ -41,6 +41,7 @@ export interface DevuseDesktopBridge {
   answer(id: string, value: string): Promise<{ ok: boolean }>
   confirm(id: string, approved: boolean): Promise<{ ok: boolean }>
   stop(id?: string): Promise<{ ok: boolean }>
+  openSettings?(): Promise<{ ok: boolean }>
 }
 
 /** Typed access to the Electron preload bridge. Safe to import on the web (everything no-ops). */

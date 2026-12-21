@@ -26,5 +26,6 @@ contextBridge.exposeInMainWorld('desktop', {
     confirm: (id: string, approved: boolean) =>
       ipcRenderer.invoke('devuse:confirm', { id, approved }),
     stop: (id?: string) => ipcRenderer.invoke('devuse:stop', id ? { id } : undefined),
+    openSettings: () => ipcRenderer.invoke('devuse:open-settings'),
   },
 })

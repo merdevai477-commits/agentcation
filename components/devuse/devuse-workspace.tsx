@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Bot, PanelLeft, RotateCcw } from 'lucide-react'
+import { Bot, PanelLeft, RotateCcw, Settings } from 'lucide-react'
 import type { Lang } from '@/lib/copy'
 import {
   DEVUSE_SUPPORTED_API_VERSION,
@@ -430,13 +430,25 @@ export function DevuseWorkspace({
 
           <div className="flex items-center gap-2">
             {isLocalDesktop ? (
-              <span
-                className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] text-slate-300 sm:inline-flex"
-                title="Open floating Devuse Quick Chat anywhere"
-              >
-                <span>{lang === 'ar' ? 'شات سريع' : 'Quick Chat'}</span>
-                <kbd className="rounded bg-black/50 px-1.5 py-0.5 text-cyan-300">Ctrl+Shift+U</kbd>
-              </span>
+              <>
+                <span
+                  className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] text-slate-300 sm:inline-flex"
+                  title="Open floating Devuse Quick Chat anywhere"
+                >
+                  <span>{lang === 'ar' ? 'شات سريع' : 'Quick Chat'}</span>
+                  <kbd className="rounded bg-black/50 px-1.5 py-0.5 text-cyan-300">Ctrl+Shift+U</kbd>
+                </span>
+                {desktopDevuse?.openSettings ? (
+                  <button
+                    type="button"
+                    onClick={() => void desktopDevuse.openSettings?.()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-medium text-cyan-200 transition hover:border-cyan-400/45 hover:bg-cyan-500/20"
+                  >
+                    <Settings size={12} />
+                    <span>{lang === 'ar' ? 'إعدادات Devuse' : 'Devuse Settings'}</span>
+                  </button>
+                ) : null}
+              </>
             ) : isRemoteOnline ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-medium text-emerald-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />

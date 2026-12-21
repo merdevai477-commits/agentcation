@@ -1,6 +1,6 @@
 import { setPathsAdapter, type EngineAdapters, type GatewayErrorCode } from './adapters';
 import { AppIndexService } from './appIndex';
-import { realDeps } from './appLauncher';
+import { openWebUrl, realDeps } from './appLauncher';
 import { setAppLogger } from './appLogger';
 import { parseCommand } from './commandParser';
 import { runCommandPipeline, type PipelineRunOptions } from './commandPipeline';
@@ -10,6 +10,7 @@ import { validateGatewayPlan } from './planValidator';
 import { stopPsWorker } from './psWorker';
 import { executeTaskPlan, type StepEvent } from './taskExecutor';
 import type { Task } from './taskPlanner';
+import { pressKeys, typeText } from './typingTools';
 import {
   beginUserSession,
   clampArmingDelayMs,
@@ -652,12 +653,12 @@ export function createDevuseEngine(
               const gwTasks: Task[] = validated.tasks.map((t) => ({
                 id: t.id,
                 tool: t.tool as Task['tool'],
-                label: String(t.args.query ?? t.args.url ?? t.tool),
+                label: String(t.args.target ?? t.args.project ?? t.args.query ?? t.args.url ?? t.tool),
                 args: t.args,
-                timeoutMs: t.timeoutMs ?? 10_000,
+                timeoutMs: t.timeoutMs ?? 15_000,
                 dependsOn: t.dependsOn ?? [],
                 successCheck: { kind: 'none' },
-                maxAttempts: 2,
+                maxAttempts: 1,
                 onFail: t.onFail === 'continue' ? 'skip' : 'retry_alt',
               }));
               queue.push({
@@ -672,38 +673,174 @@ export function createDevuseEngine(
               const taskResults = await executeTaskPlan(
                 gwTasks,
                 async (task: Task) => {
-                  if (task.tool === 'open_project' || String(task.tool) === 'open_cursor') {
+                  const toolName = String(task.tool);
+                  if (toolName === 'click_on_screen') {
+                    const targetText = String(task.args.target ?? task.label);
+                    if (!adapters.model?.locate || !adapters.capture?.capturePrimaryScreenDataUrl || !adapters.clickAt) {
+                      return {
+                        ok: false,
+                        strategyUsed: 'click_on_screen',
+                        route: 'vlm',
+                        reason: 'vision_unavailable',
+                        detail: 'التحكم البصري بالماوس غير مفعّل.',
+                      };
+                    }
+                    const hasConsent = settings?.visionConsentGranted === true;
+                    if (!hasConsent) {
+                      const granted = adapters.requestVisionConsent
+                        ? await adapters.requestVisionConsent()
+                        : false;
+                      if (!granted) {
+                        return {
+                          ok: false,
+                          strategyUsed: 'click_on_screen',
+                          route: 'vlm',
+                          reason: 'consent_declined',
+                          detail: 'لم يتم منح إذن رؤية الشاشة.',
+                        };
+                      }
+                    }
+                    // Give the previously opened app time to render before scanning the screen.
+                    await new Promise((r) => setTimeout(r, 1800));
+                    const img = await adapters.capture.capturePrimaryScreenDataUrl();
+                    if (!img) {
+                      return {
+                        ok: false,
+                        strategyUsed: 'click_on_screen',
+                        route: 'vlm',
+                        reason: 'capture_failed',
+                        detail: 'تعذر التقاط الشاشة.',
+                      };
+                    }
+                    const loc = await adapters.model.locate({
+                      taskType: 'locate',
+                      text: targetText,
+                      imageDataUrl: img,
+                      locale: settings?.language ?? 'ar',
+                      clientVersion: adapters.clientVersion ?? '0.1.10',
+                    });
+                    if (!loc.ok || !loc.target.found) {
+                      return {
+                        ok: false,
+                        strategyUsed: 'click_on_screen',
+                        route: 'vlm',
+                        reason: 'not_found',
+                        detail: loc.ok ? `لم أجد "${targetText}" على الشاشة.` : formatGatewayError(loc.error),
+                      };
+                    }
+                    const clickRes = await adapters.clickAt(loc.target.xNorm, loc.target.yNorm);
+                    return {
+                      ok: clickRes.ok,
+                      strategyUsed: 'click_on_screen',
+                      route: 'vlm',
+                      detail: clickRes.ok
+                        ? `تم الضغط على "${loc.target.label}" بالماوس.`
+                        : clickRes.reason || 'تعذر الضغط بالماوس.',
+                      outcome: {
+                        launched: clickRes.ok,
+                        foreground: clickRes.ok,
+                        ready: clickRes.ok,
+                        strategy: 'click_on_screen',
+                      },
+                    };
+                  }
+                  if (toolName === 'open_url') {
+                    const url = String(task.args.url ?? '');
+                    const w = await openWebUrl(url, opts.deps);
+                    return {
+                      ok: w.ok,
+                      strategyUsed: 'open_url',
+                      route: 'web',
+                      detail: w.ok ? `تم فتح ${url}` : w.detail || 'تعذر فتح الرابط.',
+                      outcome: { launched: w.ok, foreground: w.ok, ready: w.ok, strategy: 'open_url' },
+                    };
+                  }
+                  if (toolName === 'type_text') {
+                    await new Promise((r) => setTimeout(r, 450));
+                    const tr = await typeText(String(task.args.text ?? ''));
+                    return {
+                      ok: tr.ok,
+                      strategyUsed: tr.mode ?? 'type_text',
+                      route: 'index',
+                      detail: tr.summary,
+                      outcome: {
+                        launched: tr.ok,
+                        foreground: tr.reason !== 'no_foreground',
+                        ready: tr.ok,
+                        strategy: 'type_text',
+                        reason: tr.reason,
+                      },
+                    };
+                  }
+                  if (toolName === 'press_keys') {
+                    const keysRaw = Array.isArray(task.args.keys)
+                      ? task.args.keys.join('+')
+                      : String(task.args.keys ?? '');
+                    const pr = await pressKeys(keysRaw);
+                    return {
+                      ok: pr.ok,
+                      strategyUsed: 'press_keys',
+                      route: 'index',
+                      detail: pr.summary,
+                    };
+                  }
+                  if (toolName === 'open_project' || toolName === 'open_cursor') {
                     const projQuery = String(task.args.project ?? task.args.query ?? '');
                     const dirs = allowedProjectDirs.length > 0 ? allowedProjectDirs : undefined;
                     const found = findProject(projQuery, dirs);
                     const match = found.matches[0];
-                    if (!match) {
+                    if (match) {
+                      const opened = await openCursor(match.path);
                       return {
-                        ok: false,
+                        ok: opened.ok,
                         strategyUsed: 'open_cursor',
                         route: 'project',
-                        reason: 'not_found',
-                        detail: `المشروع "${projQuery}" غير موجود في المجلدات المسموحة.`,
+                        detail: opened.summary,
+                        outcome: {
+                          launched: opened.ok,
+                          foreground: opened.ok,
+                          ready: opened.ok,
+                          strategy: 'open_cursor',
+                        },
                       };
                     }
-                    const opened = await openCursor(match.path);
+                    // Fallback: if project isn't in allowedProjectDirs, try clicking its name on Cursor's screen!
+                    if (adapters.model?.locate && adapters.capture?.capturePrimaryScreenDataUrl && adapters.clickAt && settings?.visionConsentGranted) {
+                      await new Promise((r) => setTimeout(r, 1500));
+                      const img = await adapters.capture.capturePrimaryScreenDataUrl();
+                      if (img) {
+                        const loc = await adapters.model.locate({
+                          taskType: 'locate',
+                          text: projQuery,
+                          imageDataUrl: img,
+                          locale: settings?.language ?? 'ar',
+                          clientVersion: adapters.clientVersion ?? '0.1.10',
+                        });
+                        if (loc.ok && loc.target.found) {
+                          const cr = await adapters.clickAt(loc.target.xNorm, loc.target.yNorm);
+                          return {
+                            ok: cr.ok,
+                            strategyUsed: 'visual_project_click',
+                            route: 'vlm',
+                            detail: cr.ok ? `تم الضغط على مشروع "${loc.target.label}" على الشاشة.` : cr.reason,
+                            outcome: { launched: cr.ok, foreground: cr.ok, ready: cr.ok, strategy: 'visual_project_click' },
+                          };
+                        }
+                      }
+                    }
                     return {
-                      ok: opened.ok,
+                      ok: false,
                       strategyUsed: 'open_cursor',
                       route: 'project',
-                      detail: opened.summary,
-                      outcome: {
-                        launched: opened.ok,
-                        foreground: opened.ok,
-                        ready: opened.ok,
-                        strategy: 'open_cursor',
-                      },
+                      reason: 'not_found',
+                      detail: `المشروع "${projQuery}" غير موجود في المجلدات المسموحة أو على الشاشة.`,
                     };
                   }
-                  const sub = await pipelineRunner(
-                    String(task.args.query ?? task.args.url ?? input.text),
-                    opts,
-                  );
+                  const rawSub =
+                    toolName === 'open_app' || toolName === 'focus_app'
+                      ? `افتح ${String(task.args.query ?? task.label)}`
+                      : String(task.args.query ?? task.args.url ?? input.text);
+                  const sub = await pipelineRunner(rawSub, opts);
                   const first = sub.taskResults[0];
                   return {
                     ok: sub.ok,

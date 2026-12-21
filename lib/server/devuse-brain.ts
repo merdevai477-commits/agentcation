@@ -13,6 +13,7 @@ export const DEVUSE_ALLOWED_TOOLS = [
   'type_text',
   'press_keys',
   'describe_screen',
+  'click_on_screen',
 ] as const
 
 export type DevuseAllowedTool = (typeof DEVUSE_ALLOWED_TOOLS)[number]
@@ -127,6 +128,15 @@ const PlanTaskSchema = z
         })
       }
     }
+    if (task.tool === 'click_on_screen') {
+      if (typeof task.args.target !== 'string' || task.args.target.trim().length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'click_on_screen requires a non-empty target',
+          path: ['args', 'target'],
+        })
+      }
+    }
   })
 
 export const BrainPlanResponseSchema = z.union([
@@ -215,8 +225,11 @@ Allowed tools:
 - type_text: args { "text": string }
 - press_keys: args { "keys": string[] }
 - describe_screen: args { "target": "screen" | "active_window" }
+- click_on_screen: args { "target": string } (read the screen visually and click the matching button/project/item with the mouse)
 
 Colloquial & typo examples:
+- "افتح كرسر وبعدها اقرا الشاشه هتلاقي مشروع اسمه football app اضغط عليه بالماوس" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"click_on_screen","args":{"target":"football app"}}]}
+- "افتح كرسر وبعدها شغل عليه مشروع football app" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"click_on_screen","args":{"target":"football app"}}]}
 - "افتح كرسر وريل واي" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"open_url","args":{"url":"https://railway.app"}}]}
 - "افتح كروم واسال عن اسعار الدهب" -> {"tasks":[{"id":"t1","tool":"open_url","args":{"url":"https://www.google.com/search?q=%D8%A7%D8%B3%D8%B9%D8%A7%D8%B1+%D8%A7%D9%84%D8%B0%D9%87%D8%A8"}}]}
 - "دورلي على سعر الدولار النهارده" -> {"tasks":[{"id":"t1","tool":"open_url","args":{"url":"https://www.google.com/search?q=%D8%B3%D8%B9%D8%B1+%D8%A7%D9%84%D8%AF%D9%88%D9%84%D8%A7%D8%B1+%D8%A7%D9%84%D9%8A%D9%88%D9%85"}}]}

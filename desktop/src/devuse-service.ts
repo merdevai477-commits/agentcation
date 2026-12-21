@@ -404,6 +404,12 @@ export class DevuseHostService {
       this.emergencyStop(parsed?.id)
       return { ok: true }
     })
+
+    ipcMain.handle('devuse:open-settings', async (event) => {
+      this.assertSender(event)
+      await this.openSettingsModal()
+      return { ok: true }
+    })
   }
 
   emergencyStop(commandId?: string): void {
