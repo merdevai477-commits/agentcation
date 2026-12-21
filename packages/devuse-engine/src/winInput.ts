@@ -251,11 +251,58 @@ export interface ArrangeWindowsResult {
   summary: string;
 }
 
+const APP_HINT_PATTERNS: Record<string, string> = {
+  vscode: 'Code|Visual Studio Code',
+  'vs code': 'Code|Visual Studio Code',
+  code: 'Code|Visual Studio Code',
+  chrome: 'chrome|Google Chrome',
+  'google chrome': 'chrome|Google Chrome',
+  cursor: 'Cursor',
+  notepad: 'notepad|Notepad',
+  word: 'WINWORD|Word',
+  excel: 'EXCEL|Excel',
+  edge: 'msedge|Edge',
+  discord: 'Discord',
+  spotify: 'Spotify',
+  whatsapp: 'WhatsApp',
+};
+
+function hintToWindowRegex(rawHint: string): string {
+  const norm = rawHint.trim().toLowerCase();
+  if (APP_HINT_PATTERNS[norm]) return APP_HINT_PATTERNS[norm];
+  return escapeRegex(rawHint.trim());
+}
+
 /**
- * Tile 2..4 visible top-level windows cleanly side-by-side (or 2x2 grid for 4)
- * across the primary display working area using Win32 MoveWindow + ShowWindow(SW_RESTORE).
- * If `appHints` is provided, matches those apps first (in order); otherwise tiles
- * the top visible user windows.
+ * Bring the topmost visible user application window (excluding Agentication/shell/taskbar)
+ * to the foreground so pressKeys / typeText never fail with no_foreground after Agentication minimizes.
+ */
+export async function ensureAnyVisibleAppForeground(): Promise<ForegroundInfo | null> {
+  const script = [
+    '$exclude="^(TextInputHost|ApplicationFrameHost|SystemSettings|ShellExperienceHost|SearchHost|StartMenuExperienceHost|explorer|Taskmgr|Agentication|electron|powershell|pwsh|conhost|cmd)$"',
+    '$fg=[DevuseWin.Native]::GetForegroundWindow()',
+    '[uint32]$fgPid=0',
+    'if($fg -ne [IntPtr]::Zero){ [void][DevuseWin.Native]::GetWindowThreadProcessId($fg,[ref]$fgPid) }',
+    '$fgProc=if($fgPid -gt 0){ Get-Process -Id $fgPid -ErrorAction SilentlyContinue }else{ $null }',
+    'if($fg -ne [IntPtr]::Zero -and $fgProc -and $fgProc.MainWindowTitle -and $fgProc.ProcessName -notmatch $exclude){ @{hwnd=[int64]$fg;pid=[int]$fgPid;title=[string]$fgProc.MainWindowTitle}|ConvertTo-Json -Compress } else { $cand=Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and $_.ProcessName -notmatch $exclude } | Select-Object -First 1; if(-not $cand){ @{hwnd=0;pid=0;title=""}|ConvertTo-Json -Compress } else { $h=$cand.MainWindowHandle; [void][DevuseWin.Native]::AllowSetForegroundWindow(-1); [void][DevuseWin.Native]::ShowWindow($h, 9); [void][DevuseWin.Native]::SetForegroundWindow($h); Start-Sleep -Milliseconds 100; @{hwnd=[int64]$h;pid=[int]$cand.Id;title=[string]$cand.MainWindowTitle}|ConvertTo-Json -Compress } }',
+  ].join('; ');
+  try {
+    const out = await runPsEncoded(script, {}, 5000);
+    if (!out) return null;
+    const parsed = JSON.parse(out) as Partial<ForegroundInfo>;
+    if (typeof parsed.hwnd === 'number' && parsed.hwnd !== 0 && typeof parsed.pid === 'number' && parsed.pid > 0) {
+      return { hwnd: parsed.hwnd, pid: parsed.pid, title: String(parsed.title ?? '') };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Tile 2..4 top-level app windows cleanly side-by-side (or 2x2 grid for 4)
+ * across the primary display working area using Win32 ShowWindow(SW_RESTORE) + MoveWindow.
+ * Restores minimized windows too and maps common aliases (e.g. vscode -> Code|Visual Studio Code).
  */
 export async function arrangeWindowsSideBySide(
   appHints: string[] = [],
@@ -264,21 +311,21 @@ export async function arrangeWindowsSideBySide(
     .map((h) => h.trim())
     .filter((h) => h.length > 0 && h.length <= 60)
     .slice(0, 4)
-    .map((h) => escapeRegex(h));
+    .map((h) => hintToWindowRegex(h));
 
   const script = [
     'Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue',
     '$wa=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea',
     '$hintsRaw=$env:DEVUSE_TILE_HINTS',
     '$hints=if($hintsRaw){$hintsRaw -split "\\|\\|\\|"}else{@()}',
-    '$exclude="^(TextInputHost|ApplicationFrameHost|SystemSettings|ShellExperienceHost|SearchHost|StartMenuExperienceHost|explorer|Taskmgr|Agentication|electron)$"',
-    '$all=@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and $_.ProcessName -notmatch $exclude -and [DevuseWin.Native]::IsWindowVisible($_.MainWindowHandle) })',
+    '$exclude="^(TextInputHost|ApplicationFrameHost|SystemSettings|ShellExperienceHost|SearchHost|StartMenuExperienceHost|explorer|Taskmgr|Agentication|electron|powershell|pwsh|conhost|cmd)$"',
+    '$all=@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and $_.ProcessName -notmatch $exclude })',
     '$picked=@()',
     '$seenHwnd=@{}',
     'if($hints.Count -gt 0){ foreach($h in $hints){ $m=$all | Where-Object { -not $seenHwnd.ContainsKey([string]$_.MainWindowHandle) -and ($_.ProcessName -match $h -or $_.MainWindowTitle -match $h) } | Select-Object -First 1; if($m){ $picked+=$m; $seenHwnd[[string]$m.MainWindowHandle]=$true } } }',
     'if($picked.Count -lt 2){ foreach($w in $all){ if($picked.Count -ge 2){ break }; if(-not $seenHwnd.ContainsKey([string]$w.MainWindowHandle)){ $picked+=$w; $seenHwnd[[string]$w.MainWindowHandle]=$true } } }',
     '$n=[Math]::Min($picked.Count, 4)',
-    'if($n -lt 2){ @{ok=$false;arrangedCount=$n;titles=@($picked | ForEach-Object {$_.MainWindowTitle})}|ConvertTo-Json -Compress } else { $titles=@(); for($i=0; $i -lt $n; $i++){ $w=$picked[$i]; $h=$w.MainWindowHandle; [void][DevuseWin.Native]::ShowWindow($h, 9); if($n -eq 4){ $cols=2; $rows=2; $col=$i % 2; $row=[int][Math]::Floor($i / 2); $cw=[int][Math]::Floor($wa.Width / $cols); $ch=[int][Math]::Floor($wa.Height / $rows); $x=$wa.X + ($col * $cw); $y=$wa.Y + ($row * $ch) } else { $cw=[int][Math]::Floor($wa.Width / $n); $ch=$wa.Height; $x=$wa.X + ($i * $cw); $y=$wa.Y }; [void][DevuseWin.Native]::MoveWindow($h, $x, $y, $cw, $ch, $true); $titles+=[string]$w.MainWindowTitle }; @{ok=$true;arrangedCount=$n;titles=$titles}|ConvertTo-Json -Compress }',
+    'if($n -lt 2){ @{ok=$false;arrangedCount=$n;titles=@($picked | ForEach-Object {$_.MainWindowTitle})}|ConvertTo-Json -Compress } else { $titles=@(); [void][DevuseWin.Native]::AllowSetForegroundWindow(-1); for($i=0; $i -lt $n; $i++){ $w=$picked[$i]; $h=$w.MainWindowHandle; [void][DevuseWin.Native]::ShowWindow($h, 9); Start-Sleep -Milliseconds 60; if($n -eq 4){ $cols=2; $rows=2; $col=$i % 2; $row=[int][Math]::Floor($i / 2); $cw=[int][Math]::Floor($wa.Width / $cols); $ch=[int][Math]::Floor($wa.Height / $rows); $x=$wa.X + ($col * $cw); $y=$wa.Y + ($row * $ch) } else { $cw=[int][Math]::Floor($wa.Width / $n); $ch=$wa.Height; $x=$wa.X + ($i * $cw); $y=$wa.Y }; [void][DevuseWin.Native]::MoveWindow($h, $x, $y, $cw, $ch, $true); [void][DevuseWin.Native]::SetForegroundWindow($h); $titles+=[string]$w.MainWindowTitle }; @{ok=$true;arrangedCount=$n;titles=$titles}|ConvertTo-Json -Compress }',
   ].join('; ');
 
   try {

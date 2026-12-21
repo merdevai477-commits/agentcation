@@ -1,4 +1,9 @@
-import { getForegroundWindowInfo, pressWinKey, withEnglishKeyboard } from './winInput';
+import {
+  ensureAnyVisibleAppForeground,
+  getForegroundWindowInfo,
+  pressWinKey,
+  withEnglishKeyboard,
+} from './winInput';
 import { assertVisibleAndActive } from './visibilityGate';
 import { runInPsWorker } from './psWorker';
 
@@ -264,7 +269,10 @@ export async function typeText(text: string, deps: TypingDeps = realTypingDeps):
   if (!text) {
     return { ok: false, reason: 'empty_text', summary: 'النص فارغ.' };
   }
-  const fg = await deps.getForegroundWindow();
+  let fg = await deps.getForegroundWindow();
+  if (!fg || fg.hwnd === 0 || fg.pid <= 0 || !fg.title || /^Agentication$/i.test(fg.title)) {
+    fg = await ensureAnyVisibleAppForeground();
+  }
   if (!fg || fg.hwnd === 0 || fg.pid <= 0) {
     return {
       ok: false,
@@ -324,7 +332,10 @@ export async function pressKeys(rawKeys: string, deps: TypingDeps = realTypingDe
     };
   }
   if (canonical !== 'Win') {
-    const fg = await deps.getForegroundWindow();
+    let fg = await deps.getForegroundWindow();
+    if (!fg || fg.hwnd === 0 || fg.pid <= 0 || !fg.title || /^Agentication$/i.test(fg.title)) {
+      fg = await ensureAnyVisibleAppForeground();
+    }
     if (!fg || fg.hwnd === 0 || fg.pid <= 0) {
       return {
         ok: false,
