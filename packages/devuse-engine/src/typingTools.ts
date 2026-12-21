@@ -21,25 +21,104 @@ export interface TypingResult {
 }
 
 const ALLOWED_KEY_MAP: Record<string, string> = {
+  // Basic navigation & editing
   enter: 'Enter',
   return: 'Enter',
   tab: 'Tab',
+  'shift+tab': 'Shift+Tab',
   esc: 'Esc',
   escape: 'Esc',
+  space: 'Space',
+  backspace: 'Backspace',
+  delete: 'Delete',
+  del: 'Delete',
+  home: 'Home',
+  end: 'End',
+  pageup: 'PageUp',
+  pgup: 'PageUp',
+  pagedown: 'PageDown',
+  pgdn: 'PageDown',
   up: 'Up',
   down: 'Down',
   left: 'Left',
   right: 'Right',
+  // Function keys (Word/Excel/Editor)
+  f2: 'F2',
+  f4: 'F4',
+  f5: 'F5',
+  f7: 'F7',
+  f11: 'F11',
+  f12: 'F12',
+  // Standard clipboard / file / undo-redo / find-replace
   'ctrl+a': 'Ctrl+A',
   'ctrl+c': 'Ctrl+C',
   'ctrl+v': 'Ctrl+V',
+  'ctrl+x': 'Ctrl+X',
+  'ctrl+z': 'Ctrl+Z',
+  'ctrl+y': 'Ctrl+Y',
+  'ctrl+shift+z': 'Ctrl+Shift+Z',
+  'ctrl+s': 'Ctrl+S',
+  'ctrl+shift+s': 'Ctrl+Shift+S',
+  'ctrl+o': 'Ctrl+O',
+  'ctrl+n': 'Ctrl+N',
+  'ctrl+shift+n': 'Ctrl+Shift+N',
+  'ctrl+p': 'Ctrl+P',
+  'ctrl+shift+p': 'Ctrl+Shift+P',
+  'ctrl+f': 'Ctrl+F',
+  'ctrl+h': 'Ctrl+H',
+  'ctrl+g': 'Ctrl+G',
   'ctrl+l': 'Ctrl+L',
   'ctrl+t': 'Ctrl+T',
   'ctrl+w': 'Ctrl+W',
-  'ctrl+f': 'Ctrl+F',
+  'ctrl+r': 'Ctrl+R',
+  // Code Editor (Cursor / VS Code) shortcuts
+  'ctrl+b': 'Ctrl+B',
+  'ctrl+j': 'Ctrl+J',
+  'ctrl+k': 'Ctrl+K',
+  'ctrl+d': 'Ctrl+D',
+  'ctrl+e': 'Ctrl+E',
+  'ctrl+i': 'Ctrl+I',
+  'ctrl+u': 'Ctrl+U',
+  'ctrl+/': 'Ctrl+/',
+  'ctrl+`': 'Ctrl+`',
+  'ctrl+shift+f': 'Ctrl+Shift+F',
+  'ctrl+shift+e': 'Ctrl+Shift+E',
+  'ctrl+shift+g': 'Ctrl+Shift+G',
+  'ctrl+shift+l': 'Ctrl+Shift+L',
+  'ctrl+shift+k': 'Ctrl+Shift+K',
+  'ctrl+shift+i': 'Ctrl+Shift+I',
+  'ctrl+shift+`': 'Ctrl+Shift+`',
+  'alt+shift+f': 'Alt+Shift+F',
+  'alt+up': 'Alt+Up',
+  'alt+down': 'Alt+Down',
+  'ctrl+tab': 'Ctrl+Tab',
+  'ctrl+shift+tab': 'Ctrl+Shift+Tab',
+  'ctrl+enter': 'Ctrl+Enter',
+  'ctrl+space': 'Ctrl+Space',
+  // Microsoft Word & Excel shortcuts
+  'shift+space': 'Shift+Space',
+  'ctrl+home': 'Ctrl+Home',
+  'ctrl+end': 'Ctrl+End',
+  'ctrl+up': 'Ctrl+Up',
+  'ctrl+down': 'Ctrl+Down',
+  'ctrl+left': 'Ctrl+Left',
+  'ctrl+right': 'Ctrl+Right',
+  'ctrl+shift+up': 'Ctrl+Shift+Up',
+  'ctrl+shift+down': 'Ctrl+Shift+Down',
+  'ctrl+shift+left': 'Ctrl+Shift+Left',
+  'ctrl+shift+right': 'Ctrl+Shift+Right',
+  'alt+=': 'Alt+=',
+  'alt+enter': 'Alt+Enter',
+  'ctrl+shift+v': 'Ctrl+Shift+V',
+  // Window & OS navigation
   'alt+tab': 'Alt+Tab',
   win: 'Win',
   lwin: 'Win',
+  'win+left': 'Win+Left',
+  'win+right': 'Win+Right',
+  'win+up': 'Win+Up',
+  'win+down': 'Win+Down',
+  'win+d': 'Win+D',
 };
 
 export function normalizeAllowedKey(raw: string): string | null {
@@ -89,47 +168,70 @@ async function sendNutKeys(canonicalKey: string): Promise<void> {
     return;
   }
   const { Key, keyboard } = await import('@computer-use/nut-js');
-  const tap = async (k: number) => {
-    await keyboard.pressKey(k);
-    await keyboard.releaseKey(k);
+  const partMap: Record<string, number> = {
+    Ctrl: Key.LeftControl,
+    Shift: Key.LeftShift,
+    Alt: Key.LeftAlt,
+    Win: Key.LeftSuper,
+    Enter: Key.Enter,
+    Tab: Key.Tab,
+    Esc: Key.Escape,
+    Space: Key.Space,
+    Backspace: Key.Backspace,
+    Delete: Key.Delete,
+    Home: Key.Home,
+    End: Key.End,
+    PageUp: Key.PageUp,
+    PageDown: Key.PageDown,
+    Up: Key.Up,
+    Down: Key.Down,
+    Left: Key.Left,
+    Right: Key.Right,
+    F2: Key.F2,
+    F4: Key.F4,
+    F5: Key.F5,
+    F7: Key.F7,
+    F11: Key.F11,
+    F12: Key.F12,
+    A: Key.A,
+    B: Key.B,
+    C: Key.C,
+    D: Key.D,
+    E: Key.E,
+    F: Key.F,
+    G: Key.G,
+    H: Key.H,
+    I: Key.I,
+    J: Key.J,
+    K: Key.K,
+    L: Key.L,
+    N: Key.N,
+    O: Key.O,
+    P: Key.P,
+    R: Key.R,
+    S: Key.S,
+    T: Key.T,
+    U: Key.U,
+    V: Key.V,
+    W: Key.W,
+    X: Key.X,
+    Y: Key.Y,
+    Z: Key.Z,
+    '/': Key.Slash,
+    '=': Key.Equal,
+    '`': Key.Grave,
   };
-  const combo = async (mod: number, k: number) => {
-    await keyboard.pressKey(mod);
+
+  const parts = canonicalKey.split('+');
+  const keys = parts.map((p) => partMap[p]).filter((k): k is number => typeof k === 'number');
+  if (keys.length !== parts.length || keys.length === 0) {
+    throw new Error(`Unsupported key chord: ${canonicalKey}`);
+  }
+  for (const k of keys) {
     await keyboard.pressKey(k);
-    await keyboard.releaseKey(k);
-    await keyboard.releaseKey(mod);
-  };
-  switch (canonicalKey) {
-    case 'Enter':
-      return tap(Key.Enter);
-    case 'Tab':
-      return tap(Key.Tab);
-    case 'Esc':
-      return tap(Key.Escape);
-    case 'Up':
-      return tap(Key.Up);
-    case 'Down':
-      return tap(Key.Down);
-    case 'Left':
-      return tap(Key.Left);
-    case 'Right':
-      return tap(Key.Right);
-    case 'Ctrl+A':
-      return combo(Key.LeftControl, Key.A);
-    case 'Ctrl+C':
-      return combo(Key.LeftControl, Key.C);
-    case 'Ctrl+V':
-      return combo(Key.LeftControl, Key.V);
-    case 'Ctrl+L':
-      return combo(Key.LeftControl, Key.L);
-    case 'Ctrl+T':
-      return combo(Key.LeftControl, Key.T);
-    case 'Ctrl+W':
-      return combo(Key.LeftControl, Key.W);
-    case 'Ctrl+F':
-      return combo(Key.LeftControl, Key.F);
-    case 'Alt+Tab':
-      return combo(Key.LeftAlt, Key.Tab);
+  }
+  for (let i = keys.length - 1; i >= 0; i -= 1) {
+    await keyboard.releaseKey(keys[i]);
   }
 }
 

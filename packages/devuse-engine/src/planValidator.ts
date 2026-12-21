@@ -14,6 +14,7 @@ export const CLIENT_ALLOWED_TOOLS = new Set<string>([
   'press_keys',
   'describe_screen',
   'click_on_screen',
+  'arrange_windows',
 ]);
 
 export function isPathInsideAllowedDirs(
@@ -75,6 +76,15 @@ export function validateGatewayPlan(
     if (t.tool === 'click_on_screen') {
       if (typeof args.target !== 'string' || !args.target.trim()) {
         return { ok: false, reason: 'click_on_screen requires target' };
+      }
+    }
+    if (t.tool === 'arrange_windows' && args.apps !== undefined) {
+      if (
+        !Array.isArray(args.apps) ||
+        args.apps.length > 4 ||
+        args.apps.some((a) => typeof a !== 'string' || !a.trim() || a.length > 60)
+      ) {
+        return { ok: false, reason: 'arrange_windows apps must be up to 4 non-empty strings' };
       }
     }
     if (

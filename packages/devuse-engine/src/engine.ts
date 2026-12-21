@@ -11,6 +11,7 @@ import { stopPsWorker } from './psWorker';
 import { executeTaskPlan, type StepEvent } from './taskExecutor';
 import type { Task } from './taskPlanner';
 import { pressKeys, typeText } from './typingTools';
+import { arrangeWindowsSideBySide } from './winInput';
 import {
   beginUserSession,
   clampArmingDelayMs,
@@ -700,47 +701,83 @@ export function createDevuseEngine(
                         };
                       }
                     }
-                    // Give the previously opened app time to render before scanning the screen.
-                    await new Promise((r) => setTimeout(r, 1800));
-                    const img = await adapters.capture.capturePrimaryScreenDataUrl();
-                    if (!img) {
+                    // Retry up to 3 times so slow-loading apps (like Cursor) finish rendering.
+                    let lastErr = `لم أجد "${targetText}" على الشاشة.`;
+                    let lastReason = 'not_found';
+                    for (let attempt = 1; attempt <= 3; attempt += 1) {
+                      if (controller.signal.aborted) {
+                        return {
+                          ok: false,
+                          strategyUsed: 'click_on_screen',
+                          route: 'vlm',
+                          reason: 'aborted',
+                          detail: 'تم الإيقاف.',
+                        };
+                      }
+                      await new Promise((r) => setTimeout(r, attempt === 1 ? 1800 : 1500));
+                      const img = await adapters.capture.capturePrimaryScreenDataUrl();
+                      if (!img) {
+                        lastReason = 'capture_failed';
+                        lastErr = 'تعذر التقاط الشاشة.';
+                        continue;
+                      }
+                      const loc = await adapters.model.locate({
+                        taskType: 'locate',
+                        text: targetText,
+                        imageDataUrl: img,
+                        locale: settings?.language ?? 'ar',
+                        clientVersion: adapters.clientVersion ?? '0.1.11',
+                      });
+                      if (!loc.ok) {
+                        lastReason = 'not_found';
+                        lastErr = formatGatewayError(loc.error);
+                        continue;
+                      }
+                      if (!loc.target.found) {
+                        lastReason = 'not_found';
+                        lastErr = `لم أجد "${targetText}" على الشاشة (محاولة ${attempt}/3).`;
+                        continue;
+                      }
+                      const clickRes = await adapters.clickAt(loc.target.xNorm, loc.target.yNorm);
                       return {
-                        ok: false,
+                        ok: clickRes.ok,
                         strategyUsed: 'click_on_screen',
                         route: 'vlm',
-                        reason: 'capture_failed',
-                        detail: 'تعذر التقاط الشاشة.',
+                        detail: clickRes.ok
+                          ? `تم الضغط على "${loc.target.label}" بالماوس (المحاولة ${attempt}).`
+                          : clickRes.reason || 'تعذر الضغط بالماوس.',
+                        outcome: {
+                          launched: clickRes.ok,
+                          foreground: clickRes.ok,
+                          ready: clickRes.ok,
+                          strategy: 'click_on_screen',
+                        },
                       };
                     }
-                    const loc = await adapters.model.locate({
-                      taskType: 'locate',
-                      text: targetText,
-                      imageDataUrl: img,
-                      locale: settings?.language ?? 'ar',
-                      clientVersion: adapters.clientVersion ?? '0.1.10',
-                    });
-                    if (!loc.ok || !loc.target.found) {
-                      return {
-                        ok: false,
-                        strategyUsed: 'click_on_screen',
-                        route: 'vlm',
-                        reason: 'not_found',
-                        detail: loc.ok ? `لم أجد "${targetText}" على الشاشة.` : formatGatewayError(loc.error),
-                      };
-                    }
-                    const clickRes = await adapters.clickAt(loc.target.xNorm, loc.target.yNorm);
                     return {
-                      ok: clickRes.ok,
+                      ok: false,
                       strategyUsed: 'click_on_screen',
                       route: 'vlm',
-                      detail: clickRes.ok
-                        ? `تم الضغط على "${loc.target.label}" بالماوس.`
-                        : clickRes.reason || 'تعذر الضغط بالماوس.',
+                      reason: lastReason,
+                      detail: lastErr,
+                    };
+                  }
+                  if (toolName === 'arrange_windows') {
+                    await new Promise((r) => setTimeout(r, 700));
+                    const apps = Array.isArray(task.args.apps)
+                      ? task.args.apps.filter((a): a is string => typeof a === 'string')
+                      : [];
+                    const arranged = await arrangeWindowsSideBySide(apps);
+                    return {
+                      ok: arranged.ok,
+                      strategyUsed: 'arrange_windows',
+                      route: 'index',
+                      detail: arranged.summary,
                       outcome: {
-                        launched: clickRes.ok,
-                        foreground: clickRes.ok,
-                        ready: clickRes.ok,
-                        strategy: 'click_on_screen',
+                        launched: arranged.ok,
+                        foreground: arranged.ok,
+                        ready: arranged.ok,
+                        strategy: 'arrange_windows',
                       },
                     };
                   }
@@ -804,17 +841,19 @@ export function createDevuseEngine(
                         },
                       };
                     }
-                    // Fallback: if project isn't in allowedProjectDirs, try clicking its name on Cursor's screen!
+                    // Fallback: if project isn't in allowedProjectDirs, retry clicking its name on Cursor's screen up to 3 times!
                     if (adapters.model?.locate && adapters.capture?.capturePrimaryScreenDataUrl && adapters.clickAt && settings?.visionConsentGranted) {
-                      await new Promise((r) => setTimeout(r, 1500));
-                      const img = await adapters.capture.capturePrimaryScreenDataUrl();
-                      if (img) {
+                      for (let attempt = 1; attempt <= 3; attempt += 1) {
+                        if (controller.signal.aborted) break;
+                        await new Promise((r) => setTimeout(r, attempt === 1 ? 1800 : 1500));
+                        const img = await adapters.capture.capturePrimaryScreenDataUrl();
+                        if (!img) continue;
                         const loc = await adapters.model.locate({
                           taskType: 'locate',
                           text: projQuery,
                           imageDataUrl: img,
                           locale: settings?.language ?? 'ar',
-                          clientVersion: adapters.clientVersion ?? '0.1.10',
+                          clientVersion: adapters.clientVersion ?? '0.1.11',
                         });
                         if (loc.ok && loc.target.found) {
                           const cr = await adapters.clickAt(loc.target.xNorm, loc.target.yNorm);
@@ -822,7 +861,9 @@ export function createDevuseEngine(
                             ok: cr.ok,
                             strategyUsed: 'visual_project_click',
                             route: 'vlm',
-                            detail: cr.ok ? `تم الضغط على مشروع "${loc.target.label}" على الشاشة.` : cr.reason,
+                            detail: cr.ok
+                              ? `تم الضغط على مشروع "${loc.target.label}" على الشاشة (المحاولة ${attempt}).`
+                              : cr.reason,
                             outcome: { launched: cr.ok, foreground: cr.ok, ready: cr.ok, strategy: 'visual_project_click' },
                           };
                         }
@@ -872,6 +913,22 @@ export function createDevuseEngine(
               id: input.id,
               ok: false,
               summary: VLM_UNAVAILABLE_MESSAGE,
+            });
+            return;
+          }
+
+          const wantsTiling =
+            /جمب\s*بعض|جنب\s*بعض|رتبهم|نظمهم|رتب\s+النوافذ|نظم\s+النوافذ|side\s*by\s*side|tile\s+windows/i.test(
+              input.text,
+            );
+          if (res.ok && wantsTiling) {
+            await new Promise((r) => setTimeout(r, 700));
+            const arranged = await arrangeWindowsSideBySide([]);
+            queue.push({
+              type: 'result',
+              id: input.id,
+              ok: res.ok && arranged.ok,
+              summary: `${res.summary || 'تم فتح التطبيقات.'} · ${arranged.summary}`,
             });
             return;
           }

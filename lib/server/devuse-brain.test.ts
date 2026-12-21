@@ -239,3 +239,51 @@ test('supports taskType: describe with valid imageDataUrl and never logs image o
   )
   assert.equal(badImgRes.status, 400)
 })
+
+test('validates arrange_windows plan and rejects > 4 apps', async () => {
+  resetBrainStateForTest()
+  const { deps } = makeDeps({
+    callProvider: async () => ({
+      rawText: JSON.stringify({
+        tasks: [
+          { id: 't1', tool: 'open_app', args: { query: 'cursor' } },
+          { id: 't2', tool: 'open_app', args: { query: 'chrome' } },
+          { id: 't3', tool: 'arrange_windows', args: { apps: ['cursor', 'chrome'] } },
+        ],
+      }),
+      promptTokens: 50,
+      completionTokens: 40,
+    }),
+  })
+
+  const okRes = await handleBrainPlan(
+    {
+      userId: 'u-tile',
+      rawBody: { taskType: 'plan', text: 'افتح كرسر وكروم ونظمهم جمب بعض', clientVersion: '0.1.11' },
+    },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(okRes.status, 200)
+  assert.equal(okRes.body.ok, true)
+
+  const { deps: badDeps } = makeDeps({
+    callProvider: async () => ({
+      rawText: JSON.stringify({
+        tasks: [{ id: 't1', tool: 'arrange_windows', args: { apps: ['a', 'b', 'c', 'd', 'e'] } }],
+      }),
+      promptTokens: 20,
+      completionTokens: 20,
+    }),
+  })
+  const badRes = await handleBrainPlan(
+    {
+      userId: 'u-tile-bad',
+      rawBody: { taskType: 'plan', text: 'نظم 5 تطبيقات', clientVersion: '0.1.11' },
+    },
+    badDeps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(badRes.status, 502)
+  assert.equal(badRes.body.error, 'invalid_plan')
+})

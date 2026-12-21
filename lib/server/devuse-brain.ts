@@ -14,6 +14,7 @@ export const DEVUSE_ALLOWED_TOOLS = [
   'press_keys',
   'describe_screen',
   'click_on_screen',
+  'arrange_windows',
 ] as const
 
 export type DevuseAllowedTool = (typeof DEVUSE_ALLOWED_TOOLS)[number]
@@ -137,6 +138,19 @@ const PlanTaskSchema = z
         })
       }
     }
+    if (task.tool === 'arrange_windows' && task.args.apps !== undefined) {
+      if (
+        !Array.isArray(task.args.apps) ||
+        task.args.apps.length > 4 ||
+        task.args.apps.some((a) => typeof a !== 'string' || a.trim().length === 0 || a.length > 60)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'arrange_windows apps must be an array of up to 4 non-empty strings',
+          path: ['args', 'apps'],
+        })
+      }
+    }
   })
 
 export const BrainPlanResponseSchema = z.union([
@@ -223,13 +237,23 @@ Allowed tools:
 - run_project_script: args { "project": string, "script": string }
 - ask_in_app: args { "targetApp": string, "question": string }
 - type_text: args { "text": string }
-- press_keys: args { "keys": string[] }
+- press_keys: args { "keys": string[] } (supports Editor/Cursor/VS Code, Word, Excel, and Windows shortcuts: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+Z undo, Ctrl+Y redo, Ctrl+C/V/X/A, Ctrl+F find, Ctrl+H replace, Ctrl+P quick open, Ctrl+Shift+P command palette, Ctrl+Shift+F search in files, Ctrl+B bold/toggle sidebar, Ctrl+I italic, Ctrl+U underline, Ctrl+J toggle terminal, Ctrl+\` terminal, Ctrl+/ toggle comment, Ctrl+D select next occurrence, Ctrl+Shift+L select all occurrences, Alt+Shift+F format document, F2 rename/edit cell, F5 run/refresh, F12 go to definition/save as, Alt+= Excel AutoSum, Ctrl+Space select column, Shift+Space select row, Win+Left/Right/Up/Down snap window)
 - describe_screen: args { "target": "screen" | "active_window" }
 - click_on_screen: args { "target": string } (read the screen visually and click the matching button/project/item with the mouse)
+- arrange_windows: args { "apps"?: string[] } (arrange 2 to 4 open app windows cleanly side-by-side / grid on the desktop; omit apps to tile currently open windows)
 
 Colloquial & typo examples:
 - "افتح كرسر وبعدها اقرا الشاشه هتلاقي مشروع اسمه football app اضغط عليه بالماوس" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"click_on_screen","args":{"target":"football app"}}]}
 - "افتح كرسر وبعدها شغل عليه مشروع football app" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"click_on_screen","args":{"target":"football app"}}]}
+- "افتح كرسر وكروم ونظمهم جمب بعض" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"open_app","args":{"query":"chrome"}},{"id":"t3","tool":"arrange_windows","args":{"apps":["cursor","chrome"]}}]}
+- "رتب النوافذ جمب بعض" -> {"tasks":[{"id":"t1","tool":"arrange_windows","args":{}}]}
+- "احفظ الملف" -> {"tasks":[{"id":"t1","tool":"press_keys","args":{"keys":["Ctrl","S"]}}]}
+- "نسق الكود" -> {"tasks":[{"id":"t1","tool":"press_keys","args":{"keys":["Alt","Shift","F"]}}]}
+- "افتح الكوماند باليت في كرسر" -> {"tasks":[{"id":"t1","tool":"press_keys","args":{"keys":["Ctrl","Shift","P"]}}]}
+- "افتح التيرمينال في المحرر" -> {"tasks":[{"id":"t1","tool":"press_keys","args":{"keys":["Ctrl","J"]}}]}
+- "اعمل كومنت على السطر" -> {"tasks":[{"id":"t1","tool":"press_keys","args":{"keys":["Ctrl","/"]}}]}
+- "خلي الكلام بولد في وورد" -> {"tasks":[{"id":"t1","tool":"press_keys","args":{"keys":["Ctrl","B"]}}]}
+- "اجمع العمود في اكسل" -> {"tasks":[{"id":"t1","tool":"press_keys","args":{"keys":["Alt","="]}}]}
 - "افتح كرسر وريل واي" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"open_url","args":{"url":"https://railway.app"}}]}
 - "افتح كروم واسال عن اسعار الدهب" -> {"tasks":[{"id":"t1","tool":"open_url","args":{"url":"https://www.google.com/search?q=%D8%A7%D8%B3%D8%B9%D8%A7%D8%B1+%D8%A7%D9%84%D8%B0%D9%87%D8%A8"}}]}
 - "دورلي على سعر الدولار النهارده" -> {"tasks":[{"id":"t1","tool":"open_url","args":{"url":"https://www.google.com/search?q=%D8%B3%D8%B9%D8%B1+%D8%A7%D9%84%D8%AF%D9%88%D9%84%D8%A7%D8%B1+%D8%A7%D9%84%D9%8A%D9%88%D9%85"}}]}

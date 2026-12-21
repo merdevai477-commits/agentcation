@@ -243,3 +243,80 @@ export async function withEnglishKeyboard<T>(fn: () => Promise<T>): Promise<T> {
     }
   }
 }
+
+export interface ArrangeWindowsResult {
+  ok: boolean;
+  arrangedCount: number;
+  titles: string[];
+  summary: string;
+}
+
+/**
+ * Tile 2..4 visible top-level windows cleanly side-by-side (or 2x2 grid for 4)
+ * across the primary display working area using Win32 MoveWindow + ShowWindow(SW_RESTORE).
+ * If `appHints` is provided, matches those apps first (in order); otherwise tiles
+ * the top visible user windows.
+ */
+export async function arrangeWindowsSideBySide(
+  appHints: string[] = [],
+): Promise<ArrangeWindowsResult> {
+  const safeHints = appHints
+    .map((h) => h.trim())
+    .filter((h) => h.length > 0 && h.length <= 60)
+    .slice(0, 4)
+    .map((h) => escapeRegex(h));
+
+  const script = [
+    'Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue',
+    '$wa=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea',
+    '$hintsRaw=$env:DEVUSE_TILE_HINTS',
+    '$hints=if($hintsRaw){$hintsRaw -split "\\|\\|\\|"}else{@()}',
+    '$exclude="^(TextInputHost|ApplicationFrameHost|SystemSettings|ShellExperienceHost|SearchHost|StartMenuExperienceHost|explorer|Taskmgr|Agentication|electron)$"',
+    '$all=@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and $_.ProcessName -notmatch $exclude -and [DevuseWin.Native]::IsWindowVisible($_.MainWindowHandle) })',
+    '$picked=@()',
+    '$seenHwnd=@{}',
+    'if($hints.Count -gt 0){ foreach($h in $hints){ $m=$all | Where-Object { -not $seenHwnd.ContainsKey([string]$_.MainWindowHandle) -and ($_.ProcessName -match $h -or $_.MainWindowTitle -match $h) } | Select-Object -First 1; if($m){ $picked+=$m; $seenHwnd[[string]$m.MainWindowHandle]=$true } } }',
+    'if($picked.Count -lt 2){ foreach($w in $all){ if($picked.Count -ge 2){ break }; if(-not $seenHwnd.ContainsKey([string]$w.MainWindowHandle)){ $picked+=$w; $seenHwnd[[string]$w.MainWindowHandle]=$true } } }',
+    '$n=[Math]::Min($picked.Count, 4)',
+    'if($n -lt 2){ @{ok=$false;arrangedCount=$n;titles=@($picked | ForEach-Object {$_.MainWindowTitle})}|ConvertTo-Json -Compress } else { $titles=@(); for($i=0; $i -lt $n; $i++){ $w=$picked[$i]; $h=$w.MainWindowHandle; [void][DevuseWin.Native]::ShowWindow($h, 9); if($n -eq 4){ $cols=2; $rows=2; $col=$i % 2; $row=[int][Math]::Floor($i / 2); $cw=[int][Math]::Floor($wa.Width / $cols); $ch=[int][Math]::Floor($wa.Height / $rows); $x=$wa.X + ($col * $cw); $y=$wa.Y + ($row * $ch) } else { $cw=[int][Math]::Floor($wa.Width / $n); $ch=$wa.Height; $x=$wa.X + ($i * $cw); $y=$wa.Y }; [void][DevuseWin.Native]::MoveWindow($h, $x, $y, $cw, $ch, $true); $titles+=[string]$w.MainWindowTitle }; @{ok=$true;arrangedCount=$n;titles=$titles}|ConvertTo-Json -Compress }',
+  ].join('; ');
+
+  try {
+    const out = await runPsEncoded(
+      script,
+      { DEVUSE_TILE_HINTS: safeHints.join('|||') },
+      7000,
+    );
+    if (!out) {
+      return {
+        ok: false,
+        arrangedCount: 0,
+        titles: [],
+        summary: 'تعذر ترتيب النوافذ على الشاشة.',
+      };
+    }
+    const parsed = JSON.parse(out) as {
+      ok?: boolean;
+      arrangedCount?: number;
+      titles?: string[];
+    };
+    const count = typeof parsed.arrangedCount === 'number' ? parsed.arrangedCount : 0;
+    const titles = Array.isArray(parsed.titles) ? parsed.titles.map(String) : [];
+    const ok = parsed.ok === true && count >= 2;
+    return {
+      ok,
+      arrangedCount: count,
+      titles,
+      summary: ok
+        ? `تم تنظيم ${count} نوافذ جنب بعض على الشاشة.`
+        : 'محتاج على الأقل نافذتين مفتوحتين عشان أرتبهم جنب بعض.',
+    };
+  } catch {
+    return {
+      ok: false,
+      arrangedCount: 0,
+      titles: [],
+      summary: 'حدث خطأ أثناء ترتيب النوافذ.',
+    };
+  }
+}

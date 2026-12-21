@@ -21,6 +21,8 @@ const P_INVOKE_INIT = [
   '[DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, int dwFlags, int dwExtraInfo);',
   '[DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int dwProcessId);',
   '[DllImport("user32.dll")] public static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);',
+  '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);',
+  '[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);',
   '[DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();',
   '\'',
 ].join('; ');

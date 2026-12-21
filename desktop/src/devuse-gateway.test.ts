@@ -2,7 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { createDevuseEngine, type EngineEvent } from '@devuse/engine'
+import {
+  createDevuseEngine,
+  normalizeAllowedKey,
+  validateGatewayPlan,
+  type EngineEvent,
+} from '@devuse/engine'
 import { GatewayBrainAdapter, sanitizeOutgoingBrainRequest } from './devuse-gateway'
 
 test('sanitizeOutgoingBrainRequest strips non-allowlisted fields and local store sentinels', () => {
@@ -228,4 +233,29 @@ test('integration: compound local command makes 0 gateway calls, 5 unparsed comm
     }
   }
   assert.equal(gatewayCalls, 5)
+})
+
+test('normalizeAllowedKey supports Editor/Word/Excel shortcuts and blocks emergency stop chord', () => {
+  assert.equal(normalizeAllowedKey('ctrl+s'), 'Ctrl+S')
+  assert.equal(normalizeAllowedKey('ctrl+shift+p'), 'Ctrl+Shift+P')
+  assert.equal(normalizeAllowedKey('alt+shift+f'), 'Alt+Shift+F')
+  assert.equal(normalizeAllowedKey('ctrl+/'), 'Ctrl+/')
+  assert.equal(normalizeAllowedKey('alt+='), 'Alt+=')
+  assert.equal(normalizeAllowedKey('f2'), 'F2')
+  assert.equal(normalizeAllowedKey('win+left'), 'Win+Left')
+  // Emergency stop shortcut must never be emitted by the agent
+  assert.equal(normalizeAllowedKey('ctrl+shift+x'), null)
+  assert.equal(normalizeAllowedKey('alt+f4'), null)
+})
+
+test('validateGatewayPlan accepts arrange_windows and rejects > 4 apps', () => {
+  const ok = validateGatewayPlan({
+    tasks: [{ id: 't1', tool: 'arrange_windows', args: { apps: ['cursor', 'chrome'] } }],
+  })
+  assert.equal(ok.ok, true)
+
+  const tooMany = validateGatewayPlan({
+    tasks: [{ id: 't1', tool: 'arrange_windows', args: { apps: ['a', 'b', 'c', 'd', 'e'] } }],
+  })
+  assert.equal(tooMany.ok, false)
 })
