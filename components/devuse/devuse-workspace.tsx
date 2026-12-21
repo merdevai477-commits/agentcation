@@ -12,6 +12,7 @@ import {
 import { cn } from '@/lib/utils'
 import { DevuseComposer } from './devuse-composer'
 import { DevuseMessageList } from './devuse-message-list'
+import { DevusePwaInstall } from './devuse-pwa-install'
 import { DevuseSidebar } from './devuse-sidebar'
 import {
   DEVUSE_MODES,
@@ -204,6 +205,10 @@ export function DevuseWorkspace({
   }
 
   const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0]
+  const pendingQuestionMsg = [...activeThread.messages]
+    .reverse()
+    .find((m) => m.runState?.question && !m.runState.question.answered && !m.runState.result)
+  const pendingQuestionCommandId = pendingQuestionMsg?.runState?.commandId ?? null
 
   function handleNewThread() {
     const next = createThread(lang, threads.length + 1, activeThread.mode)
@@ -254,6 +259,36 @@ export function DevuseWorkspace({
     }
 
     if (activeThread.mode === 'computer') {
+      if (pendingQuestionCommandId) {
+        setThreads((prev) =>
+          prev.map((t) =>
+            t.id === activeThread.id
+              ? {
+                  ...t,
+                  updatedAt: stamp,
+                  messages: [
+                    ...t.messages.map((m) =>
+                      m.runState?.commandId === pendingQuestionCommandId && m.runState.question
+                        ? {
+                            ...m,
+                            runState: {
+                              ...m.runState,
+                              question: { ...m.runState.question, answered: trimmed },
+                            },
+                          }
+                        : m,
+                    ),
+                    userMsg,
+                  ],
+                }
+              : t,
+          ),
+        )
+        setDraft('')
+        if (isLocalDesktop && desktopDevuse) void desktopDevuse.answer(pendingQuestionCommandId, trimmed)
+        else void sendRemoteAction({ action: 'answer', id: pendingQuestionCommandId, value: trimmed }).catch(() => undefined)
+        return
+      }
       if (!isComputerAvailable || runningCommandId) return
       const commandId = `cmd-${Date.now()}`
       const assistantMsg = {
@@ -354,8 +389,8 @@ export function DevuseWorkspace({
   return (
     <section
       className={cn(
-        'relative flex h-[calc(100dvh-7.75rem)] min-h-[460px] flex-col overflow-hidden rounded-2xl border border-white/[0.1] shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-2xl sm:h-[calc(100dvh-10rem)] sm:rounded-3xl lg:h-[calc(100dvh-11.5rem)] lg:min-h-[560px] lg:flex-row',
-        isDave ? 'bg-[#070b14]/92' : 'bz-glass bg-[#080d1a]/85',
+        'relative flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden border-white/[0.08] shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-2xl lg:h-[calc(100dvh-11.5rem)] lg:min-h-[560px] lg:flex-row lg:rounded-3xl lg:border',
+        isDave ? 'bg-[#050912]/96 lg:bg-[#070b14]/92' : 'bz-glass bg-[#060a15]/95 lg:bg-[#080d1a]/85',
       )}
     >
       <div
@@ -479,6 +514,8 @@ export function DevuseWorkspace({
           </div>
         </header>
 
+        <DevusePwaInstall lang={lang} />
+
         <DevuseMessageList
           lang={lang}
           variant={variant}
@@ -539,6 +576,7 @@ export function DevuseWorkspace({
           isComputerAvailable={isComputerAvailable}
           computerUnavailableReason={computerUnavailableReason}
           isRunningCommand={runningCommandId !== null}
+          isWaitingForAnswer={pendingQuestionCommandId !== null}
           onDraftChange={setDraft}
           onModeChange={handleModeChange}
           onSend={() => void submitUserText(draft)}

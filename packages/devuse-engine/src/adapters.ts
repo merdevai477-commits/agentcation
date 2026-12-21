@@ -44,6 +44,8 @@ export interface ModelPlanRequest {
   text: string;
   locale?: string;
   candidates?: string[];
+  recentCommands?: string[];
+  activeWindowTitle?: string;
   clientVersion: string;
 }
 
@@ -67,14 +69,21 @@ export type GatewayErrorCode =
   | 'bad_request'
   | 'unreachable';
 
+export interface GatewayClarification {
+  question: string;
+  options: string[];
+  proposedCommand?: string;
+}
+
 export type ModelPlanResponse =
   | {
       ok: true;
       plan:
         | { notACommand: true }
+        | { clarification: GatewayClarification }
         | {
             tasks: GatewayPlanTask[];
-            clarification?: { question: string; options: string[] };
+            clarification?: GatewayClarification;
           };
     }
   | { ok: false; error: GatewayErrorCode; message?: string };
@@ -113,10 +122,38 @@ export type ModelLocateResponse =
     }
   | { ok: false; error: GatewayErrorCode; message?: string };
 
+export interface ModelRecoverRequest {
+  taskType: 'recover';
+  goal: string;
+  failedStep: string;
+  failureReason: string;
+  imageDataUrl: string;
+  locale?: string;
+  clientVersion: string;
+}
+
+export type ModelRecoverResponse =
+  | {
+      ok: true;
+      recovery:
+        | {
+            action: 'retry_plan';
+            explanation: string;
+            tasks: GatewayPlanTask[];
+          }
+        | {
+            action: 'abort';
+            errorSource: 'agent' | 'app_or_network' | 'auth_required';
+            explanation: string;
+          };
+    }
+  | { ok: false; error: GatewayErrorCode; message?: string };
+
 export interface ModelAdapter {
   plan(req: ModelPlanRequest): Promise<ModelPlanResponse>;
   describe?(req: ModelDescribeRequest): Promise<ModelDescribeResponse>;
   locate?(req: ModelLocateRequest): Promise<ModelLocateResponse>;
+  recover?(req: ModelRecoverRequest): Promise<ModelRecoverResponse>;
 }
 
 export interface EngineAdapters {
@@ -134,7 +171,15 @@ export interface EngineAdapters {
   requestVisionConsent?: () => Promise<boolean>;
   resolveChromeProfile?: () => Promise<string | undefined>;
   openChrome?: () => Promise<{ ok: boolean; profileName?: string; reason?: string }>;
-  clickAt?: (xNorm: number, yNorm: number) => Promise<{ ok: boolean; reason?: string }>;
+  clickAt?: (
+    xNorm: number,
+    yNorm: number,
+    clickType?: 'single' | 'double' | 'right',
+  ) => Promise<{ ok: boolean; reason?: string }>;
+  scrollAt?: (
+    direction: 'up' | 'down',
+    amount?: number,
+  ) => Promise<{ ok: boolean; reason?: string }>;
 }
 
 let currentPathsAdapter: PathsAdapter = {

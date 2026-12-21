@@ -345,3 +345,104 @@ test('validates wait tool bounds and locate loading/auth_required states', async
     reason: 'Figma is still loading',
   })
 })
+
+test('supports scroll, wait_for_window, in_app_search, conversation context, and self-healing recover', async () => {
+  resetBrainStateForTest()
+  let capturedUserPrompt = ''
+  const { deps, logs } = makeDeps({
+    callProvider: async (input) => {
+      capturedUserPrompt = input.userPrompt
+      return {
+        rawText: JSON.stringify({
+          tasks: [
+            { id: 't1', tool: 'wait_for_window', args: { app: 'Visual Studio Code' } },
+            { id: 't2', tool: 'in_app_search', args: { query: 'page.tsx', shortcut: 'ctrl+p' } },
+            { id: 't3', tool: 'scroll', args: { direction: 'down', amount: 5 } },
+            { id: 't4', tool: 'click_on_screen', args: { target: '90plus', clickType: 'double' } },
+          ],
+        }),
+        promptTokens: 75,
+        completionTokens: 55,
+      }
+    },
+  })
+
+  const planRes = await handleBrainPlan(
+    {
+      userId: 'u-smart',
+      rawBody: {
+        taskType: 'plan',
+        text: 'افتح فيه ملف page.tsx',
+        recentCommands: ['افتح فيجوال ستوديو كود'],
+        activeWindowTitle: 'agentcation - Visual Studio Code',
+        clientVersion: '0.1.12',
+      },
+    },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(planRes.status, 200)
+  assert.equal(capturedUserPrompt.includes('Active window: agentcation - Visual Studio Code'), true)
+  assert.equal(capturedUserPrompt.includes('افتح فيجوال ستوديو كود'), true)
+
+  const fakeImg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA=='
+  const { deps: recDeps, logs: recLogs } = makeDeps({
+    callProvider: async () => ({
+      rawText: JSON.stringify({
+        action: 'retry_plan',
+        explanation: 'المشروع أسفل الشاشة، سأقوم بالتمرير للأسفل ثم الضغط عليه.',
+        tasks: [
+          { id: 'r1', tool: 'scroll', args: { direction: 'down', amount: 6 } },
+          { id: 'r2', tool: 'click_on_screen', args: { target: '90plus' } },
+        ],
+      }),
+      promptTokens: 120,
+      completionTokens: 40,
+    }),
+  })
+  const recRes = await handleBrainPlan(
+    {
+      userId: 'u-rec',
+      rawBody: {
+        taskType: 'recover',
+        goal: 'افتح مشروع 90plus',
+        failedStep: 'click_on_screen: 90plus',
+        failureReason: 'not_found',
+        imageDataUrl: fakeImg,
+        locale: 'ar',
+        clientVersion: '0.1.12',
+      },
+    },
+    recDeps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(recRes.status, 200)
+  assert.equal((recRes.body.recovery as { action?: string })?.action, 'retry_plan')
+  assert.equal(JSON.stringify(recLogs).includes('/9j/4AAQ'), false)
+  assert.equal(logs.length, 1)
+})
+
+test('supports clarification-only response for ambiguous typos with proposedCommand', async () => {
+  resetBrainStateForTest()
+  const { deps } = makeDeps({
+    callProvider: async () => ({
+      rawText: JSON.stringify({
+        clarification: {
+          question: 'تقصد أفتح محرر الكود Cursor ولا متصفح Google Chrome؟',
+          options: ['آه، افتح Cursor', 'افتح Google Chrome', 'إلغاء'],
+          proposedCommand: 'افتح كرسر',
+        },
+      }),
+      promptTokens: 55,
+      completionTokens: 35,
+    }),
+  })
+  const res = await handleBrainPlan(
+    { userId: 'u-clar', rawBody: { taskType: 'plan', text: 'افتح كير', clientVersion: '0.1.12' } },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(res.status, 200)
+  const plan = res.body.plan as { clarification?: { proposedCommand?: string } }
+  assert.equal(plan?.clarification?.proposedCommand, 'افتح كرسر')
+})

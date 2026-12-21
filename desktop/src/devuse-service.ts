@@ -111,14 +111,35 @@ export class DevuseHostService {
         }
         return false
       },
-      clickAt: async (xNorm, yNorm) => {
+      clickAt: async (xNorm, yNorm, clickType = 'single') => {
         try {
           const display = screen.getPrimaryDisplay()
           const scale = display.scaleFactor || 1
           const px = Math.round((display.bounds.x + xNorm * display.bounds.width) * scale)
           const py = Math.round((display.bounds.y + yNorm * display.bounds.height) * scale)
           await mouse.move(straightTo(new Point(px, py)))
-          await mouse.leftClick()
+          if (clickType === 'right') {
+            await mouse.rightClick()
+          } else if (clickType === 'double') {
+            await mouse.leftClick()
+            await new Promise((r) => setTimeout(r, 70))
+            await mouse.leftClick()
+          } else {
+            await mouse.leftClick()
+          }
+          return { ok: true }
+        } catch (err) {
+          return { ok: false, reason: err instanceof Error ? err.message : String(err) }
+        }
+      },
+      scrollAt: async (direction, amount = 5) => {
+        try {
+          const steps = Math.max(1, Math.min(20, Math.round(amount))) * 2
+          if (direction === 'up') {
+            await mouse.scrollUp(steps)
+          } else {
+            await mouse.scrollDown(steps)
+          }
           return { ok: true }
         } catch (err) {
           return { ok: false, reason: err instanceof Error ? err.message : String(err) }

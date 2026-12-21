@@ -12,15 +12,24 @@ export function DevusePage({ variant }: { variant: DevuseVariant }) {
 
   if (variant === 'dave') {
     return (
-      <DoctorPage title={copy.title} subtitle={copy.subtitle}>
-        <DevuseWorkspace lang={lang} variant="dave" />
-      </DoctorPage>
+      <div dir={isRtl ? 'rtl' : 'ltr'} className="-mx-3 -my-3 sm:-mx-4 sm:-my-4 lg:mx-0 lg:my-0">
+        <div className="hidden lg:block">
+          <DoctorPage title={copy.title} subtitle={copy.subtitle}>
+            <DevuseWorkspace lang={lang} variant="dave" />
+          </DoctorPage>
+        </div>
+        <div className="lg:hidden">
+          <DevuseWorkspace lang={lang} variant="dave" />
+        </div>
+      </div>
     )
   }
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'}>
-      <BiznizTopbar title={copy.title} subtitle={copy.subtitle} eyebrow="Devuse · AI Agent" />
+    <div dir={isRtl ? 'rtl' : 'ltr'} className="-mx-3 -my-3 sm:-mx-4 sm:-my-4 lg:mx-0 lg:my-0">
+      <div className="hidden lg:block">
+        <BiznizTopbar title={copy.title} subtitle={copy.subtitle} eyebrow="Devuse · AI Agent" />
+      </div>
       <DevuseWorkspace lang={lang} variant="bizniz" />
     </div>
   )

@@ -7,6 +7,8 @@ import type {
   ModelLocateResponse,
   ModelPlanRequest,
   ModelPlanResponse,
+  ModelRecoverRequest,
+  ModelRecoverResponse,
 } from '@devuse/engine'
 import { z } from 'zod'
 
@@ -20,18 +22,20 @@ const GatewayTaskSchema = z.object({
   onFail: z.enum(['stop', 'continue', 'retry']).optional(),
 })
 
+const GatewayClarificationSchema = z.object({
+  question: z.string().min(1),
+  options: z.array(z.string().min(1)).min(2),
+  proposedCommand: z.string().min(1).optional(),
+})
+
 const GatewaySuccessSchema = z.object({
   ok: z.literal(true),
   plan: z.union([
     z.object({ notACommand: z.literal(true) }),
+    z.object({ clarification: GatewayClarificationSchema }),
     z.object({
       tasks: z.array(GatewayTaskSchema).min(1).max(8),
-      clarification: z
-        .object({
-          question: z.string(),
-          options: z.array(z.string()),
-        })
-        .optional(),
+      clarification: GatewayClarificationSchema.optional(),
     }),
   ]),
 })
@@ -52,7 +56,25 @@ const GatewayLocateSuccessSchema = z.object({
     }),
     z.object({
       found: z.literal(false),
+      state: z.enum(['loading', 'error', 'auth_required', 'not_found']).optional(),
+      errorSource: z.enum(['agent', 'app_or_network', 'auth_required']).optional(),
       reason: z.string().min(1),
+    }),
+  ]),
+})
+
+const GatewayRecoverSuccessSchema = z.object({
+  ok: z.literal(true),
+  recovery: z.union([
+    z.object({
+      action: z.literal('retry_plan'),
+      explanation: z.string().min(1),
+      tasks: z.array(GatewayTaskSchema).min(1).max(3),
+    }),
+    z.object({
+      action: z.literal('abort'),
+      errorSource: z.enum(['agent', 'app_or_network', 'auth_required']),
+      explanation: z.string().min(1),
     }),
   ]),
 })
@@ -78,6 +100,16 @@ export type FetchWithSession = (
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>
 
 export function sanitizeOutgoingBrainRequest(req: ModelPlanRequest): ModelPlanRequest {
+  const recent = Array.isArray(req.recentCommands)
+    ? req.recentCommands
+        .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        .slice(-4)
+        .map((s) => s.trim().slice(0, 160))
+    : []
+  const activeTitle =
+    typeof req.activeWindowTitle === 'string' && req.activeWindowTitle.trim().length > 0
+      ? req.activeWindowTitle.trim().slice(0, 120)
+      : undefined
   return {
     taskType: 'plan',
     text: req.text.slice(0, 1200),
@@ -85,6 +117,8 @@ export function sanitizeOutgoingBrainRequest(req: ModelPlanRequest): ModelPlanRe
     ...(req.candidates && req.candidates.length > 0
       ? { candidates: req.candidates.slice(0, 12) }
       : {}),
+    ...(recent.length > 0 ? { recentCommands: recent } : {}),
+    ...(activeTitle ? { activeWindowTitle: activeTitle } : {}),
     clientVersion: req.clientVersion,
   }
 }
@@ -181,6 +215,40 @@ export class GatewayBrainAdapter implements ModelAdapter {
       const data = await res.json().catch(() => null)
       if (res.ok) {
         const parsedOk = GatewayLocateSuccessSchema.safeParse(data)
+        if (parsedOk.success) return parsedOk.data
+        return { ok: false, error: 'invalid_plan' }
+      }
+      if (res.status === 401) return { ok: false, error: 'unauthenticated' }
+      const parsedErr = GatewayErrorSchema.safeParse(data)
+      if (parsedErr.success) return parsedErr.data
+      const fallbackCode: GatewayErrorCode =
+        res.status === 429 ? 'rate_limited' : res.status === 503 ? 'disabled' : 'provider_error'
+      return { ok: false, error: fallbackCode }
+    } catch {
+      return { ok: false, error: 'unreachable' }
+    }
+  }
+
+  async recover(req: ModelRecoverRequest): Promise<ModelRecoverResponse> {
+    const payload = {
+      taskType: 'recover' as const,
+      goal: req.goal.slice(0, 1200),
+      failedStep: req.failedStep.slice(0, 200),
+      failureReason: req.failureReason.slice(0, 240),
+      imageDataUrl: req.imageDataUrl,
+      ...(req.locale ? { locale: req.locale } : {}),
+      clientVersion: req.clientVersion,
+    }
+    try {
+      const res = await this.fetchFn(this.endpointUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(25_000),
+      })
+      const data = await res.json().catch(() => null)
+      if (res.ok) {
+        const parsedOk = GatewayRecoverSuccessSchema.safeParse(data)
         if (parsedOk.success) return parsedOk.data
         return { ok: false, error: 'invalid_plan' }
       }

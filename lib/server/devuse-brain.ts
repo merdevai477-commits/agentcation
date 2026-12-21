@@ -16,6 +16,9 @@ export const DEVUSE_ALLOWED_TOOLS = [
   'click_on_screen',
   'arrange_windows',
   'wait',
+  'scroll',
+  'wait_for_window',
+  'in_app_search',
 ] as const
 
 export type DevuseAllowedTool = (typeof DEVUSE_ALLOWED_TOOLS)[number]
@@ -28,6 +31,8 @@ export const BrainRequestSchema = z
     text: z.string().trim().min(1).max(DEVUSE_MAX_TEXT_LEN),
     locale: z.string().trim().max(16).optional(),
     candidates: z.array(z.string().trim().min(1).max(120)).max(12).optional(),
+    recentCommands: z.array(z.string().trim().min(1).max(160)).max(4).optional(),
+    activeWindowTitle: z.string().trim().min(1).max(120).optional(),
     clientVersion: z.string().trim().min(1).max(32),
   })
   .strict()
@@ -91,15 +96,33 @@ export const BrainLocateResponseSchema = z.union([
     .strict(),
 ])
 
+export const BrainRecoverRequestSchema = z
+  .object({
+    taskType: z.literal('recover'),
+    goal: z.string().trim().min(1).max(DEVUSE_MAX_TEXT_LEN),
+    failedStep: z.string().trim().min(1).max(200),
+    failureReason: z.string().trim().min(1).max(240),
+    imageDataUrl: z
+      .string()
+      .min(32)
+      .max(DEVUSE_MAX_IMAGE_DATA_URL_LEN)
+      .refine((v) => IMAGE_DATA_URL_RE.test(v), 'Invalid imageDataUrl'),
+    locale: z.string().trim().max(16).optional(),
+    clientVersion: z.string().trim().min(1).max(32),
+  })
+  .strict()
+
 export const BrainAnyRequestSchema = z.union([
   BrainRequestSchema,
   BrainDescribeRequestSchema,
   BrainLocateRequestSchema,
+  BrainRecoverRequestSchema,
 ])
 
 export type BrainRequest = z.infer<typeof BrainRequestSchema>
 export type BrainDescribeRequest = z.infer<typeof BrainDescribeRequestSchema>
 export type BrainLocateRequest = z.infer<typeof BrainLocateRequestSchema>
+export type BrainRecoverRequest = z.infer<typeof BrainRecoverRequestSchema>
 
 const PlanTaskSchema = z
   .object({
@@ -140,6 +163,78 @@ const PlanTaskSchema = z
           path: ['args', 'target'],
         })
       }
+      if (
+        task.args.clickType !== undefined &&
+        task.args.clickType !== 'single' &&
+        task.args.clickType !== 'double' &&
+        task.args.clickType !== 'right'
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'click_on_screen clickType must be single, double, or right',
+          path: ['args', 'clickType'],
+        })
+      }
+    }
+    if (task.tool === 'scroll') {
+      if (task.args.direction !== 'up' && task.args.direction !== 'down') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'scroll direction must be up or down',
+          path: ['args', 'direction'],
+        })
+      }
+      if (
+        task.args.amount !== undefined &&
+        (typeof task.args.amount !== 'number' ||
+          !Number.isFinite(task.args.amount) ||
+          task.args.amount < 1 ||
+          task.args.amount > 20)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'scroll amount must be between 1 and 20',
+          path: ['args', 'amount'],
+        })
+      }
+    }
+    if (task.tool === 'wait_for_window') {
+      if (
+        typeof task.args.app !== 'string' ||
+        task.args.app.trim().length === 0 ||
+        task.args.app.length > 80
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'wait_for_window requires a non-empty app',
+          path: ['args', 'app'],
+        })
+      }
+    }
+    if (task.tool === 'in_app_search') {
+      if (
+        typeof task.args.query !== 'string' ||
+        task.args.query.trim().length === 0 ||
+        task.args.query.length > 200
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'in_app_search requires a non-empty query',
+          path: ['args', 'query'],
+        })
+      }
+      if (
+        task.args.shortcut !== undefined &&
+        task.args.shortcut !== 'ctrl+p' &&
+        task.args.shortcut !== 'ctrl+k' &&
+        task.args.shortcut !== 'ctrl+f'
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'in_app_search shortcut must be ctrl+p, ctrl+k, or ctrl+f',
+          path: ['args', 'shortcut'],
+        })
+      }
     }
     if (task.tool === 'arrange_windows' && task.args.apps !== undefined) {
       if (
@@ -166,6 +261,14 @@ const PlanTaskSchema = z
     }
   })
 
+const ClarificationSchema = z
+  .object({
+    question: z.string().min(1).max(240),
+    options: z.array(z.string().min(1).max(120)).min(2).max(6),
+    proposedCommand: z.string().min(1).max(240).optional(),
+  })
+  .strict()
+
 export const BrainPlanResponseSchema = z.union([
   z
     .object({
@@ -174,14 +277,30 @@ export const BrainPlanResponseSchema = z.union([
     .strict(),
   z
     .object({
+      clarification: ClarificationSchema,
+    })
+    .strict(),
+  z
+    .object({
       tasks: z.array(PlanTaskSchema).min(1).max(8),
-      clarification: z
-        .object({
-          question: z.string().min(1).max(240),
-          options: z.array(z.string().min(1).max(120)).min(2).max(6),
-        })
-        .strict()
-        .optional(),
+      clarification: ClarificationSchema.optional(),
+    })
+    .strict(),
+])
+
+export const BrainRecoverResponseSchema = z.union([
+  z
+    .object({
+      action: z.literal('retry_plan'),
+      explanation: z.string().min(1).max(240),
+      tasks: z.array(PlanTaskSchema).min(1).max(3),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('abort'),
+      errorSource: z.enum(['agent', 'app_or_network', 'auth_required']),
+      explanation: z.string().min(1).max(280),
     })
     .strict(),
 ])
@@ -199,7 +318,7 @@ export type BrainErrorCode =
 
 export interface BrainMetadataLog {
   userId: string
-  taskType: 'plan' | 'describe' | 'locate'
+  taskType: 'plan' | 'describe' | 'locate' | 'recover'
   model: string
   promptTokens: number
   completionTokens: number
@@ -235,10 +354,11 @@ export interface BrainDeps {
   now: () => number
 }
 
-const FIXED_SYSTEM_PROMPT = `You are Devuse Brain, a smart Windows desktop automation planner fluent in Egyptian Arabic (عامية مصرية), Gulf/Levantine Arabic, Arabizi (فرانكو), typos, and English.
+const FIXED_SYSTEM_PROMPT = `You are Devuse Brain, a super-smart Windows desktop automation planner fluent in ALL Arabic dialects — especially Egyptian Arabic (عامية مصرية), Gulf (خليجي), Levantine (شامي), Maghrebi, Arabizi (فرانكو), heavy spelling typos, and English.
 Return ONLY valid JSON matching one of:
 1) { "notACommand": true }
-2) { "tasks": [{ "id": "t1", "tool": "<allowed_tool>", "args": { ... }, "timeoutMs": 10000, "onFail": "stop" }], "clarification"?: { "question": "...", "options": ["..."] } }
+2) { "clarification": { "question": "<friendly Egyptian Arabic question like 'تقصد ...؟'>", "options": ["آه، ...", "...", "إلغاء"], "proposedCommand": "<clean unambiguous command to run if user replies آه/yes>" } }
+3) { "tasks": [{ "id": "t1", "tool": "<allowed_tool>", "args": { ... }, "timeoutMs": 10000, "onFail": "stop" }], "clarification"?: { ... } }
 
 Allowed tools:
 - open_app: args { "query": string } (apps like cursor, chrome, notepad, whatsapp, spotify, vscode, discord, calculator)
@@ -252,20 +372,32 @@ Allowed tools:
 - type_text: args { "text": string }
 - press_keys: args { "keys": string[] } (supports Editor/Cursor/VS Code, Word, Excel, and Windows shortcuts: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+Z undo, Ctrl+Y redo, Ctrl+C/V/X/A, Ctrl+F find, Ctrl+H replace, Ctrl+P quick open, Ctrl+Shift+P command palette, Ctrl+Shift+F search in files, Ctrl+B bold/toggle sidebar, Ctrl+I italic, Ctrl+U underline, Ctrl+J toggle terminal, Ctrl+\` terminal, Ctrl+/ toggle comment, Ctrl+D select next occurrence, Ctrl+Shift+L select all occurrences, Alt+Shift+F format document, F2 rename/edit cell, F5 run/refresh, F12 go to definition/save as, Alt+= Excel AutoSum, Ctrl+Space select column, Shift+Space select row, Win+Left/Right/Up/Down snap window)
 - describe_screen: args { "target": "screen" | "active_window" }
-- click_on_screen: args { "target": string } (read the screen visually — automatically waits if the page/app is still loading — and click the matching button/project/item with the mouse)
+- click_on_screen: args { "target": string, "clickType"?: "single" | "double" | "right" } (read the screen visually — automatically waits if the page/app is still loading and scrolls if needed — and click/double-click/right-click the matching button/project/item)
+- scroll: args { "direction": "up" | "down", "amount"?: number } (scroll the active window vertically, default amount 5)
+- wait_for_window: args { "app": string, "timeoutMs"?: number } (actively wait until an app window like "Code", "Cursor", "Chrome", "Figma" is visible & focused — prefer this over fixed wait after open_app!)
+- in_app_search: args { "query": string, "shortcut"?: "ctrl+p" | "ctrl+k" | "ctrl+f" } (open the app's built-in quick search/command bar, type the query, and press Enter — ideal for finding files in VS Code/Cursor with ctrl+p or projects in Figma with ctrl+k)
 - arrange_windows: args { "apps"?: string[] } (arrange 2 to 4 open app windows cleanly side-by-side / grid on the desktop; omit apps to tile currently open windows)
-- wait: args { "ms": number } (wait 300..10000 ms for a heavy app or web page like Figma, VS Code, or Cursor to finish opening before the next step)
+- wait: args { "ms": number } (wait 300..10000 ms for a web page to finish rendering)
 
 Planning intelligence rules:
 1. Always decompose multi-step requests into an ordered, logical sequence of tasks.
-2. When the user says "افتح كروم وشغل <موقع>" (e.g., Figma, GitHub, Railway, ChatGPT, YouTube), prefer open_url with the direct https:// URL (which automatically opens in the user's preferred Chrome profile), followed by wait(2500..3500) before any click_on_screen step.
-3. When the user says "افتح فيجوال ستوديو كود بعد كدا شغل الترمينال" (or Cursor + terminal), open the editor first, wait 2200ms, then press_keys ["Ctrl", "\`"] (to open the integrated terminal inside VS Code / Cursor).
-4. When the user says "افتح شات جي بي تي واساله عن ..." (or Claude / Gemini), use ask_in_app with { "targetApp": "chatgpt" | "claude" | "gemini", "question": "<exact question>" }.
+2. Dialect & Typo Safety Rule (CRITICAL):
+   - Obvious minor typos with ONE clear meaning (like "كروا" -> chrome, "وشفل" -> open, "كرثر" -> cursor, "فيحما" -> figma, "وتساب" -> whatsapp, "شات جبتي" -> chatgpt, "نوتباد" -> notepad, "فيجوال" -> vscode, "تيرمنال" -> terminal) -> understand immediately and execute cleanly.
+   - AMBIGUOUS typos or unclear requests where guessing could open the wrong app or do the wrong action (e.g., "افتح كير", "شغل البتاع ده", "افتح المشروع التاني", "ابعت الرسالة دي" without specifying who/what) -> DO NOT GUESS OR EXECUTE! Return shape (2) { "clarification": { "question": "تقصد ...؟", "options": ["آه، ...", "<alternative>", "إلغاء"], "proposedCommand": "<exact clean command>" } } in warm, natural Egyptian Arabic.
+3. Use Recent commands and Active window context when the user refers to the previous app ("شغل فيه التيرمينال", "اضغط على 90plus", "اكتب فيه كذا", "انزل تحت").
+4. When the user says "افتح كروم وشغل <موقع>" (e.g., Figma, GitHub, Railway, ChatGPT, YouTube), prefer open_url with the direct https:// URL, followed by wait(3000) before any click_on_screen or in_app_search step.
+5. When the user says "افتح فيجوال ستوديو كود بعد كدا شغل الترمينال" (or Cursor + terminal), use open_app("vscode") -> wait_for_window("Visual Studio Code") -> press_keys ["Ctrl", "\`"].
+6. When the user says "افتح شات جي بي تي واساله عن ..." (or Claude / Gemini), use ask_in_app with { "targetApp": "chatgpt" | "claude" | "gemini", "question": "<exact question>" }.
 
 Colloquial & typo examples:
+- "افتح كير" -> {"clarification":{"question":"تقصد أفتح محرر الكود Cursor ولا متصفح Google Chrome؟","options":["آه، افتح Cursor","افتح Google Chrome","إلغاء"],"proposedCommand":"افتح كرسر"}}
+- "شغللي البتاع بتاع التصميم" -> {"clarification":{"question":"تقصد أفتح Figma على المتصفح؟","options":["آه، افتح Figma","إلغاء"],"proposedCommand":"افتح فيجما"}}
 - "افتح كروم وشغل فيجما بعدها اضغط على مشروع 90plus" -> {"tasks":[{"id":"t1","tool":"open_url","args":{"url":"https://www.figma.com"}},{"id":"t2","tool":"wait","args":{"ms":3500}},{"id":"t3","tool":"click_on_screen","args":{"target":"90plus"}}]}
-- "افتح فيجوال ستوديو كود بعد كدا شغل الترمينال" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"vscode"}},{"id":"t2","tool":"wait","args":{"ms":2200}},{"id":"t3","tool":"press_keys","args":{"keys":["Ctrl","\`"]}}]}
-- "افتح فيجوال ستوديو كود وشغل الترمينال واكتب npm run dev واضغط انتر" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"vscode"}},{"id":"t2","tool":"wait","args":{"ms":2200}},{"id":"t3","tool":"press_keys","args":{"keys":["Ctrl","\`"]}},{"id":"t4","tool":"wait","args":{"ms":800}},{"id":"t5","tool":"type_text","args":{"text":"npm run dev"}},{"id":"t6","tool":"press_keys","args":{"keys":["Enter"]}}]}
+- "افتح فيجوال ستوديو كود بعد كدا شغل الترمينال" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"vscode"}},{"id":"t2","tool":"wait_for_window","args":{"app":"Visual Studio Code"}},{"id":"t3","tool":"press_keys","args":{"keys":["Ctrl","\`"]}}]}
+- "افتح فيجوال ستوديو كود وشغل الترمينال واكتب npm run dev واضغط انتر" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"vscode"}},{"id":"t2","tool":"wait_for_window","args":{"app":"Visual Studio Code"}},{"id":"t3","tool":"press_keys","args":{"keys":["Ctrl","\`"]}},{"id":"t4","tool":"wait","args":{"ms":800}},{"id":"t5","tool":"type_text","args":{"text":"npm run dev"}},{"id":"t6","tool":"press_keys","args":{"keys":["Enter"]}}]}
+- "افتح ملف page.tsx في كرسر" -> {"tasks":[{"id":"t1","tool":"wait_for_window","args":{"app":"Cursor"}},{"id":"t2","tool":"in_app_search","args":{"query":"page.tsx","shortcut":"ctrl+p"}}]}
+- "انزل تحت شوية" -> {"tasks":[{"id":"t1","tool":"scroll","args":{"direction":"down","amount":6}}]}
+- "دوس دبل كليك على مجلد المشاريع" -> {"tasks":[{"id":"t1","tool":"click_on_screen","args":{"target":"مجلد المشاريع","clickType":"double"}}]}
 - "افتح شات جي بي تي واساله عن افضل فريمورك للويب" -> {"tasks":[{"id":"t1","tool":"ask_in_app","args":{"targetApp":"chatgpt","question":"افضل فريمورك للويب"}}]}
 - "افتح كرسر وبعدها اقرا الشاشه هتلاقي مشروع اسمه football app اضغط عليه بالماوس" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"click_on_screen","args":{"target":"football app"}}]}
 - "افتح كرسر وبعدها شغل عليه مشروع football app" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"click_on_screen","args":{"target":"football app"}}]}
@@ -396,6 +528,10 @@ export const defaultBrainDeps: BrainDeps = {
 function buildUserPrompt(req: BrainRequest): string {
   const parts = [`Command: ${req.text}`]
   if (req.locale) parts.push(`Locale: ${req.locale}`)
+  if (req.activeWindowTitle) parts.push(`Active window: ${req.activeWindowTitle}`)
+  if (req.recentCommands && req.recentCommands.length > 0) {
+    parts.push(`Recent commands (oldest -> newest): ${req.recentCommands.join(' | ')}`)
+  }
   if (req.candidates && req.candidates.length > 0) {
     parts.push(`Candidate app names: ${req.candidates.join(', ')}`)
   }
@@ -482,7 +618,7 @@ export async function handleBrainPlan(
   const visionPrimary = deps.env.DEVUSE_VISION_MODEL || 'openai/gpt-4o-mini'
   const visionFallback = 'google/gemini-2.5-flash'
   const primaryModel =
-    taskType === 'describe' || taskType === 'locate'
+    taskType === 'describe' || taskType === 'locate' || taskType === 'recover'
       ? visionPrimary
       : deps.env.DEVUSE_BRAIN_MODEL || deps.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini'
   const fallbackModel = deps.env.DEVUSE_BRAIN_FALLBACK_MODEL
@@ -605,6 +741,60 @@ Be concise, helpful, and direct.`,
     deps.logMetadata({
       userId: params.userId,
       taskType: 'locate',
+      model: visionPrimary,
+      promptTokens: 0,
+      completionTokens: 0,
+      latencyMs: deps.now() - startedAt,
+      status: 502,
+      errorCode: 'invalid_plan',
+    })
+    return { status: 502, body: { ok: false, error: 'invalid_plan' } }
+  }
+
+  if (parsedReq.data.taskType === 'recover') {
+    const recReq = parsedReq.data
+    const langHint = recReq.locale === 'en' ? 'English' : 'Egyptian Arabic (العربية)'
+    const visionModels = [visionPrimary, visionFallback]
+    for (const vModel of visionModels) {
+      try {
+        const out = await deps.callProvider({
+          provider,
+          model: vModel,
+          apiKey,
+          systemPrompt: `You are Devuse Self-Healing Recovery Planner. A desktop automation step just failed. Inspect the live screenshot and return ONLY valid JSON in one of two shapes:
+1) If a quick recovery can unblock the goal (e.g., dismiss a popup/modal with click_on_screen or press_keys ["Esc"], scroll down to reveal the item, use in_app_search with ctrl+k/ctrl+p, or click a visible tab/button):
+   { "action": "retry_plan", "explanation": "<short explanation in ${langHint}>", "tasks": [1 to 3 valid tasks using allowed tools: open_app, focus_app, open_url, click_on_screen, scroll, in_app_search, press_keys, type_text, wait, wait_for_window] }
+2) If the user must intervene (login/CAPTCHA required, no internet, app crashed, or item genuinely does not exist):
+   { "action": "abort", "errorSource": "agent" | "app_or_network" | "auth_required", "explanation": "<clear explanation in ${langHint} stating where we are and whose issue it is>" }`,
+          userPrompt: `Original goal: ${recReq.goal}\nFailed step: ${recReq.failedStep}\nFailure reason: ${recReq.failureReason}`,
+          imageDataUrl: recReq.imageDataUrl,
+          jsonMode: true,
+          maxOutputTokens: 450,
+          timeoutMs: 22_000,
+          noRetention: true,
+        })
+        dailySpendUsd += estimateCostUsd(out.promptTokens, out.completionTokens)
+        const parsedJson = JSON.parse(out.rawText) as unknown
+        const validated = BrainRecoverResponseSchema.safeParse(parsedJson)
+        if (validated.success) {
+          deps.logMetadata({
+            userId: params.userId,
+            taskType: 'recover',
+            model: vModel,
+            promptTokens: out.promptTokens,
+            completionTokens: out.completionTokens,
+            latencyMs: deps.now() - startedAt,
+            status: 200,
+          })
+          return { status: 200, body: { ok: true, recovery: validated.data } }
+        }
+      } catch {
+        continue
+      }
+    }
+    deps.logMetadata({
+      userId: params.userId,
+      taskType: 'recover',
       model: visionPrimary,
       promptTokens: 0,
       completionTokens: 0,

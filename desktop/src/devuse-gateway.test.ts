@@ -233,6 +233,7 @@ test('integration: compound local command makes 0 gateway calls, 5 unparsed comm
     }
   }
   assert.equal(gatewayCalls, 5)
+  engine.stop()
 })
 
 test('normalizeAllowedKey supports Editor/Word/Excel shortcuts and blocks emergency stop chord', () => {
@@ -268,4 +269,249 @@ test('validateGatewayPlan accepts arrange_windows and rejects > 4 apps', () => {
     tasks: [{ id: 't1', tool: 'wait', args: { ms: 60000 } }],
   })
   assert.equal(badWait.ok, false)
+
+  assert.equal(
+    validateGatewayPlan({
+      tasks: [
+        { id: 't1', tool: 'scroll', args: { direction: 'down', amount: 5 } },
+        { id: 't2', tool: 'wait_for_window', args: { app: 'Cursor' } },
+        { id: 't3', tool: 'in_app_search', args: { query: 'page.tsx', shortcut: 'ctrl+p' } },
+        { id: 't4', tool: 'click_on_screen', args: { target: '90plus', clickType: 'double' } },
+      ],
+    }).ok,
+    true,
+  )
+  assert.equal(
+    validateGatewayPlan({
+      tasks: [{ id: 't1', tool: 'scroll', args: { direction: 'sideways' } }],
+    }).ok,
+    false,
+  )
+})
+
+test('engine forwards conversation context and executes self-healing recovery on step failure', async () => {
+  const seenRecent: Array<string[] | undefined> = []
+  let recoverCalled = 0
+  let scrolledDown = 0
+
+  const engine = createDevuseEngine(
+    {
+      settings: {
+        getSettings: () => ({
+          armingDelayMs: 0,
+          allowedProjectDirs: [],
+          visionConsentGranted: true,
+          language: 'ar',
+        }),
+      },
+      capture: {
+        listSources: async () => [],
+        capturePrimaryScreenDataUrl: async () => 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+      },
+      scrollAt: async (dir) => {
+        if (dir === 'down') scrolledDown += 1
+        return { ok: true }
+      },
+      model: {
+        plan: async (req) => {
+          seenRecent.push(req.recentCommands)
+          if (req.text.includes('trigger-heal')) {
+            return {
+              ok: true,
+              plan: {
+                tasks: [{ id: 't1', tool: 'open_app', args: { query: 'nonexistent-test-app' } }],
+              },
+            }
+          }
+          return {
+            ok: true,
+            plan: { tasks: [{ id: 't1', tool: 'scroll', args: { direction: 'down', amount: 4 } }] },
+          }
+        },
+        recover: async () => {
+          recoverCalled += 1
+          return {
+            ok: true,
+            recovery: {
+              action: 'retry_plan',
+              explanation: 'تم التمرير للأسفل لتصحيح الخطوة',
+              tasks: [{ id: 'r1', tool: 'scroll', args: { direction: 'down', amount: 6 } }],
+            },
+          }
+        },
+      },
+    },
+    async (text) => ({
+      handled: false,
+      ok: false,
+      handoffToVlm: true,
+      summary: text.includes('nonexistent') ? 'app not found' : '',
+      parsed: {
+        intent: 'open_app',
+        rawText: text,
+        normalizedText: text,
+        confidence: 0,
+        slots: {},
+        needsLlm: true,
+        tParseMs: 1,
+      },
+      plan: null,
+      taskResults: [],
+      telemetry: {
+        rawText: text,
+        intent: 'unknown',
+        t_parse: 1,
+        t_arming: 0,
+        t_plan: 0,
+        t_resolve: 0,
+        t_launch: 0,
+        t_verify: 0,
+        t_foreground: 0,
+        t_total: 1,
+        route: 'none',
+        attempt: 0,
+        confidence: 0,
+        llmCalled: false,
+        vlmCalled: false,
+        ok: false,
+      },
+    }),
+  )
+
+  async function run(text: string): Promise<EngineEvent[]> {
+    const evs: EngineEvent[] = []
+    for await (const ev of engine.submitCommand({ id: `id-${Math.random()}`, sessionId: 'sess-1', text })) {
+      evs.push(ev)
+    }
+    return evs
+  }
+
+  await run('انزل تحت')
+  const healEvents = await run('trigger-heal')
+  engine.stop()
+
+  assert.equal(seenRecent[0], undefined)
+  assert.deepEqual(seenRecent[1], ['انزل تحت'])
+  assert.equal(recoverCalled, 1)
+  assert.equal(scrolledDown >= 2, true)
+  const finalEv = healEvents[healEvents.length - 1]
+  assert.equal(finalEv?.type, 'result')
+  if (finalEv?.type === 'result') {
+    assert.equal(finalEv.ok, true)
+    assert.equal(finalEv.summary.includes('تم التصحيح التلقائي'), true)
+  }
+})
+
+test('engine asks clarification on ambiguous typo and executes proposedCommand when user replies آه', async () => {
+  let executedFollowUp = ''
+  const engine = createDevuseEngine(
+    {
+      settings: {
+        getSettings: () => ({ armingDelayMs: 0, allowedProjectDirs: [], language: 'ar' }),
+      },
+      model: {
+        plan: async () => ({
+          ok: true,
+          plan: {
+            clarification: {
+              question: 'تقصد أفتح Cursor؟',
+              options: ['آه، افتح Cursor', 'إلغاء'],
+              proposedCommand: 'افتح كرسر',
+            },
+          },
+        }),
+      },
+    },
+    async (text) => {
+      if (text === 'افتح كرسر') {
+        executedFollowUp = text
+        return {
+          handled: true,
+          ok: true,
+          summary: 'تم فتح Cursor',
+          parsed: {
+            intent: 'open_app',
+            rawText: text,
+            normalizedText: text,
+            confidence: 1,
+            slots: {},
+            needsLlm: false,
+            tParseMs: 1,
+          },
+          plan: null,
+          taskResults: [],
+          telemetry: {
+            rawText: text,
+            intent: 'open_app',
+            t_parse: 1,
+            t_arming: 0,
+            t_plan: 1,
+            t_resolve: 1,
+            t_launch: 1,
+            t_verify: 1,
+            t_foreground: 1,
+            t_total: 6,
+            route: 'index',
+            attempt: 1,
+            confidence: 1,
+            llmCalled: false,
+            vlmCalled: false,
+            ok: true,
+          },
+        }
+      }
+      return {
+        handled: false,
+        ok: false,
+        handoffToVlm: true,
+        summary: '',
+        parsed: {
+          intent: 'open_app',
+          rawText: text,
+          normalizedText: text,
+          confidence: 0,
+          slots: {},
+          needsLlm: true,
+          tParseMs: 1,
+        },
+        plan: null,
+        taskResults: [],
+        telemetry: {
+          rawText: text,
+          intent: 'unknown',
+          t_parse: 1,
+          t_arming: 0,
+          t_plan: 0,
+          t_resolve: 0,
+          t_launch: 0,
+          t_verify: 0,
+          t_foreground: 0,
+          t_total: 1,
+          route: 'none',
+          attempt: 0,
+          confidence: 0,
+          llmCalled: false,
+          vlmCalled: false,
+          ok: false,
+        },
+      }
+    },
+  )
+
+  const evs: EngineEvent[] = []
+  for await (const ev of engine.submitCommand({ id: 'clar-1', sessionId: 's-clar', text: 'افتح كير' })) {
+    evs.push(ev)
+    if (ev.type === 'question') {
+      engine.answer('clar-1', 'آه')
+    }
+  }
+  engine.stop()
+
+  assert.equal(evs.some((e) => e.type === 'question'), true)
+  assert.equal(executedFollowUp, 'افتح كرسر')
+  const last = evs[evs.length - 1]
+  assert.equal(last?.type, 'result')
+  if (last?.type === 'result') {
+    assert.equal(last.ok, true)
+  }
 })

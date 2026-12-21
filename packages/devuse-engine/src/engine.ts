@@ -12,7 +12,7 @@ import { stopPsWorker } from './psWorker';
 import { executeTaskPlan, type StepEvent } from './taskExecutor';
 import type { Task } from './taskPlanner';
 import { pressKeys, typeText } from './typingTools';
-import { arrangeWindowsSideBySide } from './winInput';
+import { arrangeWindowsSideBySide, getForegroundWindowInfo, waitForWindowReady } from './winInput';
 import {
   beginUserSession,
   clampArmingDelayMs,
@@ -169,6 +169,15 @@ export function createDevuseEngine(
   if (adapters.visibility) setVisibilityUiBridge(adapters.visibility);
 
   let activeRun: ActiveRun | null = null;
+  const sessionHistory = new Map<string, string[]>();
+
+  function recordSessionCommand(sessionId: string, text: string): void {
+    const trimmed = text.trim().slice(0, 160);
+    if (!trimmed) return;
+    const prev = sessionHistory.get(sessionId) ?? [];
+    const next = [...prev, trimmed].slice(-4);
+    sessionHistory.set(sessionId, next);
+  }
 
   function applySettings(): {
     armingDelayMs: number;
@@ -205,6 +214,8 @@ export function createDevuseEngine(
         controller,
       };
       activeRun = run;
+      const priorCommands = [...(sessionHistory.get(input.sessionId) ?? [])];
+      recordSessionCommand(input.sessionId, input.text);
 
       void (async () => {
         try {
@@ -606,11 +617,17 @@ export function createDevuseEngine(
 
           if (shouldFallbackToBrain) {
             if (adapters.model) {
+              const fgBeforePlan = await getForegroundWindowInfo().catch(() => null);
+              const activeWindowTitle = fgBeforePlan?.title?.trim()
+                ? fgBeforePlan.title.trim().slice(0, 120)
+                : undefined;
               const gatewayRes = await adapters.model.plan({
                 taskType: 'plan',
                 text: input.text,
                 locale: settings?.language ?? 'ar',
-                clientVersion: adapters.clientVersion ?? '0.1.1',
+                recentCommands: priorCommands.length > 0 ? priorCommands : undefined,
+                activeWindowTitle,
+                clientVersion: adapters.clientVersion ?? '0.1.12',
               });
               if (!gatewayRes.ok) {
                 queue.push({
@@ -636,9 +653,90 @@ export function createDevuseEngine(
                   type: 'result',
                   id: input.id,
                   ok: false,
-                  summary: 'This message is not a computer command.',
+                  summary: 'دي رسالة محادثة عادية ومش أمر للكمبيوتر. قولي عايز أعملك إيه على الجهاز.',
                 });
                 return;
+              }
+              if (validated.clarification && validated.tasks.length === 0) {
+                const clar = validated.clarification;
+                queue.push({
+                  type: 'question',
+                  id: input.id,
+                  text: clar.question,
+                  options: clar.options,
+                });
+                const answer = await new Promise<string>((resolve) => {
+                  run.pendingAnswer = resolve;
+                  controller.signal.addEventListener('abort', () => resolve(''), {
+                    once: true,
+                  });
+                });
+                run.pendingAnswer = undefined;
+                const trimmedAnswer = answer.trim();
+                if (
+                  !trimmedAnswer ||
+                  controller.signal.aborted ||
+                  /^(إلغاء|الغاء|لا|لأ|بلاش|cancel|no)$/i.test(trimmedAnswer)
+                ) {
+                  queue.push({
+                    type: 'result',
+                    id: input.id,
+                    ok: false,
+                    summary: 'تمام، تم الإلغاء. قولي عايز تعمل إيه بالظبط.',
+                  });
+                  return;
+                }
+                const isPureAffirmative =
+                  /^(آه|اه|أيوه|ايوه|أيوا|ايوا|نعم|تمام|ماشي|موافق|أكيد|اكيد|yes|yep|yeah|ok|sure)[\s،,!.]*$/i.test(
+                    trimmedAnswer,
+                  );
+                const strippedOption = trimmedAnswer
+                  .replace(/^(آه|اه|أيوه|ايوه|نعم|yes)[\s،,]+/i, '')
+                  .trim();
+                const commandToRun =
+                  isPureAffirmative && clar.proposedCommand
+                    ? clar.proposedCommand
+                    : strippedOption || clar.proposedCommand || trimmedAnswer;
+
+                const followUp = await pipelineRunner(commandToRun, opts);
+                if (followUp.handled) {
+                  queue.push({
+                    type: 'result',
+                    id: input.id,
+                    ok: followUp.ok,
+                    summary: followUp.summary || (followUp.ok ? 'تم التنفيذ.' : 'تعذر التنفيذ.'),
+                  });
+                  return;
+                }
+                // Re-plan the clarified command once via Brain
+                const rePlan = await adapters.model.plan({
+                  taskType: 'plan',
+                  text: commandToRun,
+                  locale: settings?.language ?? 'ar',
+                  recentCommands: [...priorCommands, input.text].slice(-4),
+                  activeWindowTitle,
+                  clientVersion: adapters.clientVersion ?? '0.1.12',
+                });
+                if (!rePlan.ok) {
+                  queue.push({
+                    type: 'result',
+                    id: input.id,
+                    ok: false,
+                    summary: formatGatewayError(rePlan.error),
+                  });
+                  return;
+                }
+                const reValidated = validateGatewayPlan(rePlan.plan, allowedProjectDirs);
+                if (!reValidated.ok || reValidated.tasks.length === 0) {
+                  queue.push({
+                    type: 'result',
+                    id: input.id,
+                    ok: false,
+                    summary: 'مفهمتش الأمر بعد التوضيح — جرب تكتبه بشكل أوضح.',
+                  });
+                  return;
+                }
+                validated.tasks = reValidated.tasks;
               }
               if (
                 adapters.disableDescribeScreen &&
@@ -672,12 +770,14 @@ export function createDevuseEngine(
                   tool: t.tool,
                 })),
               });
-              const taskResults = await executeTaskPlan(
-                gwTasks,
-                async (task: Task) => {
+              const runGatewayTask = async (task: Task) => {
                   const toolName = String(task.tool);
                   if (toolName === 'click_on_screen') {
                     const targetText = String(task.args.target ?? task.label);
+                    const clickType =
+                      task.args.clickType === 'double' || task.args.clickType === 'right'
+                        ? task.args.clickType
+                        : 'single';
                     if (!adapters.model?.locate || !adapters.capture?.capturePrimaryScreenDataUrl || !adapters.clickAt) {
                       return {
                         ok: false,
@@ -702,13 +802,14 @@ export function createDevuseEngine(
                         };
                       }
                     }
-                    // Loading-aware retry loop:
+                    // Loading-aware retry loop with auto-scroll discovery:
                     // - If the screen is still loading (Figma, Cursor, web app), wait 3s and retry up to 6 times.
                     // - If auth_required or app_or_network error is detected, stop immediately and report the source clearly.
-                    // - Otherwise retry up to 3 times with 1.5s gaps.
+                    // - On miss #2, auto-scroll down once to reveal off-screen items before miss #3.
                     let lastErr = `خطأ من Devuse: لم أجد "${targetText}" على الشاشة الحالية.`;
                     let lastReason = 'not_found';
                     let nonLoadingMisses = 0;
+                    let didAutoScroll = false;
                     const stepStart = Date.now();
                     for (let attempt = 1; attempt <= 6; attempt += 1) {
                       if (controller.signal.aborted) {
@@ -781,13 +882,21 @@ export function createDevuseEngine(
                         nonLoadingMisses += 1;
                         lastReason = 'not_found';
                         lastErr = `خطأ من Devuse: لم أجد "${targetText}" على الشاشة (${loc.target.reason}).`;
+                        if (nonLoadingMisses === 2 && !didAutoScroll && adapters.scrollAt) {
+                          didAutoScroll = true;
+                          await adapters.scrollAt('down', 5);
+                        }
                         if (nonLoadingMisses >= 3) break;
                         continue;
                       }
-                      const clickRes = await adapters.clickAt(loc.target.xNorm, loc.target.yNorm);
+                      const clickRes = await adapters.clickAt(
+                        loc.target.xNorm,
+                        loc.target.yNorm,
+                        clickType,
+                      );
                       return {
                         ok: clickRes.ok,
-                        strategyUsed: 'click_on_screen',
+                        strategyUsed: `click_on_screen:${clickType}`,
                         route: 'vlm',
                         detail: clickRes.ok
                           ? `تم الضغط على "${loc.target.label}" بالماوس (المحاولة ${attempt}).`
@@ -806,6 +915,96 @@ export function createDevuseEngine(
                       route: 'vlm',
                       reason: lastReason,
                       detail: lastErr,
+                    };
+                  }
+                  if (toolName === 'scroll') {
+                    const direction = task.args.direction === 'up' ? 'up' : 'down';
+                    const amount = typeof task.args.amount === 'number' ? task.args.amount : 5;
+                    if (!adapters.scrollAt) {
+                      return {
+                        ok: false,
+                        strategyUsed: 'scroll',
+                        route: 'index',
+                        reason: 'scroll_unavailable',
+                        detail: 'التمرير بالماوس غير متاح في هذه النسخة.',
+                      };
+                    }
+                    const sr = await adapters.scrollAt(direction, amount);
+                    return {
+                      ok: sr.ok,
+                      strategyUsed: 'scroll',
+                      route: 'index',
+                      detail: sr.ok
+                        ? direction === 'up'
+                          ? 'تم التمرير لأعلى.'
+                          : 'تم التمرير لأسفل.'
+                        : sr.reason || 'تعذر التمرير.',
+                      outcome: { launched: sr.ok, foreground: sr.ok, ready: sr.ok, strategy: 'scroll' },
+                    };
+                  }
+                  if (toolName === 'wait_for_window') {
+                    const appHint = String(task.args.app ?? task.label);
+                    const timeoutMs =
+                      typeof task.args.timeoutMs === 'number' ? task.args.timeoutMs : 8000;
+                    const wr = await waitForWindowReady(appHint, timeoutMs, 350, controller.signal);
+                    return {
+                      ok: wr.ok,
+                      strategyUsed: 'wait_for_window',
+                      route: 'index',
+                      detail: wr.ok
+                        ? `النافذة "${wr.title || appHint}" أصبحت جاهزة في المقدمة (${wr.elapsedMs}ms).`
+                        : `انتهى وقت انتظار نافذة "${appHint}" ولم تظهر في المقدمة.`,
+                      reason: wr.ok ? undefined : 'window_timeout',
+                      outcome: {
+                        launched: wr.ok,
+                        foreground: wr.ok,
+                        ready: wr.ok,
+                        strategy: 'wait_for_window',
+                      },
+                    };
+                  }
+                  if (toolName === 'in_app_search') {
+                    const query = String(task.args.query ?? '').trim();
+                    const shortcut =
+                      task.args.shortcut === 'ctrl+k' || task.args.shortcut === 'ctrl+f'
+                        ? task.args.shortcut
+                        : 'ctrl+p';
+                    const p1 = await pressKeys(shortcut);
+                    if (!p1.ok) {
+                      return {
+                        ok: false,
+                        strategyUsed: 'in_app_search',
+                        route: 'index',
+                        reason: p1.reason,
+                        detail: p1.summary,
+                      };
+                    }
+                    await new Promise((r) => setTimeout(r, 450));
+                    const tr = await typeText(query);
+                    if (!tr.ok) {
+                      return {
+                        ok: false,
+                        strategyUsed: 'in_app_search',
+                        route: 'index',
+                        reason: tr.reason,
+                        detail: tr.summary,
+                      };
+                    }
+                    await new Promise((r) => setTimeout(r, 450));
+                    const ent = await pressKeys('Enter');
+                    return {
+                      ok: ent.ok,
+                      strategyUsed: `in_app_search:${shortcut}`,
+                      route: 'index',
+                      detail: ent.ok
+                        ? `تم البحث السريع داخل التطبيق عن "${query}" وفتحه.`
+                        : ent.summary,
+                      outcome: {
+                        launched: ent.ok,
+                        foreground: ent.ok,
+                        ready: ent.ok,
+                        strategy: 'in_app_search',
+                      },
                     };
                   }
                   if (toolName === 'wait') {
@@ -992,20 +1191,116 @@ export function createDevuseEngine(
                     reason: first?.reason,
                     outcome: first?.outcome ?? sub.outcome,
                   };
-                },
-                {
-                  signal: controller.signal,
-                  onEvent: (ev: StepEvent) => queue.push(mapStepEvent(input.id, ev)),
-                },
-              );
-              const allOk = taskResults.length > 0 && taskResults.every((r) => r.ok);
+                };
+
+              const taskResults = await executeTaskPlan(gwTasks, runGatewayTask, {
+                signal: controller.signal,
+                onEvent: (ev: StepEvent) => queue.push(mapStepEvent(input.id, ev)),
+              });
+
+              let allOk = taskResults.length > 0 && taskResults.every((r) => r.ok);
               let finalSummary =
                 taskResults.map((r) => r.detail || r.strategyUsed).join(' · ') ||
                 (allOk ? 'Done.' : 'Failed.');
 
-              // Smart error diagnosis: if a step failed and vision consent is granted, read the screen
-              // so the user knows where Devuse stopped and whether the error is external or from Devuse.
-              const alreadyDiagnosed = /مش من Devuse|خطأ من Devuse/i.test(finalSummary);
+              // Self-Healing Recovery Loop (max 1 recovery pass per command):
+              // If a step failed and vision consent is granted, inspect the live screenshot and ask
+              // Brain whether a 1..3-step recovery plan (dismiss popup, scroll, in_app_search, click tab)
+              // can unblock the goal, or abort with a clear errorSource diagnosis.
+              if (
+                !allOk &&
+                !controller.signal.aborted &&
+                !adapters.disableDescribeScreen &&
+                settings?.visionConsentGranted &&
+                adapters.model?.recover &&
+                adapters.capture?.capturePrimaryScreenDataUrl
+              ) {
+                const failedIdx = taskResults.findIndex((r) => !r.ok);
+                const failedTask = failedIdx >= 0 ? gwTasks[failedIdx] : gwTasks[gwTasks.length - 1];
+                const failedRes = failedIdx >= 0 ? taskResults[failedIdx] : taskResults[taskResults.length - 1];
+                const skipRecovery =
+                  failedRes?.reason === 'auth_required' || failedRes?.reason === 'external_error';
+                if (!skipRecovery) {
+                  try {
+                    const recImg = await adapters.capture.capturePrimaryScreenDataUrl();
+                    if (recImg) {
+                      const rec = await adapters.model.recover({
+                        taskType: 'recover',
+                        goal: input.text,
+                        failedStep: failedTask ? `${failedTask.tool}: ${failedTask.label}` : 'unknown',
+                        failureReason: failedRes?.detail || failedRes?.reason || 'step failed',
+                        imageDataUrl: recImg,
+                        locale: settings?.language ?? 'ar',
+                        clientVersion: adapters.clientVersion ?? '0.1.12',
+                      });
+                      if (rec.ok && rec.recovery.action === 'retry_plan') {
+                        const recValidated = validateGatewayPlan(
+                          { tasks: rec.recovery.tasks },
+                          allowedProjectDirs,
+                        );
+                        if (recValidated.ok && recValidated.tasks.length > 0) {
+                          queue.push({
+                            type: 'step_progress',
+                            id: input.id,
+                            taskId: 'self-heal',
+                            label: `تصحيح تلقائي: ${rec.recovery.explanation}`,
+                            stepIndex: 0,
+                            totalSteps: recValidated.tasks.length,
+                            elapsedMs: 0,
+                            strategy: 'self_healing',
+                          });
+                          const recTasks: Task[] = recValidated.tasks.map((t) => ({
+                            id: `heal-${t.id}`,
+                            tool: t.tool as Task['tool'],
+                            label: String(
+                              t.args.target ?? t.args.query ?? t.args.app ?? t.args.url ?? t.tool,
+                            ),
+                            args: t.args,
+                            timeoutMs: t.timeoutMs ?? 15_000,
+                            dependsOn: t.dependsOn ?? [],
+                            successCheck: { kind: 'none' },
+                            maxAttempts: 1,
+                            onFail: 'retry_alt',
+                          }));
+                          const recResults = await executeTaskPlan(recTasks, runGatewayTask, {
+                            signal: controller.signal,
+                            onEvent: (ev: StepEvent) => queue.push(mapStepEvent(input.id, ev)),
+                          });
+                          if (recResults.length > 0 && recResults.every((r) => r.ok)) {
+                            allOk = true;
+                            finalSummary = `تم التصحيح التلقائي (${rec.recovery.explanation}) · ${recResults
+                              .map((r) => r.detail || r.strategyUsed)
+                              .join(' · ')}`;
+                          } else {
+                            finalSummary = `${finalSummary} · محاولة التصحيح: ${recResults
+                              .map((r) => r.detail || r.strategyUsed)
+                              .join(' · ')}`;
+                          }
+                        }
+                      } else if (rec.ok && rec.recovery.action === 'abort') {
+                        const sourceLabel =
+                          rec.recovery.errorSource === 'auth_required'
+                            ? 'محتاج تسجيل دخول (مش من Devuse)'
+                            : rec.recovery.errorSource === 'app_or_network'
+                              ? 'مشكلة في التطبيق/الموقع/الإنترنت (مش من Devuse)'
+                              : 'خطأ من Devuse';
+                        queue.push({
+                          type: 'describe_result',
+                          id: input.id,
+                          text: `${sourceLabel}: ${rec.recovery.explanation}`,
+                          thumbnailDataUrl: recImg,
+                        });
+                        finalSummary = `${sourceLabel}: ${rec.recovery.explanation}`;
+                      }
+                    }
+                  } catch {
+                    // fall through to best-effort describe diagnosis below
+                  }
+                }
+              }
+
+              // Fallback screen diagnosis if recover wasn't available or didn't produce a diagnosis.
+              const alreadyDiagnosed = /مش من Devuse|خطأ من Devuse|تم التصحيح التلقائي/i.test(finalSummary);
               if (
                 !allOk &&
                 !alreadyDiagnosed &&

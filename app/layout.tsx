@@ -36,6 +36,11 @@ export const metadata: Metadata = {
   title: 'Agentication — Get. Integrate. Grow.',
   description: siteDescription,
   applicationName: 'Agentication',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Agentication',
+  },
   keywords: ['AI agents', 'WhatsApp AI', 'customer support automation', 'AI incident response', 'Sentry', 'GitHub', 'وكلاء ذكاء اصطناعي', 'رد آلي واتساب'],
   openGraph: {
     type: 'website',

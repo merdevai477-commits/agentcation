@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { GatewayPlanTask } from './adapters';
+import type { GatewayClarification, GatewayPlanTask } from './adapters';
 
 export const CLIENT_ALLOWED_TOOLS = new Set<string>([
   'open_app',
@@ -16,6 +16,9 @@ export const CLIENT_ALLOWED_TOOLS = new Set<string>([
   'click_on_screen',
   'arrange_windows',
   'wait',
+  'scroll',
+  'wait_for_window',
+  'in_app_search',
 ]);
 
 export function isPathInsideAllowedDirs(
@@ -33,7 +36,9 @@ export function isPathInsideAllowedDirs(
 export function validateGatewayPlan(
   plan: unknown,
   allowedProjectDirs: readonly string[] = [],
-): { ok: true; notACommand?: true; tasks: GatewayPlanTask[] } | { ok: false; reason: string } {
+):
+  | { ok: true; notACommand?: true; clarification?: GatewayClarification; tasks: GatewayPlanTask[] }
+  | { ok: false; reason: string } {
   if (!plan || typeof plan !== 'object' || Array.isArray(plan)) {
     return { ok: false, reason: 'Plan must be an object' };
   }
@@ -41,6 +46,28 @@ export function validateGatewayPlan(
   const obj = plan as Record<string, unknown>;
   if (obj.notACommand === true) {
     return { ok: true, notACommand: true, tasks: [] };
+  }
+
+  if (obj.clarification && typeof obj.clarification === 'object' && !Array.isArray(obj.clarification)) {
+    const c = obj.clarification as Record<string, unknown>;
+    if (
+      typeof c.question === 'string' &&
+      c.question.trim().length > 0 &&
+      Array.isArray(c.options) &&
+      c.options.length >= 2 &&
+      c.options.every((o) => typeof o === 'string' && o.trim().length > 0)
+    ) {
+      const clarification: GatewayClarification = {
+        question: c.question.trim(),
+        options: c.options.map((o) => String(o).trim()),
+        ...(typeof c.proposedCommand === 'string' && c.proposedCommand.trim()
+          ? { proposedCommand: c.proposedCommand.trim() }
+          : {}),
+      };
+      if (!Array.isArray(obj.tasks) || obj.tasks.length === 0) {
+        return { ok: true, clarification, tasks: [] };
+      }
+    }
   }
 
   if (!Array.isArray(obj.tasks) || obj.tasks.length === 0 || obj.tasks.length > 8) {
@@ -77,6 +104,43 @@ export function validateGatewayPlan(
     if (t.tool === 'click_on_screen') {
       if (typeof args.target !== 'string' || !args.target.trim()) {
         return { ok: false, reason: 'click_on_screen requires target' };
+      }
+      if (
+        args.clickType !== undefined &&
+        args.clickType !== 'single' &&
+        args.clickType !== 'double' &&
+        args.clickType !== 'right'
+      ) {
+        return { ok: false, reason: 'click_on_screen clickType must be single, double, or right' };
+      }
+    }
+    if (t.tool === 'scroll') {
+      if (args.direction !== 'up' && args.direction !== 'down') {
+        return { ok: false, reason: 'scroll direction must be up or down' };
+      }
+      if (
+        args.amount !== undefined &&
+        (typeof args.amount !== 'number' || !Number.isFinite(args.amount) || args.amount < 1 || args.amount > 20)
+      ) {
+        return { ok: false, reason: 'scroll amount must be between 1 and 20' };
+      }
+    }
+    if (t.tool === 'wait_for_window') {
+      if (typeof args.app !== 'string' || !args.app.trim() || args.app.length > 80) {
+        return { ok: false, reason: 'wait_for_window requires app name' };
+      }
+    }
+    if (t.tool === 'in_app_search') {
+      if (typeof args.query !== 'string' || !args.query.trim() || args.query.length > 200) {
+        return { ok: false, reason: 'in_app_search requires query' };
+      }
+      if (
+        args.shortcut !== undefined &&
+        args.shortcut !== 'ctrl+p' &&
+        args.shortcut !== 'ctrl+k' &&
+        args.shortcut !== 'ctrl+f'
+      ) {
+        return { ok: false, reason: 'in_app_search shortcut must be ctrl+p, ctrl+k, or ctrl+f' };
       }
     }
     if (t.tool === 'arrange_windows' && args.apps !== undefined) {

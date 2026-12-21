@@ -45,6 +45,8 @@ function ensureWorker(): PsWorkerProc {
     shell: false,
   });
   child.unref();
+  (child.stdin as unknown as { unref?: () => void })?.unref?.();
+  (child.stdout as unknown as { unref?: () => void })?.unref?.();
   child.once('exit', () => {
     proc = null;
     initialized = false;

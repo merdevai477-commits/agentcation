@@ -320,3 +320,49 @@ export async function arrangeWindowsSideBySide(
     };
   }
 }
+
+export interface WaitForWindowResult {
+  ok: boolean;
+  title?: string;
+  elapsedMs: number;
+}
+
+/**
+ * Poll every `pollMs` until a visible window matching `appHint` exists and becomes foreground
+ * (or until `timeoutMs` / `signal` abort). Much faster and more reliable than blind sleeps.
+ */
+export async function waitForWindowReady(
+  appHint: string,
+  timeoutMs = 8000,
+  pollMs = 350,
+  signal?: AbortSignal,
+): Promise<WaitForWindowResult> {
+  const started = Date.now();
+  const safeHint = sanitizeWindowTitleRegex(appHint);
+  if (!safeHint) {
+    return { ok: false, elapsedMs: 0 };
+  }
+  const clampedTimeout = Math.max(500, Math.min(20_000, timeoutMs));
+
+  while (Date.now() - started < clampedTimeout) {
+    if (signal?.aborted) {
+      return { ok: false, elapsedMs: Date.now() - started };
+    }
+    const fg = await ensureForeground({ procRegex: safeHint, titleRegex: safeHint });
+    if (fg.ok) {
+      return { ok: true, title: fg.title, elapsedMs: Date.now() - started };
+    }
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, pollMs);
+      signal?.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        { once: true },
+      );
+    });
+  }
+  return { ok: false, elapsedMs: Date.now() - started };
+}

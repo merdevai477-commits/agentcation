@@ -14,6 +14,7 @@ interface DevuseComposerProps {
   isComputerAvailable: boolean
   computerUnavailableReason?: string
   isRunningCommand: boolean
+  isWaitingForAnswer?: boolean
   onDraftChange: (value: string) => void
   onModeChange: (mode: DevuseModeId) => void
   onSend: () => void
@@ -29,6 +30,7 @@ export function DevuseComposer({
   isComputerAvailable,
   computerUnavailableReason,
   isRunningCommand,
+  isWaitingForAnswer = false,
   onDraftChange,
   onModeChange,
   onSend,
@@ -39,7 +41,7 @@ export function DevuseComposer({
   const isDave = variant === 'dave'
   const isComputer = mode === 'computer'
   const blocked = isComputer && !isComputerAvailable
-  const canSend = !blocked && !isRunningCommand && draft.trim().length > 0
+  const canSend = !blocked && (!isRunningCommand || isWaitingForAnswer) && draft.trim().length > 0
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -128,7 +130,15 @@ export function DevuseComposer({
             value={draft}
             onChange={(e) => onDraftChange(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={isComputer ? copy.computerPlaceholder : copy.placeholder}
+            placeholder={
+              isWaitingForAnswer
+                ? lang === 'ar'
+                  ? 'اكتب ردك هنا (مثلاً: آه / لا)...'
+                  : 'Type your reply (e.g. yes / cancel)...'
+                : isComputer
+                  ? copy.computerPlaceholder
+                  : copy.placeholder
+            }
             className="max-h-28 min-h-[40px] flex-1 resize-none bg-transparent px-2.5 py-2 text-base leading-snug text-slate-100 placeholder:text-slate-500 focus:outline-none sm:min-h-[44px] sm:py-1.5 sm:text-[13px]"
           />
           <button
