@@ -169,11 +169,11 @@ export class DevuseHostService {
         capturePrimaryScreenDataUrl: async () => {
           const sources = await desktopCapturer.getSources({
             types: ['screen'],
-            thumbnailSize: { width: 1280, height: 720 },
+            thumbnailSize: { width: 1600, height: 900 },
           })
           const primary = sources[0]
           if (!primary) return undefined
-          const jpeg = primary.thumbnail.toJPEG(78)
+          const jpeg = primary.thumbnail.toJPEG(85)
           return `data:image/jpeg;base64,${jpeg.toString('base64')}`
         },
       },

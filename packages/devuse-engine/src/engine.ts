@@ -12,7 +12,12 @@ import { stopPsWorker } from './psWorker';
 import { executeTaskPlan, type StepEvent } from './taskExecutor';
 import type { Task } from './taskPlanner';
 import { pressKeys, typeText } from './typingTools';
-import { arrangeWindowsSideBySide, getForegroundWindowInfo, waitForWindowReady } from './winInput';
+import {
+  arrangeWindowsSideBySide,
+  getForegroundWindowInfo,
+  maximizeWindow,
+  waitForWindowReady,
+} from './winInput';
 import {
   beginUserSession,
   clampArmingDelayMs,
@@ -770,8 +775,33 @@ export function createDevuseEngine(
                   tool: t.tool,
                 })),
               });
+              const hasInteractiveFollowUp = gwTasks.some((t) => {
+                const tool = String(t.tool);
+                return (
+                  tool === 'click_on_screen' ||
+                  tool === 'in_app_search' ||
+                  tool === 'press_keys' ||
+                  tool === 'type_text'
+                );
+              });
+              const hasTiling = gwTasks.some((t) => String(t.tool) === 'arrange_windows');
+              const shouldAutoMaximize = hasInteractiveFollowUp && !hasTiling;
+
               const runGatewayTask = async (task: Task) => {
                   const toolName = String(task.tool);
+                  if (toolName === 'maximize_window') {
+                    const hint = typeof task.args.app === 'string' ? task.args.app : undefined;
+                    const mr = await maximizeWindow(hint);
+                    return {
+                      ok: mr.ok,
+                      strategyUsed: 'maximize_window',
+                      route: 'index',
+                      detail: mr.ok
+                        ? `تم تكبير النافذة "${mr.title || hint || 'النشطة'}" لملء الشاشة.`
+                        : 'تعذر تكبير النافذة.',
+                      outcome: { launched: mr.ok, foreground: mr.ok, ready: mr.ok, strategy: 'maximize_window' },
+                    };
+                  }
                   if (toolName === 'click_on_screen') {
                     const targetText = String(task.args.target ?? task.label);
                     const clickType =
@@ -802,8 +832,13 @@ export function createDevuseEngine(
                         };
                       }
                     }
+                    // Ensure the active window is maximized before scanning so all buttons/projects
+                    // (e.g., Figma cards like 90plus, Cursor/VS Code items) are large and uncropped.
+                    if (!hasTiling) {
+                      await maximizeWindow().catch(() => undefined);
+                    }
                     // Loading-aware retry loop with auto-scroll discovery:
-                    // - If the screen is still loading (Figma, Cursor, web app), wait 3s and retry up to 6 times.
+                    // - Heavy web apps like Figma can take 10-18s to finish rendering; allow up to 8 checks.
                     // - If auth_required or app_or_network error is detected, stop immediately and report the source clearly.
                     // - On miss #2, auto-scroll down once to reveal off-screen items before miss #3.
                     let lastErr = `خطأ من Devuse: لم أجد "${targetText}" على الشاشة الحالية.`;
@@ -811,7 +846,7 @@ export function createDevuseEngine(
                     let nonLoadingMisses = 0;
                     let didAutoScroll = false;
                     const stepStart = Date.now();
-                    for (let attempt = 1; attempt <= 6; attempt += 1) {
+                    for (let attempt = 1; attempt <= 8; attempt += 1) {
                       if (controller.signal.aborted) {
                         return {
                           ok: false,
@@ -821,13 +856,13 @@ export function createDevuseEngine(
                           detail: 'تم الإيقاف.',
                         };
                       }
-                      await new Promise((r) => setTimeout(r, attempt === 1 ? 1800 : 1500));
+                      await new Promise((r) => setTimeout(r, attempt === 1 ? 2400 : 2000));
                       const img = await adapters.capture.capturePrimaryScreenDataUrl();
                       if (!img) {
                         lastReason = 'capture_failed';
                         lastErr = 'خطأ من Devuse: تعذر التقاط الشاشة.';
                         nonLoadingMisses += 1;
-                        if (nonLoadingMisses >= 3) break;
+                        if (nonLoadingMisses >= 4) break;
                         continue;
                       }
                       const loc = await adapters.model.locate({
@@ -835,13 +870,13 @@ export function createDevuseEngine(
                         text: targetText,
                         imageDataUrl: img,
                         locale: settings?.language ?? 'ar',
-                        clientVersion: adapters.clientVersion ?? '0.1.12',
+                        clientVersion: adapters.clientVersion ?? '0.1.14',
                       });
                       if (!loc.ok) {
                         lastReason = 'not_found';
                         lastErr = formatGatewayError(loc.error);
                         nonLoadingMisses += 1;
-                        if (nonLoadingMisses >= 3) break;
+                        if (nonLoadingMisses >= 4) break;
                         continue;
                       }
                       if (!loc.target.found) {
@@ -852,13 +887,13 @@ export function createDevuseEngine(
                             type: 'step_progress',
                             id: input.id,
                             taskId: task.id,
-                            label: `في انتظار انتهاء التحميل (${attempt}/6)…`,
+                            label: `في انتظار انتهاء التحميل (${attempt}/8)…`,
                             stepIndex: 0,
                             totalSteps: gwTasks.length,
                             elapsedMs: Date.now() - stepStart,
                             strategy: 'waiting_for_load',
                           });
-                          await new Promise((r) => setTimeout(r, 1500));
+                          await new Promise((r) => setTimeout(r, 1800));
                           continue;
                         }
                         if (loc.target.state === 'auth_required' || loc.target.errorSource === 'auth_required') {
@@ -886,7 +921,7 @@ export function createDevuseEngine(
                           didAutoScroll = true;
                           await adapters.scrollAt('down', 5);
                         }
-                        if (nonLoadingMisses >= 3) break;
+                        if (nonLoadingMisses >= 4) break;
                         continue;
                       }
                       const clickRes = await adapters.clickAt(
@@ -1084,6 +1119,10 @@ export function createDevuseEngine(
                   if (toolName === 'open_url') {
                     const url = String(task.args.url ?? '');
                     const w = await openWebUrl(url, opts.deps);
+                    if (w.ok && shouldAutoMaximize) {
+                      await new Promise((r) => setTimeout(r, 700));
+                      await maximizeWindow('chrome').catch(() => undefined);
+                    }
                     return {
                       ok: w.ok,
                       strategyUsed: 'open_url',
@@ -1182,6 +1221,9 @@ export function createDevuseEngine(
                       ? `افتح ${String(task.args.query ?? task.label)}`
                       : String(task.args.query ?? task.args.url ?? input.text);
                   const sub = await pipelineRunner(rawSub, opts);
+                  if (sub.ok && shouldAutoMaximize && (toolName === 'open_app' || toolName === 'focus_app')) {
+                    await maximizeWindow(String(task.args.query ?? '')).catch(() => undefined);
+                  }
                   const first = sub.taskResults[0];
                   return {
                     ok: sub.ok,

@@ -19,6 +19,7 @@ export const CLIENT_ALLOWED_TOOLS = new Set<string>([
   'scroll',
   'wait_for_window',
   'in_app_search',
+  'maximize_window',
 ]);
 
 export function isPathInsideAllowedDirs(

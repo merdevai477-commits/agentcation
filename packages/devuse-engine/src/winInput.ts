@@ -366,3 +366,30 @@ export async function waitForWindowReady(
   }
   return { ok: false, elapsedMs: Date.now() - started };
 }
+
+/**
+ * Maximize the matching window (or the current foreground window if no hint is given)
+ * using Win32 ShowWindow(SW_MAXIMIZE = 3) so apps like Chrome/Figma/VS Code/Cursor
+ * show all UI elements clearly for vision and interaction.
+ */
+export async function maximizeWindow(
+  appHint?: string,
+): Promise<{ ok: boolean; title?: string }> {
+  const safeHint = appHint ? sanitizeWindowTitleRegex(appHint) ?? '' : '';
+  const script = [
+    '$hint=$env:DEVUSE_MAX_HINT',
+    '$h=[IntPtr]::Zero; $title=""',
+    'if($hint){ $t=Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.ProcessName -match $hint -or $_.MainWindowTitle -match $hint) } | Select-Object -First 1; if($t){ $h=$t.MainWindowHandle; $title=[string]$t.MainWindowTitle } }',
+    'if($h -eq [IntPtr]::Zero){ $h=[DevuseWin.Native]::GetForegroundWindow(); [uint32]$p=0; if($h -ne [IntPtr]::Zero){ [void][DevuseWin.Native]::GetWindowThreadProcessId($h,[ref]$p); $pr=if($p -gt 0){Get-Process -Id $p -ErrorAction SilentlyContinue}else{$null}; if($pr){ $title=[string]$pr.MainWindowTitle } } }',
+    'if($h -eq [IntPtr]::Zero){ @{ok=$false;title=""}|ConvertTo-Json -Compress } else { [void][DevuseWin.Native]::ShowWindow($h, 3); [void][DevuseWin.Native]::SetForegroundWindow($h); @{ok=$true;title=$title}|ConvertTo-Json -Compress }',
+  ].join('; ');
+
+  try {
+    const out = await runPsEncoded(script, { DEVUSE_MAX_HINT: safeHint }, 5000);
+    if (!out) return { ok: false };
+    const parsed = JSON.parse(out) as { ok?: boolean; title?: string };
+    return { ok: parsed.ok === true, title: parsed.title };
+  } catch {
+    return { ok: false };
+  }
+}

@@ -19,6 +19,7 @@ export const DEVUSE_ALLOWED_TOOLS = [
   'scroll',
   'wait_for_window',
   'in_app_search',
+  'maximize_window',
 ] as const
 
 export type DevuseAllowedTool = (typeof DEVUSE_ALLOWED_TOOLS)[number]
@@ -376,6 +377,7 @@ Allowed tools:
 - scroll: args { "direction": "up" | "down", "amount"?: number } (scroll the active window vertically, default amount 5)
 - wait_for_window: args { "app": string, "timeoutMs"?: number } (actively wait until an app window like "Code", "Cursor", "Chrome", "Figma" is visible & focused — prefer this over fixed wait after open_app!)
 - in_app_search: args { "query": string, "shortcut"?: "ctrl+p" | "ctrl+k" | "ctrl+f" } (open the app's built-in quick search/command bar, type the query, and press Enter — ideal for finding files in VS Code/Cursor with ctrl+p or projects in Figma with ctrl+k)
+- maximize_window: args { "app"?: string } (maximize the active or specified window to full screen so all UI elements, buttons, and projects are large and clearly readable — use this right after opening Chrome/Figma/VS Code/Cursor when doing follow-up actions, UNLESS the user asked to arrange windows side-by-side)
 - arrange_windows: args { "apps"?: string[] } (arrange 2 to 4 open app windows cleanly side-by-side / grid on the desktop; omit apps to tile currently open windows)
 - wait: args { "ms": number } (wait 300..10000 ms for a web page to finish rendering)
 
@@ -392,8 +394,8 @@ Planning intelligence rules:
 Colloquial & typo examples:
 - "افتح كير" -> {"clarification":{"question":"تقصد أفتح محرر الكود Cursor ولا متصفح Google Chrome؟","options":["آه، افتح Cursor","افتح Google Chrome","إلغاء"],"proposedCommand":"افتح كرسر"}}
 - "شغللي البتاع بتاع التصميم" -> {"clarification":{"question":"تقصد أفتح Figma على المتصفح؟","options":["آه، افتح Figma","إلغاء"],"proposedCommand":"افتح فيجما"}}
-- "افتح كروم وشغل فيجما بعدها اضغط على مشروع 90plus" -> {"tasks":[{"id":"t1","tool":"open_url","args":{"url":"https://www.figma.com"}},{"id":"t2","tool":"wait","args":{"ms":3500}},{"id":"t3","tool":"click_on_screen","args":{"target":"90plus"}}]}
-- "افتح فيجوال ستوديو كود بعد كدا شغل الترمينال" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"vscode"}},{"id":"t2","tool":"wait_for_window","args":{"app":"Visual Studio Code"}},{"id":"t3","tool":"press_keys","args":{"keys":["Ctrl","\`"]}}]}
+- "افتح كروم وشغل فيجما بعدها اضغط على مشروع 90plus" -> {"tasks":[{"id":"t1","tool":"open_url","args":{"url":"https://www.figma.com"}},{"id":"t2","tool":"maximize_window","args":{"app":"chrome"}},{"id":"t3","tool":"wait","args":{"ms":4000}},{"id":"t4","tool":"click_on_screen","args":{"target":"90plus"}}]}
+- "افتح فيجوال ستوديو كود بعد كدا شغل الترمينال" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"vscode"}},{"id":"t2","tool":"wait_for_window","args":{"app":"Visual Studio Code"}},{"id":"t3","tool":"maximize_window","args":{"app":"Visual Studio Code"}},{"id":"t4","tool":"press_keys","args":{"keys":["Ctrl","\`"]}}]}
 - "افتح فيجوال ستوديو كود وشغل الترمينال واكتب npm run dev واضغط انتر" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"vscode"}},{"id":"t2","tool":"wait_for_window","args":{"app":"Visual Studio Code"}},{"id":"t3","tool":"press_keys","args":{"keys":["Ctrl","\`"]}},{"id":"t4","tool":"wait","args":{"ms":800}},{"id":"t5","tool":"type_text","args":{"text":"npm run dev"}},{"id":"t6","tool":"press_keys","args":{"keys":["Enter"]}}]}
 - "افتح ملف page.tsx في كرسر" -> {"tasks":[{"id":"t1","tool":"wait_for_window","args":{"app":"Cursor"}},{"id":"t2","tool":"in_app_search","args":{"query":"page.tsx","shortcut":"ctrl+p"}}]}
 - "انزل تحت شوية" -> {"tasks":[{"id":"t1","tool":"scroll","args":{"direction":"down","amount":6}}]}
@@ -702,15 +704,16 @@ Be concise, helpful, and direct.`,
           model: vModel,
           apiKey,
           systemPrompt: `You are a precise UI element locator and screen-state analyzer. Given a desktop screenshot and a user's request (Arabic or English) to click an element, return ONLY valid JSON:
+- Match target names fuzzily and case-insensitively (e.g., "90plus" matches "90Plus", "90Plus-app", "90 plus", or a project card titled "90plus"). Click the CENTER of the matching card/button/text.
 - If the target element is clearly visible and clickable:
   { "found": true, "xNorm": <number 0..1>, "yNorm": <number 0..1>, "label": "<short element name>" } where (0,0) is top-left and (1,1) is bottom-right.
-- If the page or app is STILL LOADING (spinner, skeleton placeholders, splash screen, progress bar, blank loading tab, "Loading..."):
+- If the page or app is STILL LOADING (spinning browser tab icon, loading spinner, skeleton cards, Figma/app splash logo, blank white/dark page that just opened, "Loading..."):
   { "found": false, "state": "loading", "reason": "<short Arabic/English note that the page or app is still loading>" }
 - If a LOGIN / SIGN-IN / CAPTCHA screen is blocking access:
   { "found": false, "state": "auth_required", "errorSource": "auth_required", "reason": "<short note that login is required>" }
 - If an ERROR page or crash dialog is visible (no internet, 404/500, site unreachable, app error):
   { "found": false, "state": "error", "errorSource": "app_or_network", "reason": "<exact error visible on screen>" }
-- Otherwise (page loaded, no error, but target is simply not visible on screen):
+- Otherwise (page is fully loaded, no error, but target is simply not visible on screen):
   { "found": false, "state": "not_found", "errorSource": "agent", "reason": "<short note of what IS visible instead>" }`,
           userPrompt: locReq.text,
           imageDataUrl: locReq.imageDataUrl,
