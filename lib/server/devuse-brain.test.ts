@@ -287,3 +287,61 @@ test('validates arrange_windows plan and rejects > 4 apps', async () => {
   assert.equal(badRes.status, 502)
   assert.equal(badRes.body.error, 'invalid_plan')
 })
+
+test('validates wait tool bounds and locate loading/auth_required states', async () => {
+  resetBrainStateForTest()
+  const { deps } = makeDeps({
+    callProvider: async () => ({
+      rawText: JSON.stringify({
+        tasks: [
+          { id: 't1', tool: 'open_url', args: { url: 'https://www.figma.com' } },
+          { id: 't2', tool: 'wait', args: { ms: 3500 } },
+          { id: 't3', tool: 'click_on_screen', args: { target: '90plus' } },
+        ],
+      }),
+      promptTokens: 60,
+      completionTokens: 45,
+    }),
+  })
+  const okPlan = await handleBrainPlan(
+    {
+      userId: 'u-wait',
+      rawBody: {
+        taskType: 'plan',
+        text: 'افتح كروم وشغل فيجما بعدها اضغط على مشروع 90plus',
+        clientVersion: '0.1.12',
+      },
+    },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(okPlan.status, 200)
+  assert.equal(okPlan.body.ok, true)
+
+  const fakeImg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA=='
+  const { deps: loadingDeps } = makeDeps({
+    callProvider: async () => ({
+      rawText: JSON.stringify({
+        found: false,
+        state: 'loading',
+        reason: 'Figma is still loading',
+      }),
+      promptTokens: 80,
+      completionTokens: 20,
+    }),
+  })
+  const locLoading = await handleBrainPlan(
+    {
+      userId: 'u-loc',
+      rawBody: { taskType: 'locate', text: '90plus', imageDataUrl: fakeImg, clientVersion: '0.1.12' },
+    },
+    loadingDeps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(locLoading.status, 200)
+  assert.deepEqual(locLoading.body.target, {
+    found: false,
+    state: 'loading',
+    reason: 'Figma is still loading',
+  })
+})

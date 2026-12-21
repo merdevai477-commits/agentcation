@@ -258,4 +258,14 @@ test('validateGatewayPlan accepts arrange_windows and rejects > 4 apps', () => {
     tasks: [{ id: 't1', tool: 'arrange_windows', args: { apps: ['a', 'b', 'c', 'd', 'e'] } }],
   })
   assert.equal(tooMany.ok, false)
+
+  const okWait = validateGatewayPlan({
+    tasks: [{ id: 't1', tool: 'wait', args: { ms: 3000 } }],
+  })
+  assert.equal(okWait.ok, true)
+
+  const badWait = validateGatewayPlan({
+    tasks: [{ id: 't1', tool: 'wait', args: { ms: 60000 } }],
+  })
+  assert.equal(badWait.ok, false)
 })

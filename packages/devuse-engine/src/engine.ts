@@ -2,6 +2,7 @@ import { setPathsAdapter, type EngineAdapters, type GatewayErrorCode } from './a
 import { AppIndexService } from './appIndex';
 import { openWebUrl, realDeps } from './appLauncher';
 import { setAppLogger } from './appLogger';
+import { askInApp, realAskInAppDeps } from './askInApp';
 import { parseCommand } from './commandParser';
 import { runCommandPipeline, type PipelineRunOptions } from './commandPipeline';
 import { findProject, openCursor } from './localTools';
@@ -701,10 +702,15 @@ export function createDevuseEngine(
                         };
                       }
                     }
-                    // Retry up to 3 times so slow-loading apps (like Cursor) finish rendering.
-                    let lastErr = `لم أجد "${targetText}" على الشاشة.`;
+                    // Loading-aware retry loop:
+                    // - If the screen is still loading (Figma, Cursor, web app), wait 3s and retry up to 6 times.
+                    // - If auth_required or app_or_network error is detected, stop immediately and report the source clearly.
+                    // - Otherwise retry up to 3 times with 1.5s gaps.
+                    let lastErr = `خطأ من Devuse: لم أجد "${targetText}" على الشاشة الحالية.`;
                     let lastReason = 'not_found';
-                    for (let attempt = 1; attempt <= 3; attempt += 1) {
+                    let nonLoadingMisses = 0;
+                    const stepStart = Date.now();
+                    for (let attempt = 1; attempt <= 6; attempt += 1) {
                       if (controller.signal.aborted) {
                         return {
                           ok: false,
@@ -718,7 +724,9 @@ export function createDevuseEngine(
                       const img = await adapters.capture.capturePrimaryScreenDataUrl();
                       if (!img) {
                         lastReason = 'capture_failed';
-                        lastErr = 'تعذر التقاط الشاشة.';
+                        lastErr = 'خطأ من Devuse: تعذر التقاط الشاشة.';
+                        nonLoadingMisses += 1;
+                        if (nonLoadingMisses >= 3) break;
                         continue;
                       }
                       const loc = await adapters.model.locate({
@@ -726,16 +734,54 @@ export function createDevuseEngine(
                         text: targetText,
                         imageDataUrl: img,
                         locale: settings?.language ?? 'ar',
-                        clientVersion: adapters.clientVersion ?? '0.1.11',
+                        clientVersion: adapters.clientVersion ?? '0.1.12',
                       });
                       if (!loc.ok) {
                         lastReason = 'not_found';
                         lastErr = formatGatewayError(loc.error);
+                        nonLoadingMisses += 1;
+                        if (nonLoadingMisses >= 3) break;
                         continue;
                       }
                       if (!loc.target.found) {
+                        if (loc.target.state === 'loading') {
+                          lastReason = 'loading';
+                          lastErr = `الصفحة أو التطبيق لسه بيحمّل (المشكلة مش من Devuse): ${loc.target.reason}`;
+                          queue.push({
+                            type: 'step_progress',
+                            id: input.id,
+                            taskId: task.id,
+                            label: `في انتظار انتهاء التحميل (${attempt}/6)…`,
+                            stepIndex: 0,
+                            totalSteps: gwTasks.length,
+                            elapsedMs: Date.now() - stepStart,
+                            strategy: 'waiting_for_load',
+                          });
+                          await new Promise((r) => setTimeout(r, 1500));
+                          continue;
+                        }
+                        if (loc.target.state === 'auth_required' || loc.target.errorSource === 'auth_required') {
+                          return {
+                            ok: false,
+                            strategyUsed: 'click_on_screen',
+                            route: 'vlm',
+                            reason: 'auth_required',
+                            detail: `محتاج تسجل دخول الأول في الموقع/التطبيق (مش من Devuse): ${loc.target.reason}`,
+                          };
+                        }
+                        if (loc.target.state === 'error' || loc.target.errorSource === 'app_or_network') {
+                          return {
+                            ok: false,
+                            strategyUsed: 'click_on_screen',
+                            route: 'vlm',
+                            reason: 'external_error',
+                            detail: `مشكلة في الموقع/الإنترنت أو التطبيق (مش من Devuse): ${loc.target.reason}`,
+                          };
+                        }
+                        nonLoadingMisses += 1;
                         lastReason = 'not_found';
-                        lastErr = `لم أجد "${targetText}" على الشاشة (محاولة ${attempt}/3).`;
+                        lastErr = `خطأ من Devuse: لم أجد "${targetText}" على الشاشة (${loc.target.reason}).`;
+                        if (nonLoadingMisses >= 3) break;
                         continue;
                       }
                       const clickRes = await adapters.clickAt(loc.target.xNorm, loc.target.yNorm);
@@ -760,6 +806,61 @@ export function createDevuseEngine(
                       route: 'vlm',
                       reason: lastReason,
                       detail: lastErr,
+                    };
+                  }
+                  if (toolName === 'wait') {
+                    const rawMs = Number(task.args.ms ?? 2000);
+                    const waitMs = Math.max(300, Math.min(10_000, Number.isFinite(rawMs) ? rawMs : 2000));
+                    await new Promise<void>((resolve) => {
+                      const timer = setTimeout(resolve, waitMs);
+                      controller.signal.addEventListener(
+                        'abort',
+                        () => {
+                          clearTimeout(timer);
+                          resolve();
+                        },
+                        { once: true },
+                      );
+                    });
+                    return {
+                      ok: !controller.signal.aborted,
+                      strategyUsed: 'wait',
+                      route: 'index',
+                      detail: `انتظرت ${(waitMs / 1000).toFixed(1)} ثانية لتحميل التطبيق/الصفحة.`,
+                      outcome: {
+                        launched: true,
+                        foreground: true,
+                        ready: true,
+                        strategy: 'wait',
+                      },
+                    };
+                  }
+                  if (toolName === 'ask_in_app') {
+                    const targetApp = String(task.args.targetApp ?? 'chatgpt');
+                    const question = String(task.args.question ?? '');
+                    const askRes = await askInApp(
+                      { targetApp, question, preferWeb: true },
+                      {
+                        ...realAskInAppDeps,
+                        openUrl: async (url) => {
+                          const w = await openWebUrl(url, opts.deps);
+                          return { ok: w.ok };
+                        },
+                        waitForStable: (ms) => new Promise((r) => setTimeout(r, Math.max(ms, 2200))),
+                      },
+                    );
+                    return {
+                      ok: askRes.ok,
+                      strategyUsed: `ask_in_app:${askRes.pathUsed}`,
+                      route: 'web',
+                      detail: askRes.summary,
+                      reason: askRes.reason,
+                      outcome: {
+                        launched: askRes.ok,
+                        foreground: askRes.ok,
+                        ready: askRes.ok,
+                        strategy: 'ask_in_app',
+                      },
                     };
                   }
                   if (toolName === 'arrange_windows') {
@@ -898,13 +999,52 @@ export function createDevuseEngine(
                 },
               );
               const allOk = taskResults.length > 0 && taskResults.every((r) => r.ok);
+              let finalSummary =
+                taskResults.map((r) => r.detail || r.strategyUsed).join(' · ') ||
+                (allOk ? 'Done.' : 'Failed.');
+
+              // Smart error diagnosis: if a step failed and vision consent is granted, read the screen
+              // so the user knows where Devuse stopped and whether the error is external or from Devuse.
+              const alreadyDiagnosed = /مش من Devuse|خطأ من Devuse/i.test(finalSummary);
+              if (
+                !allOk &&
+                !alreadyDiagnosed &&
+                !controller.signal.aborted &&
+                !adapters.disableDescribeScreen &&
+                settings?.visionConsentGranted &&
+                adapters.model?.describe &&
+                adapters.capture?.capturePrimaryScreenDataUrl
+              ) {
+                try {
+                  const diagImg = await adapters.capture.capturePrimaryScreenDataUrl();
+                  if (diagImg) {
+                    const diag = await adapters.model.describe({
+                      taskType: 'describe',
+                      text: `فشلت خطوة أثناء تنفيذ الأمر: "${input.text}". اشرح باختصار فين إحنا واقفين دلوقتي على الشاشة، وإيه سبب الخطأ، وهل المشكلة من التطبيق/الموقع/الإنترنت ولا من Devuse نفسه.`,
+                      imageDataUrl: diagImg,
+                      locale: settings?.language ?? 'ar',
+                      clientVersion: adapters.clientVersion ?? '0.1.12',
+                    });
+                    if (diag.ok && diag.summary) {
+                      queue.push({
+                        type: 'describe_result',
+                        id: input.id,
+                        text: diag.summary,
+                        thumbnailDataUrl: diagImg,
+                      });
+                      finalSummary = `${finalSummary}\n🔍 تشخيص الشاشة: ${diag.summary}`;
+                    }
+                  }
+                } catch {
+                  // best-effort diagnosis
+                }
+              }
+
               queue.push({
                 type: 'result',
                 id: input.id,
                 ok: allOk,
-                summary:
-                  taskResults.map((r) => r.detail || r.strategyUsed).join(' · ') ||
-                  (allOk ? 'Done.' : 'Failed.'),
+                summary: finalSummary,
               });
               return;
             }

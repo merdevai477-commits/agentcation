@@ -15,6 +15,7 @@ export const CLIENT_ALLOWED_TOOLS = new Set<string>([
   'describe_screen',
   'click_on_screen',
   'arrange_windows',
+  'wait',
 ]);
 
 export function isPathInsideAllowedDirs(
@@ -85,6 +86,12 @@ export function validateGatewayPlan(
         args.apps.some((a) => typeof a !== 'string' || !a.trim() || a.length > 60)
       ) {
         return { ok: false, reason: 'arrange_windows apps must be up to 4 non-empty strings' };
+      }
+    }
+    if (t.tool === 'wait') {
+      const ms = args.ms;
+      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 300 || ms > 10_000) {
+        return { ok: false, reason: 'wait requires ms between 300 and 10000' };
       }
     }
     if (

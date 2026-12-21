@@ -15,6 +15,7 @@ export const DEVUSE_ALLOWED_TOOLS = [
   'describe_screen',
   'click_on_screen',
   'arrange_windows',
+  'wait',
 ] as const
 
 export type DevuseAllowedTool = (typeof DEVUSE_ALLOWED_TOOLS)[number]
@@ -83,7 +84,9 @@ export const BrainLocateResponseSchema = z.union([
   z
     .object({
       found: z.literal(false),
-      reason: z.string().min(1).max(200),
+      state: z.enum(['loading', 'error', 'auth_required', 'not_found']).optional(),
+      errorSource: z.enum(['agent', 'app_or_network', 'auth_required']).optional(),
+      reason: z.string().min(1).max(240),
     })
     .strict(),
 ])
@@ -148,6 +151,16 @@ const PlanTaskSchema = z
           code: z.ZodIssueCode.custom,
           message: 'arrange_windows apps must be an array of up to 4 non-empty strings',
           path: ['args', 'apps'],
+        })
+      }
+    }
+    if (task.tool === 'wait') {
+      const ms = task.args.ms
+      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 300 || ms > 10_000) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'wait requires ms between 300 and 10000',
+          path: ['args', 'ms'],
         })
       }
     }
@@ -239,10 +252,21 @@ Allowed tools:
 - type_text: args { "text": string }
 - press_keys: args { "keys": string[] } (supports Editor/Cursor/VS Code, Word, Excel, and Windows shortcuts: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+Z undo, Ctrl+Y redo, Ctrl+C/V/X/A, Ctrl+F find, Ctrl+H replace, Ctrl+P quick open, Ctrl+Shift+P command palette, Ctrl+Shift+F search in files, Ctrl+B bold/toggle sidebar, Ctrl+I italic, Ctrl+U underline, Ctrl+J toggle terminal, Ctrl+\` terminal, Ctrl+/ toggle comment, Ctrl+D select next occurrence, Ctrl+Shift+L select all occurrences, Alt+Shift+F format document, F2 rename/edit cell, F5 run/refresh, F12 go to definition/save as, Alt+= Excel AutoSum, Ctrl+Space select column, Shift+Space select row, Win+Left/Right/Up/Down snap window)
 - describe_screen: args { "target": "screen" | "active_window" }
-- click_on_screen: args { "target": string } (read the screen visually and click the matching button/project/item with the mouse)
+- click_on_screen: args { "target": string } (read the screen visually — automatically waits if the page/app is still loading — and click the matching button/project/item with the mouse)
 - arrange_windows: args { "apps"?: string[] } (arrange 2 to 4 open app windows cleanly side-by-side / grid on the desktop; omit apps to tile currently open windows)
+- wait: args { "ms": number } (wait 300..10000 ms for a heavy app or web page like Figma, VS Code, or Cursor to finish opening before the next step)
+
+Planning intelligence rules:
+1. Always decompose multi-step requests into an ordered, logical sequence of tasks.
+2. When the user says "افتح كروم وشغل <موقع>" (e.g., Figma, GitHub, Railway, ChatGPT, YouTube), prefer open_url with the direct https:// URL (which automatically opens in the user's preferred Chrome profile), followed by wait(2500..3500) before any click_on_screen step.
+3. When the user says "افتح فيجوال ستوديو كود بعد كدا شغل الترمينال" (or Cursor + terminal), open the editor first, wait 2200ms, then press_keys ["Ctrl", "\`"] (to open the integrated terminal inside VS Code / Cursor).
+4. When the user says "افتح شات جي بي تي واساله عن ..." (or Claude / Gemini), use ask_in_app with { "targetApp": "chatgpt" | "claude" | "gemini", "question": "<exact question>" }.
 
 Colloquial & typo examples:
+- "افتح كروم وشغل فيجما بعدها اضغط على مشروع 90plus" -> {"tasks":[{"id":"t1","tool":"open_url","args":{"url":"https://www.figma.com"}},{"id":"t2","tool":"wait","args":{"ms":3500}},{"id":"t3","tool":"click_on_screen","args":{"target":"90plus"}}]}
+- "افتح فيجوال ستوديو كود بعد كدا شغل الترمينال" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"vscode"}},{"id":"t2","tool":"wait","args":{"ms":2200}},{"id":"t3","tool":"press_keys","args":{"keys":["Ctrl","\`"]}}]}
+- "افتح فيجوال ستوديو كود وشغل الترمينال واكتب npm run dev واضغط انتر" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"vscode"}},{"id":"t2","tool":"wait","args":{"ms":2200}},{"id":"t3","tool":"press_keys","args":{"keys":["Ctrl","\`"]}},{"id":"t4","tool":"wait","args":{"ms":800}},{"id":"t5","tool":"type_text","args":{"text":"npm run dev"}},{"id":"t6","tool":"press_keys","args":{"keys":["Enter"]}}]}
+- "افتح شات جي بي تي واساله عن افضل فريمورك للويب" -> {"tasks":[{"id":"t1","tool":"ask_in_app","args":{"targetApp":"chatgpt","question":"افضل فريمورك للويب"}}]}
 - "افتح كرسر وبعدها اقرا الشاشه هتلاقي مشروع اسمه football app اضغط عليه بالماوس" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"click_on_screen","args":{"target":"football app"}}]}
 - "افتح كرسر وبعدها شغل عليه مشروع football app" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"click_on_screen","args":{"target":"football app"}}]}
 - "افتح كرسر وكروم ونظمهم جمب بعض" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"open_app","args":{"query":"chrome"}},{"id":"t3","tool":"arrange_windows","args":{"apps":["cursor","chrome"]}}]}
@@ -489,7 +513,12 @@ export async function handleBrainPlan(
           provider,
           model: vModel,
           apiKey,
-          systemPrompt: `You are Devuse Screen Assistant. Describe clearly what is visible on the user's screen and explain any error or issue in ${langHint}. Be concise, helpful, and direct.`,
+          systemPrompt: `You are Devuse Screen Assistant. Describe clearly what is visible on the user's screen in ${langHint}.
+If there is an error, loading screen, or login prompt, explicitly state:
+1) Where we currently are (which app/page is visible),
+2) What the exact error or blocker is,
+3) Whether the issue is from the app/website/network/login or from Devuse itself.
+Be concise, helpful, and direct.`,
           userPrompt: descReq.text,
           imageDataUrl: descReq.imageDataUrl,
           jsonMode: false,
@@ -536,9 +565,17 @@ export async function handleBrainPlan(
           provider,
           model: vModel,
           apiKey,
-          systemPrompt: `You are a precise UI element locator. Given a desktop screenshot and a user's request (Arabic or English) to click an element, return ONLY valid JSON:
-- If found: { "found": true, "xNorm": <number 0..1>, "yNorm": <number 0..1>, "label": "<short element name>" } where (0,0) is top-left and (1,1) is bottom-right of the image.
-- If not visible: { "found": false, "reason": "<short reason>" }`,
+          systemPrompt: `You are a precise UI element locator and screen-state analyzer. Given a desktop screenshot and a user's request (Arabic or English) to click an element, return ONLY valid JSON:
+- If the target element is clearly visible and clickable:
+  { "found": true, "xNorm": <number 0..1>, "yNorm": <number 0..1>, "label": "<short element name>" } where (0,0) is top-left and (1,1) is bottom-right.
+- If the page or app is STILL LOADING (spinner, skeleton placeholders, splash screen, progress bar, blank loading tab, "Loading..."):
+  { "found": false, "state": "loading", "reason": "<short Arabic/English note that the page or app is still loading>" }
+- If a LOGIN / SIGN-IN / CAPTCHA screen is blocking access:
+  { "found": false, "state": "auth_required", "errorSource": "auth_required", "reason": "<short note that login is required>" }
+- If an ERROR page or crash dialog is visible (no internet, 404/500, site unreachable, app error):
+  { "found": false, "state": "error", "errorSource": "app_or_network", "reason": "<exact error visible on screen>" }
+- Otherwise (page loaded, no error, but target is simply not visible on screen):
+  { "found": false, "state": "not_found", "errorSource": "agent", "reason": "<short note of what IS visible instead>" }`,
           userPrompt: locReq.text,
           imageDataUrl: locReq.imageDataUrl,
           jsonMode: true,

@@ -104,7 +104,12 @@ export type ModelLocateResponse =
       ok: true;
       target:
         | { found: true; xNorm: number; yNorm: number; label: string }
-        | { found: false; reason: string };
+        | {
+            found: false;
+            state?: 'loading' | 'error' | 'auth_required' | 'not_found';
+            errorSource?: 'agent' | 'app_or_network' | 'auth_required';
+            reason: string;
+          };
     }
   | { ok: false; error: GatewayErrorCode; message?: string };
 
