@@ -70,26 +70,30 @@ export function DevuseMessageList({
 
   if (messages.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-        <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/15 bg-[#0b1222] shadow-[0_0_40px_rgba(34,211,238,0.22)]">
-          <img src="/logo-mark.svg" alt="Devuse" width={36} height={36} />
+      <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-6 text-center sm:px-6 sm:py-12">
+        <div className="relative mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-400/25 bg-[#0b1222]/90 shadow-[0_0_40px_rgba(34,211,238,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] sm:mb-5 sm:h-16 sm:w-16">
+          <img src="/logo-mark.svg" alt="Devuse" width={32} height={32} className="sm:h-9 sm:w-9" />
         </div>
-        <h2 className="bg-gradient-to-r from-white via-cyan-100 to-sky-200 bg-clip-text text-xl font-semibold tracking-tight text-transparent">
+        <h2 className="bg-gradient-to-r from-white via-cyan-100 to-sky-200 bg-clip-text text-lg font-semibold tracking-tight text-transparent sm:text-xl">
           {copy.welcomeTitle}
         </h2>
-        <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-400">
+        <p className="mt-1.5 max-w-md text-[12px] leading-relaxed text-slate-400 sm:mt-2 sm:text-xs">
           {copy.welcomeBody}
         </p>
 
-        <div className="mt-7 grid w-full max-w-xl gap-2.5 sm:grid-cols-3">
+        <div className="mt-5 grid w-full max-w-xl gap-2 sm:mt-7 sm:grid-cols-3 sm:gap-2.5">
           {starterPrompts.map((prompt) => (
             <button
               key={prompt}
               type="button"
               onClick={() => onPickPrompt(prompt)}
-              className="rounded-2xl border border-white/[0.1] bg-white/[0.03] p-3.5 text-start text-xs leading-relaxed text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition hover:border-cyan-400/40 hover:bg-cyan-500/10 hover:text-white"
+              className="group flex items-start gap-2.5 rounded-2xl border border-white/[0.1] bg-white/[0.035] px-3.5 py-3 text-start text-xs leading-relaxed text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition active:scale-[0.98] hover:border-cyan-400/40 hover:bg-cyan-500/10 hover:text-white sm:block sm:p-3.5"
             >
-              {prompt}
+              <Sparkles
+                size={13}
+                className="mt-0.5 shrink-0 text-cyan-400/80 transition group-hover:text-cyan-300 sm:mb-1.5 sm:mt-0"
+              />
+              <span className="min-w-0 flex-1">{prompt}</span>
             </button>
           ))}
         </div>
@@ -98,38 +102,40 @@ export function DevuseMessageList({
   }
 
   return (
-    <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
+    <div className="flex-1 space-y-3.5 overflow-y-auto px-3 py-4 sm:space-y-4 sm:px-6 sm:py-5">
       {messages.map((msg) => {
         const isUser = msg.role === 'user'
         const rs = msg.runState
         return (
           <div
             key={msg.id}
-            className={cn('flex items-start gap-3', isUser ? 'flex-row-reverse' : 'flex-row')}
+            className={cn('flex items-start gap-2 sm:gap-3', isUser ? 'flex-row-reverse' : 'flex-row')}
           >
             <div
               className={cn(
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border',
+                'flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border sm:h-8 sm:w-8',
                 isUser
                   ? 'border-white/15 bg-white/[0.08] text-slate-200'
-                  : isDave
-                    ? 'border-emerald-400/25 bg-emerald-500/15 text-emerald-300'
-                    : 'border-sky-400/30 bg-sky-500/15 text-sky-300',
+                  : 'border-cyan-400/25 bg-[#0b1222] shadow-[0_0_14px_rgba(34,211,238,0.16)]',
               )}
             >
-              {isUser ? <UserRound size={15} /> : <Bot size={15} />}
+              {isUser ? (
+                <UserRound size={14} />
+              ) : (
+                <img src="/logo-mark.svg" alt="Devuse" width={16} height={16} className="sm:h-[18px] sm:w-[18px]" />
+              )}
             </div>
 
             <div
               className={cn(
-                'group relative max-w-[85%] rounded-2xl border px-3.5 py-2.5 text-xs leading-relaxed sm:max-w-[78%]',
+                'group relative min-w-0 max-w-[88%] rounded-2xl border px-3 py-2.5 text-[13px] leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:max-w-[78%] sm:px-3.5 sm:text-xs',
                 isUser
                   ? isDave
-                    ? 'border-emerald-400/25 bg-emerald-500/10 text-slate-100'
-                    : 'border-sky-400/30 bg-sky-500/15 text-white'
+                    ? 'border-cyan-400/30 bg-gradient-to-br from-cyan-500/18 to-blue-600/12 text-white'
+                    : 'border-sky-400/35 bg-gradient-to-br from-sky-500/20 to-indigo-600/15 text-white'
                   : msg.isPlaceholder
                     ? 'border-dashed border-white/15 bg-white/[0.02] text-slate-300'
-                    : 'border-white/[0.08] bg-white/[0.04] text-slate-200',
+                    : 'border-white/[0.09] bg-white/[0.045] text-slate-100 backdrop-blur-md',
               )}
             >
               <div className="mb-1 flex items-center justify-between gap-4 text-[10px] text-slate-400">
@@ -267,7 +273,7 @@ export function DevuseMessageList({
                         <img
                           src={rs.describeResult.thumbnailDataUrl}
                           alt="Screen capture"
-                          className="mt-2 max-h-48 rounded-lg border border-white/10 object-contain"
+                          className="mt-2 max-h-56 w-full rounded-lg border border-white/10 bg-black/40 object-contain"
                         />
                       ) : null}
                     </div>

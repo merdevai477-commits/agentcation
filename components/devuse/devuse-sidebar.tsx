@@ -1,6 +1,6 @@
 'use client'
 
-import { MessageSquarePlus, MessagesSquare, Trash2 } from 'lucide-react'
+import { MessageSquarePlus, MessagesSquare, Trash2, X } from 'lucide-react'
 import type { Lang } from '@/lib/copy'
 import { cn } from '@/lib/utils'
 import { DEVUSE_MODES, devuseCopy, type DevuseThread, type DevuseVariant } from './types'
@@ -14,6 +14,7 @@ interface DevuseSidebarProps {
   onNewThread: () => void
   onDeleteThread: (id: string) => void
   openMobile?: boolean
+  onCloseMobile?: () => void
 }
 
 export function DevuseSidebar({
@@ -25,32 +26,55 @@ export function DevuseSidebar({
   onNewThread,
   onDeleteThread,
   openMobile = false,
+  onCloseMobile,
 }: DevuseSidebarProps) {
   const copy = devuseCopy(lang)
   const isDave = variant === 'dave'
 
   return (
-    <aside
-      className={cn(
-        'flex w-full shrink-0 flex-col border-b border-white/[0.08] p-3 lg:w-64 lg:border-b-0',
-        lang === 'ar' ? 'lg:border-l' : 'lg:border-r',
-        isDave ? 'bg-black/25' : 'bg-white/[0.02]',
-        !openMobile && 'hidden lg:flex',
-      )}
-    >
-      <button
-        type="button"
-        onClick={onNewThread}
+    <>
+      {openMobile ? (
+        <div
+          aria-hidden
+          onClick={onCloseMobile}
+          className="absolute inset-0 z-20 bg-black/60 backdrop-blur-sm lg:hidden"
+        />
+      ) : null}
+      <aside
         className={cn(
-          'flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition',
-          isDave
-            ? 'border border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-            : 'border border-sky-400/30 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25',
+          'flex shrink-0 flex-col border-white/[0.08] p-3 lg:relative lg:z-auto lg:w-64 lg:border-b-0',
+          lang === 'ar' ? 'lg:border-l' : 'lg:border-r',
+          isDave ? 'bg-[#070b14]/95 lg:bg-black/25' : 'bg-[#080d1a]/95 lg:bg-white/[0.02]',
+          openMobile
+            ? 'absolute inset-y-0 start-0 z-30 w-[82%] max-w-[290px] border-e shadow-[0_24px_60px_rgba(0,0,0,0.75)] backdrop-blur-2xl lg:inset-auto lg:max-w-none lg:shadow-none'
+            : 'hidden lg:flex',
         )}
       >
-        <MessageSquarePlus size={14} />
-        <span>{copy.newChat}</span>
-      </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onNewThread}
+            className={cn(
+              'flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition',
+              isDave
+                ? 'border border-emerald-400/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                : 'border border-sky-400/30 bg-sky-500/15 text-sky-100 hover:bg-sky-500/25',
+            )}
+          >
+            <MessageSquarePlus size={14} />
+            <span>{copy.newChat}</span>
+          </button>
+          {openMobile && onCloseMobile ? (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close threads"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-slate-300 hover:bg-white/[0.1] hover:text-white lg:hidden"
+            >
+              <X size={15} />
+            </button>
+          ) : null}
+        </div>
 
       <div className="mt-4 flex items-center justify-between px-1.5">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -117,5 +141,6 @@ export function DevuseSidebar({
         )}
       </div>
     </aside>
+    </>
   )
 }

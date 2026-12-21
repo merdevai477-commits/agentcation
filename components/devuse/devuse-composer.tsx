@@ -57,10 +57,10 @@ export function DevuseComposer({
   return (
     <form
       onSubmit={handleSubmit}
-      className="border-t border-white/[0.08] bg-black/20 p-3 sm:p-4"
+      className="border-t border-white/[0.08] bg-[#060a14]/75 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:p-4"
     >
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(Object.keys(DEVUSE_MODES) as DevuseModeId[]).map((modeKey) => {
             const active = mode === modeKey
             const meta = DEVUSE_MODES[modeKey][lang]
@@ -72,11 +72,13 @@ export function DevuseComposer({
                 title={meta.hint}
                 onClick={() => onModeChange(modeKey)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition',
+                  'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition',
                   active
-                    ? isDave
-                      ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
-                      : 'border-sky-400/35 bg-sky-500/15 text-sky-100'
+                    ? modeKey === 'computer'
+                      ? 'border-cyan-400/45 bg-cyan-500/20 text-cyan-100 shadow-[0_0_12px_rgba(34,211,238,0.18)]'
+                      : isDave
+                        ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
+                        : 'border-sky-400/35 bg-sky-500/15 text-sky-100'
                     : 'border-white/[0.08] bg-white/[0.03] text-slate-400 hover:border-white/15 hover:text-slate-200',
                 )}
               >
@@ -88,7 +90,7 @@ export function DevuseComposer({
         </div>
 
         {isComputer && isComputerAvailable ? (
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {isRunningCommand ? (
               <button
                 type="button"
@@ -103,10 +105,12 @@ export function DevuseComposer({
               <button
                 type="button"
                 onClick={onDescribeScreen}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-white/25 hover:text-white"
+                title={copy.describeScreenBtn}
+                aria-label={copy.describeScreenBtn}
+                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-2.5 text-[11px] font-medium text-slate-200 transition hover:border-cyan-400/40 hover:bg-cyan-500/10 hover:text-white"
               >
-                <ScanEye size={11} />
-                <span>{copy.describeScreenBtn}</span>
+                <ScanEye size={12} className="text-cyan-300" />
+                <span className="hidden sm:inline">{copy.describeScreenBtn}</span>
               </button>
             )}
           </div>
@@ -114,24 +118,25 @@ export function DevuseComposer({
       </div>
 
       {blocked ? (
-        <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-3 text-xs text-amber-200">
+        <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-amber-200">
           {computerUnavailableReason || copy.desktopOnlyError}
         </div>
       ) : (
-        <div className="flex items-end gap-2 rounded-2xl border border-white/[0.12] bg-white/[0.04] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition focus-within:border-cyan-400/45 focus-within:shadow-[0_0_0_2px_rgba(34,211,238,0.12)]">
+        <div className="flex items-end gap-2 rounded-2xl border border-white/[0.12] bg-white/[0.05] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition focus-within:border-cyan-400/50 focus-within:bg-white/[0.07] focus-within:shadow-[0_0_0_2px_rgba(34,211,238,0.14)] sm:p-2">
           <textarea
-            rows={2}
+            rows={1}
             value={draft}
             onChange={(e) => onDraftChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={isComputer ? copy.computerPlaceholder : copy.placeholder}
-            className="max-h-36 min-h-[44px] flex-1 resize-none bg-transparent px-2.5 py-1.5 text-[13px] text-slate-100 placeholder:text-slate-500 focus:outline-none"
+            className="max-h-28 min-h-[40px] flex-1 resize-none bg-transparent px-2.5 py-2 text-base leading-snug text-slate-100 placeholder:text-slate-500 focus:outline-none sm:min-h-[44px] sm:py-1.5 sm:text-[13px]"
           />
           <button
             type="submit"
             disabled={!canSend}
+            aria-label={copy.send}
             className={cn(
-              'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40',
+              'inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:px-4',
               isComputer
                 ? 'bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)] hover:brightness-110'
                 : isDave
@@ -139,8 +144,8 @@ export function DevuseComposer({
                   : 'bg-sky-500 text-slate-950 hover:bg-sky-400',
             )}
           >
-            <Send size={13} />
-            <span>{copy.send}</span>
+            <Send size={15} className="sm:h-[13px] sm:w-[13px]" />
+            <span className="hidden sm:inline">{copy.send}</span>
           </button>
         </div>
       )}
