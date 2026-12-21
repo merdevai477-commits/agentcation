@@ -12,6 +12,7 @@ import { launchChromeWithProfile, listChromeProfiles } from './devuse-chrome'
 import { GatewayBrainAdapter } from './devuse-gateway'
 import { DevuseIsland } from './devuse-island'
 import { showDevuseModal } from './devuse-modal'
+import { DevuseRelayClient } from './devuse-relay-client'
 import {
   assertSupportedApiVersion,
   assertTrustedDevuseSender,
@@ -37,6 +38,8 @@ export class DevuseHostService {
   private readonly island: DevuseIsland
   private readonly engine: DevuseEngine
   private readonly rateLimiter = new DevuseRateLimiter(12, 60_000)
+  private readonly relayClient: DevuseRelayClient
+  private readonly remoteCommandIds = new Set<string>()
   private activeCommandId: string | null = null
   private watchdogTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -175,6 +178,38 @@ export class DevuseHostService {
         },
       },
     })
+
+    this.relayClient = new DevuseRelayClient(
+      serverUrl,
+      () => this.settingsStore.getSettings().remoteControlEnabled !== false,
+      (action) => {
+        if (action.action === 'submit') {
+          this.remoteCommandIds.add(action.id)
+          try {
+            this.submitCommandDirect({
+              id: action.id,
+              sessionId: action.sessionId,
+              text: action.text,
+            })
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err)
+            void this.relayClient.forwardEvent({
+              type: 'result',
+              id: action.id,
+              ok: false,
+              summary: msg,
+            })
+          }
+        } else if (action.action === 'stop') {
+          this.emergencyStop(action.id)
+        } else if (action.action === 'answer') {
+          this.engine.answer(action.id, action.value)
+        } else if (action.action === 'confirm') {
+          this.engine.confirm(action.id, action.approved)
+        }
+      },
+    )
+    this.relayClient.start()
   }
 
   async openSettingsModal(): Promise<void> {
@@ -184,6 +219,7 @@ export class DevuseHostService {
       settings?: {
         preferredChromeProfile?: string
         visionConsentGranted?: boolean
+        remoteControlEnabled?: boolean
         allowedProjectDirs?: string[]
       }
     }>(
@@ -192,12 +228,13 @@ export class DevuseHostService {
         settings: current,
         profiles,
       },
-      { width: 580, height: 540 },
+      { width: 580, height: 560 },
     )
     if (res?.settings) {
       this.settingsStore.updateSettings({
         preferredChromeProfile: res.settings.preferredChromeProfile || undefined,
         visionConsentGranted: res.settings.visionConsentGranted === true,
+        remoteControlEnabled: res.settings.remoteControlEnabled !== false,
         allowedProjectDirs: Array.isArray(res.settings.allowedProjectDirs)
           ? res.settings.allowedProjectDirs
           : current.allowedProjectDirs,
@@ -250,6 +287,12 @@ export class DevuseHostService {
     const win = this.getMainWindow()
     if (win && !win.isDestroyed()) {
       win.webContents.send('devuse:event', ev)
+    }
+    if (this.remoteCommandIds.has(ev.id)) {
+      void this.relayClient.forwardEvent(ev)
+      if (ev.type === 'result') {
+        this.remoteCommandIds.delete(ev.id)
+      }
     }
   }
 
@@ -379,6 +422,7 @@ export class DevuseHostService {
   }
 
   dispose(): void {
+    this.relayClient.dispose()
     this.emergencyStop()
     this.island.destroy()
   }

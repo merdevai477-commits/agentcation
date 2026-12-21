@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bot, PanelLeft, RotateCcw } from 'lucide-react'
 import type { Lang } from '@/lib/copy'
 import {
@@ -102,41 +102,106 @@ export function DevuseWorkspace({
   const [mobileThreadsOpen, setMobileThreadsOpen] = useState(false)
   const [runningCommandId, setRunningCommandId] = useState<string | null>(null)
   const [desktopDevuse, setDesktopDevuse] = useState<DevuseDesktopBridge | undefined>(undefined)
+  const [remoteDesktop, setRemoteDesktop] = useState<{ online: boolean; deviceName: string | null }>({
+    online: false,
+    deviceName: null,
+  })
+  const relaySeqRef = useRef<number>(0)
+
+  function handleIncomingEvent(ev: DevuseEngineEvent) {
+    setThreads((prev) =>
+      prev.map((thread) => ({
+        ...thread,
+        messages: thread.messages.map((m) =>
+          m.runState?.commandId === ev.id
+            ? { ...m, runState: applyEngineEvent(m.runState, ev) }
+            : m,
+        ),
+      })),
+    )
+    if (ev.type === 'result') {
+      setRunningCommandId((curr) => (curr === ev.id ? null : curr))
+    }
+  }
 
   useEffect(() => {
     const devuse = getDesktop()?.devuse
     setDesktopDevuse(devuse)
-    if (!devuse?.isAvailable || devuse.apiVersion !== DEVUSE_SUPPORTED_API_VERSION) return
-
-    setThreads((prev) =>
-      prev.length === 1 && prev[0]!.messages.length === 0 && prev[0]!.mode === 'assistant'
-        ? [{ ...prev[0]!, mode: 'computer' }]
-        : prev,
-    )
-
-    return devuse.onEvent((ev) => {
+    if (devuse?.isAvailable && devuse.apiVersion === DEVUSE_SUPPORTED_API_VERSION) {
       setThreads((prev) =>
-        prev.map((thread) => ({
-          ...thread,
-          messages: thread.messages.map((m) =>
-            m.runState?.commandId === ev.id
-              ? { ...m, runState: applyEngineEvent(m.runState, ev) }
-              : m,
-          ),
-        })),
+        prev.length === 1 && prev[0]!.messages.length === 0 && prev[0]!.mode === 'assistant'
+          ? [{ ...prev[0]!, mode: 'computer' }]
+          : prev,
       )
-      if (ev.type === 'result') {
-        setRunningCommandId((curr) => (curr === ev.id ? null : curr))
+      return devuse.onEvent(handleIncomingEvent)
+    }
+
+    // Mobile / Web browser: connect to the user's online Agentication Desktop via Relay
+    let cancelled = false
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/devuse/relay/status?since=${relaySeqRef.current}`, {
+          cache: 'no-store',
+        })
+        if (!res.ok || cancelled) return
+        const data = (await res.json()) as {
+          ok?: boolean
+          desktopOnline?: boolean
+          deviceName?: string | null
+          events?: Array<{ seq: number; event: DevuseEngineEvent }>
+          nextSeq?: number
+        }
+        if (!data.ok || cancelled) return
+        const online = Boolean(data.desktopOnline)
+        setRemoteDesktop({ online, deviceName: data.deviceName ?? null })
+        if (online) {
+          setThreads((prev) =>
+            prev.length === 1 && prev[0]!.messages.length === 0 && prev[0]!.mode === 'assistant'
+              ? [{ ...prev[0]!, mode: 'computer' }]
+              : prev,
+          )
+        }
+        if (typeof data.nextSeq === 'number' && data.nextSeq > relaySeqRef.current) {
+          relaySeqRef.current = data.nextSeq
+        }
+        if (Array.isArray(data.events)) {
+          for (const item of data.events) {
+            handleIncomingEvent(item.event)
+          }
+        }
+      } catch {
+        /* ignore transient poll error */
       }
-    })
+    }
+
+    void poll()
+    const timer = window.setInterval(() => void poll(), 2000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
   }, [])
 
-  const isComputerAvailable = Boolean(
+  const isLocalDesktop = Boolean(
     desktopDevuse?.isAvailable && desktopDevuse.apiVersion === DEVUSE_SUPPORTED_API_VERSION,
   )
+  const isRemoteOnline = !isLocalDesktop && remoteDesktop.online
+  const isComputerAvailable = isLocalDesktop || isRemoteOnline
   const computerUnavailableReason = desktopDevuse?.isAvailable
     ? copy.unsupportedApiError
     : copy.desktopOnlyError
+
+  async function sendRemoteAction(body: Record<string, unknown>) {
+    const res = await fetch('/api/devuse/relay/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: string }
+      throw new Error(data.error || `HTTP ${res.status}`)
+    }
+  }
 
   const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0]
 
@@ -189,7 +254,7 @@ export function DevuseWorkspace({
     }
 
     if (activeThread.mode === 'computer') {
-      if (!isComputerAvailable || !desktopDevuse || runningCommandId) return
+      if (!isComputerAvailable || runningCommandId) return
       const commandId = `cmd-${Date.now()}`
       const assistantMsg = {
         id: `a-${Date.now() + 1}`,
@@ -221,11 +286,20 @@ export function DevuseWorkspace({
       setDraft('')
       setRunningCommandId(commandId)
       try {
-        await desktopDevuse.submit({
-          id: commandId,
-          sessionId: activeThread.id,
-          text: trimmed,
-        })
+        if (isLocalDesktop && desktopDevuse) {
+          await desktopDevuse.submit({
+            id: commandId,
+            sessionId: activeThread.id,
+            text: trimmed,
+          })
+        } else {
+          await sendRemoteAction({
+            action: 'submit',
+            id: commandId,
+            sessionId: activeThread.id,
+            text: trimmed,
+          })
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
         setRunningCommandId(null)
@@ -355,13 +429,22 @@ export function DevuseWorkspace({
           </div>
 
           <div className="flex items-center gap-2">
-            {isComputerAvailable ? (
+            {isLocalDesktop ? (
               <span
                 className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] text-slate-300 sm:inline-flex"
                 title="Open floating Devuse Quick Chat anywhere"
               >
                 <span>{lang === 'ar' ? 'شات سريع' : 'Quick Chat'}</span>
                 <kbd className="rounded bg-black/50 px-1.5 py-0.5 text-cyan-300">Ctrl+Shift+U</kbd>
+              </span>
+            ) : isRemoteOnline ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-medium text-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                <span>
+                  {lang === 'ar'
+                    ? `متصل بجهازك (${remoteDesktop.deviceName || 'PC'})`
+                    : `Connected (${remoteDesktop.deviceName || 'PC'})`}
+                </span>
               </span>
             ) : null}
 
@@ -384,7 +467,10 @@ export function DevuseWorkspace({
           mode={activeThread.mode}
           messages={activeThread.messages}
           onPickPrompt={(prompt) => void submitUserText(prompt)}
-          onCancelCommand={(id) => void desktopDevuse?.stop(id)}
+          onCancelCommand={(id) => {
+            if (isLocalDesktop && desktopDevuse) void desktopDevuse.stop(id)
+            else void sendRemoteAction({ action: 'stop', id }).catch(() => undefined)
+          }}
           onAnswerQuestion={(id, value) => {
             setThreads((prev) =>
               prev.map((t) => ({
@@ -402,7 +488,8 @@ export function DevuseWorkspace({
                 ),
               })),
             )
-            void desktopDevuse?.answer(id, value)
+            if (isLocalDesktop && desktopDevuse) void desktopDevuse.answer(id, value)
+            else void sendRemoteAction({ action: 'answer', id, value }).catch(() => undefined)
           }}
           onConfirmAction={(id, approved) => {
             setThreads((prev) =>
@@ -421,7 +508,8 @@ export function DevuseWorkspace({
                 ),
               })),
             )
-            void desktopDevuse?.confirm(id, approved)
+            if (isLocalDesktop && desktopDevuse) void desktopDevuse.confirm(id, approved)
+            else void sendRemoteAction({ action: 'confirm', id, approved }).catch(() => undefined)
           }}
         />
 
@@ -436,7 +524,10 @@ export function DevuseWorkspace({
           onDraftChange={setDraft}
           onModeChange={handleModeChange}
           onSend={() => void submitUserText(draft)}
-          onStop={() => void desktopDevuse?.stop(runningCommandId ?? undefined)}
+          onStop={() => {
+            if (isLocalDesktop && desktopDevuse) void desktopDevuse.stop(runningCommandId ?? undefined)
+            else void sendRemoteAction({ action: 'stop', id: runningCommandId ?? undefined }).catch(() => undefined)
+          }}
           onDescribeScreen={() => void submitUserText(copy.describeScreenPrompt)}
         />
       </div>

@@ -285,6 +285,7 @@
       const state = {
         preferredChromeProfile: data.settings.preferredChromeProfile || '',
         visionConsentGranted: Boolean(data.settings.visionConsentGranted),
+        remoteControlEnabled: data.settings.remoteControlEnabled !== false,
         allowedProjectDirs: [...(data.settings.allowedProjectDirs || [])],
       };
       const profiles = Array.isArray(data.profiles) ? data.profiles : [];
@@ -309,6 +310,13 @@
               <div class="toggle-row">
                 <span>السماح بوصف الشاشة والتحكم البصري بالماوس</span>
                 <input type="checkbox" id="s-vision" ${state.visionConsentGranted ? 'checked' : ''} style="width:18px;height:18px;accent-color:#22d3ee;cursor:pointer;" />
+              </div>
+            </div>
+
+            <div style="margin-top:8px;">
+              <div class="toggle-row">
+                <span>السماح بالتحكم عن بُعد من الموبايل (Remote Bridge)</span>
+                <input type="checkbox" id="s-remote" ${state.remoteControlEnabled ? 'checked' : ''} style="width:18px;height:18px;accent-color:#22d3ee;cursor:pointer;" />
               </div>
             </div>
 
@@ -348,6 +356,9 @@
 
         document.getElementById('s-vision').onchange = (e) => {
           state.visionConsentGranted = e.target.checked;
+        };
+        document.getElementById('s-remote').onchange = (e) => {
+          state.remoteControlEnabled = e.target.checked;
         };
 
         const sd = document.getElementById('s-dirs');

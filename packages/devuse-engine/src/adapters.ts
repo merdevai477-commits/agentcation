@@ -16,6 +16,7 @@ export interface DevuseSettings {
   language?: 'ar' | 'en';
   visionConsentGranted?: boolean;
   preferredChromeProfile?: string;
+  remoteControlEnabled?: boolean;
 }
 
 export interface SettingsAdapter {
