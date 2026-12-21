@@ -174,7 +174,7 @@ export interface EngineAdapters {
   clickAt?: (
     xNorm: number,
     yNorm: number,
-    clickType?: 'single' | 'double' | 'right',
+    clickType?: 'single' | 'double' | 'triple' | 'right',
   ) => Promise<{ ok: boolean; reason?: string }>;
   scrollAt?: (
     direction: 'up' | 'down',

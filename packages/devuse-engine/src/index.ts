@@ -14,6 +14,7 @@ export * from './commandPipeline';
 export * from './conversationContext';
 export * from './describeScreen';
 export * from './engine';
+export * from './learnedGuides';
 export * from './localTools';
 export * from './locationMemory';
 export * from './planValidator';

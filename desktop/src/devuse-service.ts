@@ -120,6 +120,12 @@ export class DevuseHostService {
           await mouse.move(straightTo(new Point(px, py)))
           if (clickType === 'right') {
             await mouse.rightClick()
+          } else if (clickType === 'triple') {
+            await mouse.leftClick()
+            await new Promise((r) => setTimeout(r, 65))
+            await mouse.leftClick()
+            await new Promise((r) => setTimeout(r, 65))
+            await mouse.leftClick()
           } else if (clickType === 'double') {
             await mouse.leftClick()
             await new Promise((r) => setTimeout(r, 70))

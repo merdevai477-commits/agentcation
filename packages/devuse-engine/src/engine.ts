@@ -6,6 +6,7 @@ import { askInApp, realAskInAppDeps } from './askInApp';
 import { parseCommand } from './commandParser';
 import { runCommandPipeline, type PipelineRunOptions } from './commandPipeline';
 import { findProject, openCursor } from './localTools';
+import { LearnedGuidesService } from './learnedGuides';
 import { LocationMemoryService } from './locationMemory';
 import { validateGatewayPlan } from './planValidator';
 import { stopPsWorker } from './psWorker';
@@ -537,6 +538,9 @@ export function createDevuseEngine(
           const locations = new LocationMemoryService(
             userDir ? `${userDir}/app-locations.json` : undefined,
           );
+          const learnedGuides = new LearnedGuidesService(
+            userDir ? `${userDir}/learned-guides.json` : undefined,
+          );
 
           const opts: PipelineRunOptions = {
             index,
@@ -564,7 +568,41 @@ export function createDevuseEngine(
             },
           };
 
-          const res = await pipelineRunner(input.text, opts);
+          const prefersBrainDirectly =
+            Boolean(adapters.model) &&
+            /(في\s+التطبيق\s+ده|في\s+البرنامج\s+ده|في\s+النافذ[ةه]\s+دي|في\s+نفس\s+التطبيق|هنا|ثلاث\s+نقرات|تلات\s+نقرات|تريبل\s+كليك|triple\s*click|بعدها|بعد\s+كدا|بعد\s+كده|ثم\s+)/i.test(
+              input.text,
+            );
+
+          const res = prefersBrainDirectly
+            ? {
+                handled: false,
+                ok: false,
+                handoffToVlm: true,
+                summary: '',
+                parsed: preParsed,
+                plan: null,
+                taskResults: [],
+                telemetry: {
+                  rawText: input.text,
+                  intent: 'unknown',
+                  t_parse: 0,
+                  t_arming: armingDelayMs,
+                  t_plan: 0,
+                  t_resolve: 0,
+                  t_launch: 0,
+                  t_verify: 0,
+                  t_foreground: 0,
+                  t_total: 0,
+                  route: 'none' as const,
+                  attempt: 0,
+                  confidence: 0,
+                  llmCalled: false,
+                  vlmCalled: false,
+                  ok: false,
+                },
+              }
+            : await pipelineRunner(input.text, opts);
 
           if (controller.signal.aborted) {
             queue.push({
@@ -626,13 +664,20 @@ export function createDevuseEngine(
               const activeWindowTitle = fgBeforePlan?.title?.trim()
                 ? fgBeforePlan.title.trim().slice(0, 120)
                 : undefined;
+              const learnedMatch = learnedGuides.findMatch(input.text);
+              const contextCommands = [
+                ...priorCommands,
+                ...(learnedMatch
+                  ? [`تعلمت سابقاً من المستخدم: ${learnedMatch.guidance}`.slice(0, 160)]
+                  : []),
+              ].slice(-4);
               const gatewayRes = await adapters.model.plan({
                 taskType: 'plan',
                 text: input.text,
                 locale: settings?.language ?? 'ar',
-                recentCommands: priorCommands.length > 0 ? priorCommands : undefined,
+                recentCommands: contextCommands.length > 0 ? contextCommands : undefined,
                 activeWindowTitle,
-                clientVersion: adapters.clientVersion ?? '0.1.12',
+                clientVersion: adapters.clientVersion ?? '0.1.14',
               });
               if (!gatewayRes.ok) {
                 queue.push({
@@ -755,13 +800,20 @@ export function createDevuseEngine(
                 });
                 return;
               }
-              const gwTasks: Task[] = validated.tasks.map((t) => ({
+              // CRITICAL: Chain tasks strictly in order (t1 -> t2 -> t3...) unless explicit dependsOn is provided.
+              // Without this, executeTaskPlan would launch independent tasks in parallel via Promise.all!
+              const gwTasks: Task[] = validated.tasks.map((t, idx) => ({
                 id: t.id,
                 tool: t.tool as Task['tool'],
                 label: String(t.args.target ?? t.args.project ?? t.args.query ?? t.args.url ?? t.tool),
                 args: t.args,
-                timeoutMs: t.timeoutMs ?? 15_000,
-                dependsOn: t.dependsOn ?? [],
+                timeoutMs: t.timeoutMs ?? 25_000,
+                dependsOn:
+                  t.dependsOn && t.dependsOn.length > 0
+                    ? t.dependsOn
+                    : idx > 0
+                      ? [validated.tasks[idx - 1].id]
+                      : [],
                 successCheck: { kind: 'none' },
                 maxAttempts: 1,
                 onFail: t.onFail === 'continue' ? 'skip' : 'retry_alt',
@@ -804,10 +856,13 @@ export function createDevuseEngine(
                   }
                   if (toolName === 'click_on_screen') {
                     const targetText = String(task.args.target ?? task.label);
+                    // Default to double-click as requested so opening projects/files/items works reliably
                     const clickType =
-                      task.args.clickType === 'double' || task.args.clickType === 'right'
+                      task.args.clickType === 'single' ||
+                      task.args.clickType === 'right' ||
+                      task.args.clickType === 'triple'
                         ? task.args.clickType
-                        : 'single';
+                        : 'double';
                     if (!adapters.model?.locate || !adapters.capture?.capturePrimaryScreenDataUrl || !adapters.clickAt) {
                       return {
                         ok: false,
@@ -838,15 +893,15 @@ export function createDevuseEngine(
                       await maximizeWindow().catch(() => undefined);
                     }
                     // Loading-aware retry loop with auto-scroll discovery:
-                    // - Heavy web apps like Figma can take 10-18s to finish rendering; allow up to 8 checks.
+                    // - Heavy web apps like Figma can take 12-25s to finish rendering; allow up to 10 checks.
                     // - If auth_required or app_or_network error is detected, stop immediately and report the source clearly.
-                    // - On miss #2, auto-scroll down once to reveal off-screen items before miss #3.
+                    // - On miss #2, auto-scroll down once to reveal off-screen items.
                     let lastErr = `خطأ من Devuse: لم أجد "${targetText}" على الشاشة الحالية.`;
                     let lastReason = 'not_found';
                     let nonLoadingMisses = 0;
                     let didAutoScroll = false;
                     const stepStart = Date.now();
-                    for (let attempt = 1; attempt <= 8; attempt += 1) {
+                    for (let attempt = 1; attempt <= 10; attempt += 1) {
                       if (controller.signal.aborted) {
                         return {
                           ok: false,
@@ -856,7 +911,7 @@ export function createDevuseEngine(
                           detail: 'تم الإيقاف.',
                         };
                       }
-                      await new Promise((r) => setTimeout(r, attempt === 1 ? 2400 : 2000));
+                      await new Promise((r) => setTimeout(r, attempt === 1 ? 2600 : 2200));
                       const img = await adapters.capture.capturePrimaryScreenDataUrl();
                       if (!img) {
                         lastReason = 'capture_failed';
@@ -887,13 +942,13 @@ export function createDevuseEngine(
                             type: 'step_progress',
                             id: input.id,
                             taskId: task.id,
-                            label: `في انتظار انتهاء التحميل (${attempt}/8)…`,
+                            label: `في انتظار انتهاء التحميل (${attempt}/10)…`,
                             stepIndex: 0,
                             totalSteps: gwTasks.length,
                             elapsedMs: Date.now() - stepStart,
                             strategy: 'waiting_for_load',
                           });
-                          await new Promise((r) => setTimeout(r, 1800));
+                          await new Promise((r) => setTimeout(r, 2000));
                           continue;
                         }
                         if (loc.target.state === 'auth_required' || loc.target.errorSource === 'auth_required') {
@@ -1119,9 +1174,24 @@ export function createDevuseEngine(
                   if (toolName === 'open_url') {
                     const url = String(task.args.url ?? '');
                     const w = await openWebUrl(url, opts.deps);
-                    if (w.ok && shouldAutoMaximize) {
-                      await new Promise((r) => setTimeout(r, 700));
-                      await maximizeWindow('chrome').catch(() => undefined);
+                    if (w.ok && hasInteractiveFollowUp) {
+                      if (shouldAutoMaximize) {
+                        await new Promise((r) => setTimeout(r, 700));
+                        await maximizeWindow('chrome').catch(() => undefined);
+                      }
+                      // Mandatory web loading settle delay so slow sites (Figma, GitHub, ChatGPT)
+                      // have time to start rendering before the next visual/interactive step runs.
+                      await new Promise<void>((resolve) => {
+                        const timer = setTimeout(resolve, 3200);
+                        controller.signal.addEventListener(
+                          'abort',
+                          () => {
+                            clearTimeout(timer);
+                            resolve();
+                          },
+                          { once: true },
+                        );
+                      });
                     }
                     return {
                       ok: w.ok,
@@ -1291,15 +1361,15 @@ export function createDevuseEngine(
                             elapsedMs: 0,
                             strategy: 'self_healing',
                           });
-                          const recTasks: Task[] = recValidated.tasks.map((t) => ({
+                          const recTasks: Task[] = recValidated.tasks.map((t, idx) => ({
                             id: `heal-${t.id}`,
                             tool: t.tool as Task['tool'],
                             label: String(
                               t.args.target ?? t.args.query ?? t.args.app ?? t.args.url ?? t.tool,
                             ),
                             args: t.args,
-                            timeoutMs: t.timeoutMs ?? 15_000,
-                            dependsOn: t.dependsOn ?? [],
+                            timeoutMs: t.timeoutMs ?? 20_000,
+                            dependsOn: idx > 0 ? [`heal-${recValidated.tasks[idx - 1].id}`] : [],
                             successCheck: { kind: 'none' },
                             maxAttempts: 1,
                             onFail: 'retry_alt',
@@ -1374,6 +1444,92 @@ export function createDevuseEngine(
                   }
                 } catch {
                   // best-effort diagnosis
+                }
+              }
+
+              // Interactive Screenshot-Ask-and-Learn:
+              // If the task still failed and we have screen capture + vision consent, send the screenshot
+              // to the user and ask how to proceed, then execute their guidance AND save it locally for next time!
+              if (
+                !allOk &&
+                !controller.signal.aborted &&
+                !adapters.disableDescribeScreen &&
+                settings?.visionConsentGranted &&
+                adapters.capture?.capturePrimaryScreenDataUrl
+              ) {
+                try {
+                  const helpImg = await adapters.capture.capturePrimaryScreenDataUrl();
+                  if (helpImg) {
+                    queue.push({
+                      type: 'describe_result',
+                      id: input.id,
+                      text: finalSummary,
+                      thumbnailDataUrl: helpImg,
+                    });
+                    queue.push({
+                      type: 'question',
+                      id: input.id,
+                      text: 'وقفت هنا ومش متأكد أتصرف إزاي — شوف الصورة وقولي أعمل إيه بالظبط (وهحفظ الطريقة دي عشان أعملها لوحدي المرة الجاية).',
+                      options: ['إلغاء'],
+                    });
+                    const userGuidance = await new Promise<string>((resolve) => {
+                      run.pendingAnswer = resolve;
+                      controller.signal.addEventListener('abort', () => resolve(''), {
+                        once: true,
+                      });
+                    });
+                    run.pendingAnswer = undefined;
+                    const trimmedGuidance = userGuidance.trim();
+                    if (
+                      trimmedGuidance &&
+                      !controller.signal.aborted &&
+                      !/^(إلغاء|الغاء|لا|لأ|بلاش|cancel|no)$/i.test(trimmedGuidance)
+                    ) {
+                      learnedGuides.remember(input.text, trimmedGuidance);
+                      const taughtPlan = await adapters.model.plan({
+                        taskType: 'plan',
+                        text: `${input.text} — تعليمات المستخدم: ${trimmedGuidance}`,
+                        locale: settings?.language ?? 'ar',
+                        recentCommands: [...priorCommands, trimmedGuidance].slice(-4),
+                        activeWindowTitle,
+                        clientVersion: adapters.clientVersion ?? '0.1.14',
+                      });
+                      if (taughtPlan.ok) {
+                        const taughtValidated = validateGatewayPlan(
+                          taughtPlan.plan,
+                          allowedProjectDirs,
+                        );
+                        if (taughtValidated.ok && taughtValidated.tasks.length > 0) {
+                          const taughtTasks: Task[] = taughtValidated.tasks.map((t, idx) => ({
+                            id: `taught-${t.id}`,
+                            tool: t.tool as Task['tool'],
+                            label: String(
+                              t.args.target ?? t.args.query ?? t.args.app ?? t.args.url ?? t.tool,
+                            ),
+                            args: t.args,
+                            timeoutMs: t.timeoutMs ?? 25_000,
+                            dependsOn:
+                              idx > 0 ? [`taught-${taughtValidated.tasks[idx - 1].id}`] : [],
+                            successCheck: { kind: 'none' },
+                            maxAttempts: 1,
+                            onFail: 'retry_alt',
+                          }));
+                          const taughtResults = await executeTaskPlan(taughtTasks, runGatewayTask, {
+                            signal: controller.signal,
+                            onEvent: (ev: StepEvent) => queue.push(mapStepEvent(input.id, ev)),
+                          });
+                          if (taughtResults.length > 0 && taughtResults.every((r) => r.ok)) {
+                            allOk = true;
+                            finalSummary = `تم التنفيذ وحفظت الطريقة دي عشان أعملها لوحدي المرة الجاية ✅ · ${taughtResults
+                              .map((r) => r.detail || r.strategyUsed)
+                              .join(' · ')}`;
+                          }
+                        }
+                      }
+                    }
+                  }
+                } catch {
+                  // best-effort interactive ask-and-learn
                 }
               }
 

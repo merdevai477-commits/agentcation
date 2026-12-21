@@ -110,9 +110,10 @@ export function validateGatewayPlan(
         args.clickType !== undefined &&
         args.clickType !== 'single' &&
         args.clickType !== 'double' &&
+        args.clickType !== 'triple' &&
         args.clickType !== 'right'
       ) {
-        return { ok: false, reason: 'click_on_screen clickType must be single, double, or right' };
+        return { ok: false, reason: 'click_on_screen clickType must be single, double, triple, or right' };
       }
     }
     if (t.tool === 'scroll') {

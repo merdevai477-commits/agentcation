@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   createDevuseEngine,
+  LearnedGuidesService,
   normalizeAllowedKey,
   validateGatewayPlan,
   type EngineEvent,
@@ -514,4 +515,88 @@ test('engine asks clarification on ambiguous typo and executes proposedCommand w
   if (last?.type === 'result') {
     assert.equal(last.ok, true)
   }
+})
+
+test('engine executes multi-step Brain plans strictly sequentially and LearnedGuidesService persists guidance', async () => {
+  const order: string[] = []
+  const engine = createDevuseEngine(
+    {
+      settings: {
+        getSettings: () => ({ armingDelayMs: 0, allowedProjectDirs: [], language: 'ar' }),
+      },
+      scrollAt: async (dir) => {
+        order.push(`scroll:${dir}:start`)
+        await new Promise((r) => setTimeout(r, 30))
+        order.push(`scroll:${dir}:end`)
+        return { ok: true }
+      },
+      model: {
+        plan: async () => ({
+          ok: true,
+          plan: {
+            tasks: [
+              { id: 't1', tool: 'scroll', args: { direction: 'down', amount: 3 } },
+              { id: 't2', tool: 'scroll', args: { direction: 'up', amount: 3 } },
+            ],
+          },
+        }),
+      },
+    },
+    async (text) => ({
+      handled: false,
+      ok: false,
+      handoffToVlm: true,
+      summary: '',
+      parsed: {
+        intent: 'open_app',
+        rawText: text,
+        normalizedText: text,
+        confidence: 0,
+        slots: {},
+        needsLlm: true,
+        tParseMs: 1,
+      },
+      plan: null,
+      taskResults: [],
+      telemetry: {
+        rawText: text,
+        intent: 'unknown',
+        t_parse: 1,
+        t_arming: 0,
+        t_plan: 0,
+        t_resolve: 0,
+        t_launch: 0,
+        t_verify: 0,
+        t_foreground: 0,
+        t_total: 1,
+        route: 'none',
+        attempt: 0,
+        confidence: 0,
+        llmCalled: false,
+        vlmCalled: false,
+        ok: false,
+      },
+    }),
+  )
+
+  for await (const _ of engine.submitCommand({ id: 'seq-1', sessionId: 's-seq', text: 'انزل واطلع' })) {
+    // drain
+  }
+  engine.stop()
+
+  // Strict sequential order: t1 must finish before t2 starts!
+  assert.deepEqual(order, [
+    'scroll:down:start',
+    'scroll:down:end',
+    'scroll:up:start',
+    'scroll:up:end',
+  ])
+
+  const tmpGuideFile = path.join(process.cwd(), 'dist', `learned-guides-test-${Date.now()}.json`)
+  const guides = new LearnedGuidesService(tmpGuideFile)
+  guides.remember('افتح فيجما ومشروع 90plus', 'اضغط على Drafts وبعدها دبل كليك على 90plus')
+  const reloaded = new LearnedGuidesService(tmpGuideFile)
+  const hit = reloaded.findMatch('افتح فيجما ومشروع 90plus')
+  assert.equal(hit?.guidance, 'اضغط على Drafts وبعدها دبل كليك على 90plus')
+  fs.rmSync(tmpGuideFile, { force: true })
 })

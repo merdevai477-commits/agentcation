@@ -168,11 +168,12 @@ const PlanTaskSchema = z
         task.args.clickType !== undefined &&
         task.args.clickType !== 'single' &&
         task.args.clickType !== 'double' &&
+        task.args.clickType !== 'triple' &&
         task.args.clickType !== 'right'
       ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: 'click_on_screen clickType must be single, double, or right',
+          message: 'click_on_screen clickType must be single, double, triple, or right',
           path: ['args', 'clickType'],
         })
       }
@@ -373,7 +374,7 @@ Allowed tools:
 - type_text: args { "text": string }
 - press_keys: args { "keys": string[] } (supports Editor/Cursor/VS Code, Word, Excel, and Windows shortcuts: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+Z undo, Ctrl+Y redo, Ctrl+C/V/X/A, Ctrl+F find, Ctrl+H replace, Ctrl+P quick open, Ctrl+Shift+P command palette, Ctrl+Shift+F search in files, Ctrl+B bold/toggle sidebar, Ctrl+I italic, Ctrl+U underline, Ctrl+J toggle terminal, Ctrl+\` terminal, Ctrl+/ toggle comment, Ctrl+D select next occurrence, Ctrl+Shift+L select all occurrences, Alt+Shift+F format document, F2 rename/edit cell, F5 run/refresh, F12 go to definition/save as, Alt+= Excel AutoSum, Ctrl+Space select column, Shift+Space select row, Win+Left/Right/Up/Down snap window)
 - describe_screen: args { "target": "screen" | "active_window" }
-- click_on_screen: args { "target": string, "clickType"?: "single" | "double" | "right" } (read the screen visually — automatically waits if the page/app is still loading and scrolls if needed — and click/double-click/right-click the matching button/project/item)
+- click_on_screen: args { "target": string, "clickType"?: "single" | "double" | "triple" | "right" } (read the screen visually — automatically waits patiently for web/app loading and scrolls if needed — defaults to double-click when opening projects/items, use "triple" when user asks for ثلاث نقرات / triple click)
 - scroll: args { "direction": "up" | "down", "amount"?: number } (scroll the active window vertically, default amount 5)
 - wait_for_window: args { "app": string, "timeoutMs"?: number } (actively wait until an app window like "Code", "Cursor", "Chrome", "Figma" is visible & focused — prefer this over fixed wait after open_app!)
 - in_app_search: args { "query": string, "shortcut"?: "ctrl+p" | "ctrl+k" | "ctrl+f" } (open the app's built-in quick search/command bar, type the query, and press Enter — ideal for finding files in VS Code/Cursor with ctrl+p or projects in Figma with ctrl+k)
@@ -386,7 +387,7 @@ Planning intelligence rules:
 2. Dialect & Typo Safety Rule (CRITICAL):
    - Obvious minor typos with ONE clear meaning (like "كروا" -> chrome, "وشفل" -> open, "كرثر" -> cursor, "فيحما" -> figma, "وتساب" -> whatsapp, "شات جبتي" -> chatgpt, "نوتباد" -> notepad, "فيجوال" -> vscode, "تيرمنال" -> terminal) -> understand immediately and execute cleanly.
    - AMBIGUOUS typos or unclear requests where guessing could open the wrong app or do the wrong action (e.g., "افتح كير", "شغل البتاع ده", "افتح المشروع التاني", "ابعت الرسالة دي" without specifying who/what) -> DO NOT GUESS OR EXECUTE! Return shape (2) { "clarification": { "question": "تقصد ...؟", "options": ["آه، ...", "<alternative>", "إلغاء"], "proposedCommand": "<exact clean command>" } } in warm, natural Egyptian Arabic.
-3. Use Recent commands and Active window context when the user refers to the previous app ("شغل فيه التيرمينال", "اضغط على 90plus", "اكتب فيه كذا", "انزل تحت").
+3. Use Recent commands and Active window context when the user refers to the currently open app ("في التطبيق ده", "هنا", "في البرنامج المفتوح", "شغل فيه التيرمينال", "اضغط على 90plus", "اكتب فيه كذا", "انزل تحت"). If the user is already inside VS Code or Cursor (check Active window) and says "افتح الترمينال في التطبيق ده" or "شغل الترمينال هنا", DO NOT re-launch the app or open Windows Terminal — just press_keys ["Ctrl", "\`"] directly inside the active editor!
 4. When the user says "افتح كروم وشغل <موقع>" (e.g., Figma, GitHub, Railway, ChatGPT, YouTube), prefer open_url with the direct https:// URL, followed by wait(3000) before any click_on_screen or in_app_search step.
 5. When the user says "افتح فيجوال ستوديو كود بعد كدا شغل الترمينال" (or Cursor + terminal), use open_app("vscode") -> wait_for_window("Visual Studio Code") -> press_keys ["Ctrl", "\`"].
 6. When the user says "افتح شات جي بي تي واساله عن ..." (or Claude / Gemini), use ask_in_app with { "targetApp": "chatgpt" | "claude" | "gemini", "question": "<exact question>" }.
@@ -400,6 +401,8 @@ Colloquial & typo examples:
 - "افتح ملف page.tsx في كرسر" -> {"tasks":[{"id":"t1","tool":"wait_for_window","args":{"app":"Cursor"}},{"id":"t2","tool":"in_app_search","args":{"query":"page.tsx","shortcut":"ctrl+p"}}]}
 - "انزل تحت شوية" -> {"tasks":[{"id":"t1","tool":"scroll","args":{"direction":"down","amount":6}}]}
 - "دوس دبل كليك على مجلد المشاريع" -> {"tasks":[{"id":"t1","tool":"click_on_screen","args":{"target":"مجلد المشاريع","clickType":"double"}}]}
+- "اعمل ثلاث نقرات على السطر الاول" -> {"tasks":[{"id":"t1","tool":"click_on_screen","args":{"target":"السطر الاول","clickType":"triple"}}]}
+- "افتح الترمينال في التطبيق ده" -> {"tasks":[{"id":"t1","tool":"press_keys","args":{"keys":["Ctrl","\`"]}}]}
 - "افتح شات جي بي تي واساله عن افضل فريمورك للويب" -> {"tasks":[{"id":"t1","tool":"ask_in_app","args":{"targetApp":"chatgpt","question":"افضل فريمورك للويب"}}]}
 - "افتح كرسر وبعدها اقرا الشاشه هتلاقي مشروع اسمه football app اضغط عليه بالماوس" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"click_on_screen","args":{"target":"football app"}}]}
 - "افتح كرسر وبعدها شغل عليه مشروع football app" -> {"tasks":[{"id":"t1","tool":"open_app","args":{"query":"cursor"}},{"id":"t2","tool":"click_on_screen","args":{"target":"football app"}}]}
