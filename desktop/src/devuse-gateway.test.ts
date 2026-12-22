@@ -600,3 +600,103 @@ test('engine executes multi-step Brain plans strictly sequentially and LearnedGu
   assert.equal(hit?.guidance, 'اضغط على Drafts وبعدها دبل كليك على 90plus')
   fs.rmSync(tmpGuideFile, { force: true })
 })
+
+test('engine retries click when screen does not change and sends post-task screenshot for follow-up', async () => {
+  let clickCount = 0
+  let captureCount = 0
+  const imgBefore = 'data:image/jpeg;base64,' + 'A'.repeat(500)
+  const imgAfterOpen = 'data:image/jpeg;base64,' + 'B'.repeat(2200)
+
+  const engine = createDevuseEngine(
+    {
+      settings: {
+        getSettings: () => ({
+          armingDelayMs: 0,
+          allowedProjectDirs: [],
+          visionConsentGranted: true,
+          language: 'ar',
+        }),
+      },
+      capture: {
+        listSources: async () => [],
+        capturePrimaryScreenDataUrl: async () => {
+          captureCount += 1
+          // Capture 1 (locate) & Capture 2 (post-click #1) look identical -> triggers retry click!
+          // Capture 3 (post-click #2) & Capture 4 (end-of-task screenshot) show screen changed!
+          return captureCount <= 2 ? imgBefore : imgAfterOpen
+        },
+      },
+      clickAt: async () => {
+        clickCount += 1
+        return { ok: true }
+      },
+      model: {
+        plan: async () => ({
+          ok: true,
+          plan: { tasks: [{ id: 't1', tool: 'click_on_screen', args: { target: '90plus' } }] },
+        }),
+        locate: async () => ({
+          ok: true,
+          target: { found: true, xNorm: 0.5, yNorm: 0.5, label: '90plus' },
+        }),
+      },
+    },
+    async (text) => ({
+      handled: false,
+      ok: false,
+      handoffToVlm: true,
+      summary: '',
+      parsed: {
+        intent: 'open_app',
+        rawText: text,
+        normalizedText: text,
+        confidence: 0,
+        slots: {},
+        needsLlm: true,
+        tParseMs: 1,
+      },
+      plan: null,
+      taskResults: [],
+      telemetry: {
+        rawText: text,
+        intent: 'unknown',
+        t_parse: 1,
+        t_arming: 0,
+        t_plan: 0,
+        t_resolve: 0,
+        t_launch: 0,
+        t_verify: 0,
+        t_foreground: 0,
+        t_total: 1,
+        route: 'none',
+        attempt: 0,
+        confidence: 0,
+        llmCalled: false,
+        vlmCalled: false,
+        ok: false,
+      },
+    }),
+  )
+
+  const evs: EngineEvent[] = []
+  for await (const ev of engine.submitCommand({
+    id: 'verify-1',
+    sessionId: 's-verify',
+    text: 'اضغط بعدها على 90plus',
+  })) {
+    evs.push(ev)
+  }
+  engine.stop()
+
+  assert.equal(clickCount, 2)
+  assert.equal(
+    evs.some((e) => e.type === 'describe_result' && e.thumbnailDataUrl === imgAfterOpen),
+    true,
+  )
+  const last = evs[evs.length - 1]
+  assert.equal(last?.type, 'result')
+  if (last?.type === 'result') {
+    assert.equal(last.ok, true)
+    assert.equal(last.summary.includes('تأكدت إنه فتح فعلاً'), true)
+  }
+})

@@ -274,17 +274,18 @@ function hintToWindowRegex(rawHint: string): string {
 }
 
 /**
- * Bring the topmost visible user application window (excluding Agentication/shell/taskbar)
- * to the foreground so pressKeys / typeText never fail with no_foreground after Agentication minimizes.
+ * Bring the topmost visible user application window in true Win32 Z-order
+ * (excluding Agentication/shell/taskbar/minimized windows) to the foreground
+ * so pressKeys / typeText always target the exact app the user was looking at.
  */
 export async function ensureAnyVisibleAppForeground(): Promise<ForegroundInfo | null> {
   const script = [
     '$exclude="^(TextInputHost|ApplicationFrameHost|SystemSettings|ShellExperienceHost|SearchHost|StartMenuExperienceHost|explorer|Taskmgr|Agentication|electron|powershell|pwsh|conhost|cmd)$"',
-    '$fg=[DevuseWin.Native]::GetForegroundWindow()',
-    '[uint32]$fgPid=0',
-    'if($fg -ne [IntPtr]::Zero){ [void][DevuseWin.Native]::GetWindowThreadProcessId($fg,[ref]$fgPid) }',
-    '$fgProc=if($fgPid -gt 0){ Get-Process -Id $fgPid -ErrorAction SilentlyContinue }else{ $null }',
-    'if($fg -ne [IntPtr]::Zero -and $fgProc -and $fgProc.MainWindowTitle -and $fgProc.ProcessName -notmatch $exclude){ @{hwnd=[int64]$fg;pid=[int]$fgPid;title=[string]$fgProc.MainWindowTitle}|ConvertTo-Json -Compress } else { $cand=Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and $_.ProcessName -notmatch $exclude } | Select-Object -First 1; if(-not $cand){ @{hwnd=0;pid=0;title=""}|ConvertTo-Json -Compress } else { $h=$cand.MainWindowHandle; [void][DevuseWin.Native]::AllowSetForegroundWindow(-1); [void][DevuseWin.Native]::ShowWindow($h, 9); [void][DevuseWin.Native]::SetForegroundWindow($h); Start-Sleep -Milliseconds 100; @{hwnd=[int64]$h;pid=[int]$cand.Id;title=[string]$cand.MainWindowTitle}|ConvertTo-Json -Compress } }',
+    '$h=[DevuseWin.Native]::GetTopWindow([IntPtr]::Zero)',
+    '$found=$null',
+    '$guard=0',
+    'while($h -ne [IntPtr]::Zero -and $guard -lt 250){ $guard++; if([DevuseWin.Native]::IsWindowVisible($h) -and -not [DevuseWin.Native]::IsIconic($h)){ [uint32]$p=0; [void][DevuseWin.Native]::GetWindowThreadProcessId($h,[ref]$p); if($p -gt 0){ $pr=Get-Process -Id $p -ErrorAction SilentlyContinue; if($pr -and $pr.MainWindowTitle -and $pr.ProcessName -notmatch $exclude){ $found=@{hwnd=$h;pid=[int]$p;title=[string]$pr.MainWindowTitle}; break } } }; $h=[DevuseWin.Native]::GetWindow($h, 2) }',
+    'if(-not $found){ @{hwnd=0;pid=0;title=""}|ConvertTo-Json -Compress } else { [void][DevuseWin.Native]::AllowSetForegroundWindow(-1); [void][DevuseWin.Native]::SetForegroundWindow($found.hwnd); Start-Sleep -Milliseconds 100; @{hwnd=[int64]$found.hwnd;pid=$found.pid;title=$found.title}|ConvertTo-Json -Compress }',
   ].join('; ');
   try {
     const out = await runPsEncoded(script, {}, 5000);

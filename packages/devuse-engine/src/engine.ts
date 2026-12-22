@@ -318,7 +318,49 @@ export function createDevuseEngine(
               });
               return;
             }
-            const clickRes = await adapters.clickAt(locRes.target.xNorm, locRes.target.yNorm);
+            const directClickType: 'single' | 'double' | 'triple' | 'right' =
+              /ثلاث\s+نقرات|تلات\s+نقرات|تريبل|triple/i.test(input.text)
+                ? 'triple'
+                : /كليك\s+يمين|زر\s+يمين|right\s*click/i.test(input.text)
+                  ? 'right'
+                  : 'double';
+            const beforeTitle = (await getForegroundWindowInfo().catch(() => null))?.title ?? '';
+            const clickRes = await adapters.clickAt(
+              locRes.target.xNorm,
+              locRes.target.yNorm,
+              directClickType,
+            );
+            let verifiedChanged = false;
+            let retried = false;
+            let finalScreenshot: string | undefined;
+            if (clickRes.ok && !controller.signal.aborted) {
+              await new Promise((r) => setTimeout(r, 1200));
+              const afterTitle = (await getForegroundWindowInfo().catch(() => null))?.title ?? '';
+              const afterImg = await adapters.capture.capturePrimaryScreenDataUrl().catch(() => undefined);
+              finalScreenshot = afterImg;
+              verifiedChanged =
+                Boolean(afterTitle && afterTitle !== beforeTitle) ||
+                Boolean(
+                  afterImg &&
+                    (Math.abs(afterImg.length - imageDataUrl.length) > 1200 ||
+                      afterImg.slice(64, 400) !== imageDataUrl.slice(64, 400)),
+                );
+              if (!verifiedChanged && !controller.signal.aborted) {
+                retried = true;
+                await adapters.clickAt(locRes.target.xNorm, locRes.target.yNorm, 'double');
+                await new Promise((r) => setTimeout(r, 1300));
+                const afterTitle2 = (await getForegroundWindowInfo().catch(() => null))?.title ?? '';
+                const afterImg2 = await adapters.capture.capturePrimaryScreenDataUrl().catch(() => undefined);
+                finalScreenshot = afterImg2 ?? finalScreenshot;
+                verifiedChanged =
+                  Boolean(afterTitle2 && afterTitle2 !== beforeTitle) ||
+                  Boolean(
+                    afterImg2 &&
+                      (Math.abs(afterImg2.length - imageDataUrl.length) > 1200 ||
+                        afterImg2.slice(64, 400) !== imageDataUrl.slice(64, 400)),
+                  );
+              }
+            }
             queue.push({
               type: clickRes.ok ? 'step_done' : 'step_failed',
               id: input.id,
@@ -327,20 +369,32 @@ export function createDevuseEngine(
               stepIndex: 0,
               totalSteps: 1,
               elapsedMs: Date.now() - t0,
-              strategy: 'visual_mouse_click',
+              strategy: `visual_mouse_click:${directClickType}`,
               outcome: {
                 launched: clickRes.ok,
                 foreground: clickRes.ok,
-                ready: clickRes.ok,
+                ready: clickRes.ok && verifiedChanged,
                 reason: clickRes.reason,
               },
             });
+            if (clickRes.ok && finalScreenshot && !adapters.disableDescribeScreen) {
+              queue.push({
+                type: 'describe_result',
+                id: input.id,
+                text: '📸 دي الشاشة بعد ما خلصت المهمة — لو عايزني أكمل أو أعمل خطوة تانية هنا قولي فوراً.',
+                thumbnailDataUrl: finalScreenshot,
+              });
+            }
             queue.push({
               type: 'result',
               id: input.id,
               ok: clickRes.ok,
               summary: clickRes.ok
-                ? `تم الضغط على "${locRes.target.label}" بالماوس.`
+                ? verifiedChanged
+                  ? retried
+                    ? `ضغطت مرة تانية على "${locRes.target.label}" وتأكدت إنه فتح فعلاً ✅.`
+                    : `تم الضغط على "${locRes.target.label}" وتأكدت إنه فتح فعلاً ✅.`
+                  : `ضغطت مرتين على "${locRes.target.label}" — راجع الصورة لو محتاج خطوة تانية.`
                 : clickRes.reason || 'تعذر الضغط بالماوس.',
             });
             return;
@@ -979,22 +1033,82 @@ export function createDevuseEngine(
                         if (nonLoadingMisses >= 4) break;
                         continue;
                       }
+                      const beforeTitle = (await getForegroundWindowInfo().catch(() => null))?.title ?? '';
                       const clickRes = await adapters.clickAt(
                         loc.target.xNorm,
                         loc.target.yNorm,
                         clickType,
                       );
+                      if (!clickRes.ok) {
+                        return {
+                          ok: false,
+                          strategyUsed: `click_on_screen:${clickType}`,
+                          route: 'vlm',
+                          detail: clickRes.reason || 'تعذر الضغط بالماوس.',
+                          outcome: {
+                            launched: false,
+                            foreground: false,
+                            ready: false,
+                            strategy: 'click_on_screen',
+                          },
+                        };
+                      }
+
+                      // Post-click verification: wait briefly and check whether the window title or screen
+                      // actually changed. If not, retry clicking once more (double-click) so stubborn items open.
+                      let verifiedChanged = false;
+                      let retriedClick = false;
+                      if (!controller.signal.aborted) {
+                        await new Promise((r) => setTimeout(r, 1300));
+                        const afterTitle = (await getForegroundWindowInfo().catch(() => null))?.title ?? '';
+                        const afterImg = await adapters.capture.capturePrimaryScreenDataUrl().catch(() => undefined);
+                        const titleChanged = Boolean(afterTitle && afterTitle !== beforeTitle);
+                        const screenChanged = Boolean(
+                          afterImg &&
+                            (Math.abs(afterImg.length - img.length) > 1200 ||
+                              afterImg.slice(64, 400) !== img.slice(64, 400)),
+                        );
+                        verifiedChanged = titleChanged || screenChanged;
+
+                        if (!verifiedChanged && !controller.signal.aborted) {
+                          retriedClick = true;
+                          queue.push({
+                            type: 'step_progress',
+                            id: input.id,
+                            taskId: task.id,
+                            label: `لم يفتح من أول مرة — إعادة الضغط على "${loc.target.label}"…`,
+                            stepIndex: 0,
+                            totalSteps: gwTasks.length,
+                            elapsedMs: Date.now() - stepStart,
+                            strategy: 'click_retry_verify',
+                          });
+                          await adapters.clickAt(loc.target.xNorm, loc.target.yNorm, 'double');
+                          await new Promise((r) => setTimeout(r, 1400));
+                          const afterTitle2 = (await getForegroundWindowInfo().catch(() => null))?.title ?? '';
+                          const afterImg2 = await adapters.capture.capturePrimaryScreenDataUrl().catch(() => undefined);
+                          verifiedChanged =
+                            Boolean(afterTitle2 && afterTitle2 !== beforeTitle) ||
+                            Boolean(
+                              afterImg2 &&
+                                (Math.abs(afterImg2.length - img.length) > 1200 ||
+                                  afterImg2.slice(64, 400) !== img.slice(64, 400)),
+                            );
+                        }
+                      }
+
                       return {
-                        ok: clickRes.ok,
+                        ok: true,
                         strategyUsed: `click_on_screen:${clickType}`,
                         route: 'vlm',
-                        detail: clickRes.ok
-                          ? `تم الضغط على "${loc.target.label}" بالماوس (المحاولة ${attempt}).`
-                          : clickRes.reason || 'تعذر الضغط بالماوس.',
+                        detail: verifiedChanged
+                          ? retriedClick
+                            ? `ضغطت مرة تانية على "${loc.target.label}" وتأكدت إنه فتح فعلاً ✅.`
+                            : `تم الضغط على "${loc.target.label}" وتأكدت إنه فتح فعلاً ✅.`
+                          : `ضغطت مرتين على "${loc.target.label}" — راجع الصورة لو محتاج خطوة تانية.`,
                         outcome: {
-                          launched: clickRes.ok,
-                          foreground: clickRes.ok,
-                          ready: clickRes.ok,
+                          launched: true,
+                          foreground: true,
+                          ready: verifiedChanged,
                           strategy: 'click_on_screen',
                         },
                       };
@@ -1530,6 +1644,31 @@ export function createDevuseEngine(
                   }
                 } catch {
                   // best-effort interactive ask-and-learn
+                }
+              }
+
+              // Send a final post-task screenshot in chat so the user can inspect the result
+              // and immediately follow up with another instruction.
+              if (
+                allOk &&
+                !controller.signal.aborted &&
+                !adapters.disableDescribeScreen &&
+                settings?.visionConsentGranted &&
+                adapters.capture?.capturePrimaryScreenDataUrl
+              ) {
+                try {
+                  await new Promise((r) => setTimeout(r, 650));
+                  const postImg = await adapters.capture.capturePrimaryScreenDataUrl();
+                  if (postImg) {
+                    queue.push({
+                      type: 'describe_result',
+                      id: input.id,
+                      text: '📸 دي الشاشة بعد ما خلصت المهمة — لو عايزني أكمل أو أعمل خطوة تانية هنا قولي فوراً.',
+                      thumbnailDataUrl: postImg,
+                    });
+                  }
+                } catch {
+                  // best-effort post-task screenshot
                 }
               }
 

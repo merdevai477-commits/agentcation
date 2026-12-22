@@ -23,6 +23,8 @@ const P_INVOKE_INIT = [
   '[DllImport("user32.dll")] public static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);',
   '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);',
   '[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);',
+  '[DllImport("user32.dll")] public static extern IntPtr GetTopWindow(IntPtr hWnd);',
+  '[DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);',
   '[DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();',
   '\'',
 ].join('; ');

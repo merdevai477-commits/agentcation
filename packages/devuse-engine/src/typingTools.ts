@@ -344,6 +344,8 @@ export async function pressKeys(rawKeys: string, deps: TypingDeps = realTypingDe
       };
     }
   }
-  await deps.pressKeys(canonical);
+  await deps.withEnglishKeyboard(async () => {
+    await deps.pressKeys(canonical);
+  });
   return { ok: true, summary: `تم ضغط ${canonical}.` };
 }
