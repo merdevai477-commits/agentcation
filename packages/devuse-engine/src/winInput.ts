@@ -300,14 +300,55 @@ export async function ensureAnyVisibleAppForeground(): Promise<ForegroundInfo | 
   }
 }
 
+export interface WindowPlacementSlot {
+  app: string;
+  position: 'left' | 'right' | 'top' | 'bottom';
+}
+
 /**
- * Tile 2..4 top-level app windows cleanly side-by-side (or 2x2 grid for 4)
- * across the primary display working area using Win32 ShowWindow(SW_RESTORE) + MoveWindow.
- * Restores minimized windows too and maps common aliases (e.g. vscode -> Code|Visual Studio Code).
+ * Tile 2..4 top-level app windows cleanly side-by-side (or 2x2 grid for 4),
+ * or apply explicit positions (e.g. [{ app: 'cursor', position: 'right' }, { app: 'chrome', position: 'left' }]).
+ * Restores minimized windows and maps common aliases (e.g. vscode -> Code|Visual Studio Code).
  */
 export async function arrangeWindowsSideBySide(
   appHints: string[] = [],
+  placements?: WindowPlacementSlot[],
 ): Promise<ArrangeWindowsResult> {
+  if (placements && placements.length > 0) {
+    const safePairs = placements
+      .slice(0, 4)
+      .map((p) => `${hintToWindowRegex(p.app)}:::${p.position}`);
+    const posScript = [
+      'Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue',
+      '$wa=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea',
+      '$pairs=$env:DEVUSE_POS_PAIRS -split "\\|\\|\\|"',
+      '$exclude="^(TextInputHost|ApplicationFrameHost|SystemSettings|ShellExperienceHost|SearchHost|StartMenuExperienceHost|explorer|Taskmgr|Agentication|electron|powershell|pwsh|conhost|cmd)$"',
+      '$all=@(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -and $_.ProcessName -notmatch $exclude })',
+      '$titles=@(); [void][DevuseWin.Native]::AllowSetForegroundWindow(-1)',
+      'foreach($pair in $pairs){ $parts=$pair -split ":::"; $re=$parts[0]; $pos=$parts[1]; $w=$all | Where-Object { $_.ProcessName -match $re -or $_.MainWindowTitle -match $re } | Select-Object -First 1; if($w){ $h=$w.MainWindowHandle; [void][DevuseWin.Native]::ShowWindow($h, 9); Start-Sleep -Milliseconds 60; $hw=[int][Math]::Floor($wa.Width/2); $hh=[int][Math]::Floor($wa.Height/2); if($pos -eq "left"){ [void][DevuseWin.Native]::MoveWindow($h,$wa.X,$wa.Y,$hw,$wa.Height,$true) } elseif($pos -eq "right"){ [void][DevuseWin.Native]::MoveWindow($h,$wa.X+$hw,$wa.Y,$hw,$wa.Height,$true) } elseif($pos -eq "top"){ [void][DevuseWin.Native]::MoveWindow($h,$wa.X,$wa.Y,$wa.Width,$hh,$true) } else { [void][DevuseWin.Native]::MoveWindow($h,$wa.X,$wa.Y+$hh,$wa.Width,$hh,$true) }; [void][DevuseWin.Native]::SetForegroundWindow($h); $titles+=[string]$w.MainWindowTitle } }',
+      '@{ok=($titles.Count -gt 0);arrangedCount=$titles.Count;titles=$titles}|ConvertTo-Json -Compress',
+    ].join('; ');
+    try {
+      const out = await runPsEncoded(posScript, { DEVUSE_POS_PAIRS: safePairs.join('|||') }, 7000);
+      if (out) {
+        const parsed = JSON.parse(out) as { ok?: boolean; arrangedCount?: number; titles?: string[] };
+        const count = typeof parsed.arrangedCount === 'number' ? parsed.arrangedCount : 0;
+        const titles = Array.isArray(parsed.titles) ? parsed.titles.map(String) : [];
+        return {
+          ok: parsed.ok === true && count > 0,
+          arrangedCount: count,
+          titles,
+          summary:
+            parsed.ok === true && count > 0
+              ? `تم وضع ${count} نوافذ في مواقعها المطلوبة على الشاشة.`
+              : 'تعذر العثور على النوافذ المطلوبة لترتيبها.',
+        };
+      }
+    } catch {
+      return { ok: false, arrangedCount: 0, titles: [], summary: 'حدث خطأ أثناء ترتيب النوافذ.' };
+    }
+  }
+
   const safeHints = appHints
     .map((h) => h.trim())
     .filter((h) => h.length > 0 && h.length <= 60)

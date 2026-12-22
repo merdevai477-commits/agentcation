@@ -33,6 +33,11 @@ export interface CaptureAdapter {
   listSources(): Promise<CaptureSource[]>;
   captureScreen?(sourceId: string): Promise<string | undefined>;
   capturePrimaryScreenDataUrl?(): Promise<string | undefined>;
+  captureCroppedRegionDataUrl?(
+    xNorm: number,
+    yNorm: number,
+    boxNormSize?: number,
+  ): Promise<{ dataUrl: string; leftNorm: number; topNorm: number; widthNorm: number; heightNorm: number } | undefined>;
 }
 
 export interface ConfirmAdapter {
@@ -53,6 +58,7 @@ export interface GatewayPlanTask {
   id: string;
   tool: string;
   args: Record<string, unknown>;
+  expect?: string;
   dependsOn?: string[];
   successCheck?: string;
   timeoutMs?: number;
@@ -149,11 +155,37 @@ export type ModelRecoverResponse =
     }
   | { ok: false; error: GatewayErrorCode; message?: string };
 
+export interface ModelNextStepRequest {
+  taskType: 'next_step';
+  goal: string;
+  history: string[];
+  imageDataUrl: string;
+  activeWindowTitle?: string;
+  locale?: string;
+  clientVersion: string;
+}
+
+export type ModelNextStepResponse =
+  | {
+      ok: true;
+      decision:
+        | { status: 'done'; summary: string }
+        | {
+            status: 'need_user';
+            errorSource: 'agent' | 'app_or_network' | 'auth_required';
+            question: string;
+            options?: string[];
+          }
+        | { status: 'act'; thought: string; task: GatewayPlanTask };
+    }
+  | { ok: false; error: GatewayErrorCode; message?: string };
+
 export interface ModelAdapter {
   plan(req: ModelPlanRequest): Promise<ModelPlanResponse>;
   describe?(req: ModelDescribeRequest): Promise<ModelDescribeResponse>;
   locate?(req: ModelLocateRequest): Promise<ModelLocateResponse>;
   recover?(req: ModelRecoverRequest): Promise<ModelRecoverResponse>;
+  nextStep?(req: ModelNextStepRequest): Promise<ModelNextStepResponse>;
 }
 
 export interface EngineAdapters {
@@ -174,11 +206,17 @@ export interface EngineAdapters {
   clickAt?: (
     xNorm: number,
     yNorm: number,
-    clickType?: 'single' | 'double' | 'triple' | 'right',
+    clickType?: 'single' | 'double' | 'triple' | 'right' | 'long',
   ) => Promise<{ ok: boolean; reason?: string }>;
   scrollAt?: (
     direction: 'up' | 'down',
     amount?: number,
+  ) => Promise<{ ok: boolean; reason?: string }>;
+  dragAt?: (
+    fromXNorm: number,
+    fromYNorm: number,
+    toXNorm: number,
+    toYNorm: number,
   ) => Promise<{ ok: boolean; reason?: string }>;
 }
 

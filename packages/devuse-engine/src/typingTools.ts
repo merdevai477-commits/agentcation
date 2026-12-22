@@ -54,6 +54,7 @@ const ALLOWED_KEY_MAP: Record<string, string> = {
   f7: 'F7',
   f11: 'F11',
   f12: 'F12',
+  'alt+f12': 'Alt+F12',
   // Standard clipboard / file / undo-redo / find-replace
   'ctrl+a': 'Ctrl+A',
   'ctrl+c': 'Ctrl+C',

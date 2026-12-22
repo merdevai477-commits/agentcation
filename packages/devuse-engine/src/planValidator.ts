@@ -20,6 +20,12 @@ export const CLIENT_ALLOWED_TOOLS = new Set<string>([
   'wait_for_window',
   'in_app_search',
   'maximize_window',
+  'open_ide_terminal',
+  'terminal_run',
+  'restart_emulator',
+  'start_menu_search',
+  'open_project',
+  'drag_on_screen',
 ]);
 
 export function isPathInsideAllowedDirs(
@@ -111,9 +117,10 @@ export function validateGatewayPlan(
         args.clickType !== 'single' &&
         args.clickType !== 'double' &&
         args.clickType !== 'triple' &&
-        args.clickType !== 'right'
+        args.clickType !== 'right' &&
+        args.clickType !== 'long'
       ) {
-        return { ok: false, reason: 'click_on_screen clickType must be single, double, triple, or right' };
+        return { ok: false, reason: 'click_on_screen clickType must be single, double, triple, right, or long' };
       }
     }
     if (t.tool === 'scroll') {
@@ -160,6 +167,31 @@ export function validateGatewayPlan(
         return { ok: false, reason: 'wait requires ms between 300 and 10000' };
       }
     }
+    if (t.tool === 'terminal_run') {
+      if (typeof args.command !== 'string' || !args.command.trim() || args.command.length > 400) {
+        return { ok: false, reason: 'terminal_run requires command (<= 400 chars)' };
+      }
+    }
+    if (t.tool === 'start_menu_search') {
+      if (typeof args.query !== 'string' || !args.query.trim() || args.query.length > 120) {
+        return { ok: false, reason: 'start_menu_search requires query' };
+      }
+    }
+    if (t.tool === 'open_project') {
+      if (typeof args.query !== 'string' || !args.query.trim() || args.query.length > 120) {
+        return { ok: false, reason: 'open_project requires query' };
+      }
+    }
+    if (t.tool === 'drag_on_screen') {
+      if (
+        typeof args.from !== 'string' ||
+        !args.from.trim() ||
+        typeof args.to !== 'string' ||
+        !args.to.trim()
+      ) {
+        return { ok: false, reason: 'drag_on_screen requires from and to targets' };
+      }
+    }
     if (
       (t.tool === 'open_cursor' || t.tool === 'run_project_script') &&
       typeof args.project === 'string' &&
@@ -174,6 +206,7 @@ export function validateGatewayPlan(
       id: t.id,
       tool: t.tool,
       args,
+      expect: typeof t.expect === 'string' ? t.expect.slice(0, 200) : undefined,
       dependsOn: Array.isArray(t.dependsOn)
         ? t.dependsOn.filter((d): d is string => typeof d === 'string')
         : undefined,

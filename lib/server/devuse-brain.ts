@@ -20,6 +20,12 @@ export const DEVUSE_ALLOWED_TOOLS = [
   'wait_for_window',
   'in_app_search',
   'maximize_window',
+  'open_ide_terminal',
+  'terminal_run',
+  'restart_emulator',
+  'start_menu_search',
+  'open_project',
+  'drag_on_screen',
 ] as const
 
 export type DevuseAllowedTool = (typeof DEVUSE_ALLOWED_TOOLS)[number]
@@ -113,23 +119,42 @@ export const BrainRecoverRequestSchema = z
   })
   .strict()
 
+export const BrainNextStepRequestSchema = z
+  .object({
+    taskType: z.literal('next_step'),
+    goal: z.string().trim().min(1).max(DEVUSE_MAX_TEXT_LEN),
+    history: z.array(z.string().trim().min(1).max(200)).max(8),
+    imageDataUrl: z
+      .string()
+      .min(32)
+      .max(DEVUSE_MAX_IMAGE_DATA_URL_LEN)
+      .refine((v) => IMAGE_DATA_URL_RE.test(v), 'Invalid imageDataUrl'),
+    activeWindowTitle: z.string().trim().max(120).optional(),
+    locale: z.string().trim().max(16).optional(),
+    clientVersion: z.string().trim().min(1).max(32),
+  })
+  .strict()
+
 export const BrainAnyRequestSchema = z.union([
   BrainRequestSchema,
   BrainDescribeRequestSchema,
   BrainLocateRequestSchema,
   BrainRecoverRequestSchema,
+  BrainNextStepRequestSchema,
 ])
 
 export type BrainRequest = z.infer<typeof BrainRequestSchema>
 export type BrainDescribeRequest = z.infer<typeof BrainDescribeRequestSchema>
 export type BrainLocateRequest = z.infer<typeof BrainLocateRequestSchema>
 export type BrainRecoverRequest = z.infer<typeof BrainRecoverRequestSchema>
+export type BrainNextStepRequest = z.infer<typeof BrainNextStepRequestSchema>
 
 const PlanTaskSchema = z
   .object({
     id: z.string().min(1).max(64),
     tool: z.enum(DEVUSE_ALLOWED_TOOLS),
     args: z.record(z.string(), z.unknown()),
+    expect: z.string().max(200).optional(),
     dependsOn: z.array(z.string().min(1).max(64)).max(8).optional(),
     successCheck: z.string().max(200).optional(),
     timeoutMs: z.number().int().min(500).max(60_000).optional(),
@@ -169,11 +194,12 @@ const PlanTaskSchema = z
         task.args.clickType !== 'single' &&
         task.args.clickType !== 'double' &&
         task.args.clickType !== 'triple' &&
-        task.args.clickType !== 'right'
+        task.args.clickType !== 'right' &&
+        task.args.clickType !== 'long'
       ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: 'click_on_screen clickType must be single, double, triple, or right',
+          message: 'click_on_screen clickType must be single, double, triple, right, or long',
           path: ['args', 'clickType'],
         })
       }
@@ -261,6 +287,59 @@ const PlanTaskSchema = z
         })
       }
     }
+    if (task.tool === 'terminal_run') {
+      if (
+        typeof task.args.command !== 'string' ||
+        task.args.command.trim().length === 0 ||
+        task.args.command.length > 400
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'terminal_run requires a non-empty command (<= 400 chars)',
+          path: ['args', 'command'],
+        })
+      }
+    }
+    if (task.tool === 'start_menu_search') {
+      if (
+        typeof task.args.query !== 'string' ||
+        task.args.query.trim().length === 0 ||
+        task.args.query.length > 120
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'start_menu_search requires a non-empty query',
+          path: ['args', 'query'],
+        })
+      }
+    }
+    if (task.tool === 'open_project') {
+      if (
+        typeof task.args.query !== 'string' ||
+        task.args.query.trim().length === 0 ||
+        task.args.query.length > 120
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'open_project requires a non-empty query',
+          path: ['args', 'query'],
+        })
+      }
+    }
+    if (task.tool === 'drag_on_screen') {
+      if (
+        typeof task.args.from !== 'string' ||
+        task.args.from.trim().length === 0 ||
+        typeof task.args.to !== 'string' ||
+        task.args.to.trim().length === 0
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'drag_on_screen requires non-empty from and to targets',
+          path: ['args'],
+        })
+      }
+    }
   })
 
 const ClarificationSchema = z
@@ -307,6 +386,30 @@ export const BrainRecoverResponseSchema = z.union([
     .strict(),
 ])
 
+export const BrainNextStepResponseSchema = z.union([
+  z
+    .object({
+      status: z.literal('done'),
+      summary: z.string().min(1).max(280),
+    })
+    .strict(),
+  z
+    .object({
+      status: z.literal('need_user'),
+      errorSource: z.enum(['agent', 'app_or_network', 'auth_required']),
+      question: z.string().min(1).max(260),
+      options: z.array(z.string().min(1).max(120)).max(5).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      status: z.literal('act'),
+      thought: z.string().min(1).max(200),
+      task: PlanTaskSchema,
+    })
+    .strict(),
+])
+
 export type BrainPlanResponse = z.infer<typeof BrainPlanResponseSchema>
 
 export type BrainErrorCode =
@@ -320,7 +423,7 @@ export type BrainErrorCode =
 
 export interface BrainMetadataLog {
   userId: string
-  taskType: 'plan' | 'describe' | 'locate' | 'recover'
+  taskType: 'plan' | 'describe' | 'locate' | 'recover' | 'next_step'
   model: string
   promptTokens: number
   completionTokens: number
@@ -374,7 +477,15 @@ Allowed tools:
 - type_text: args { "text": string }
 - press_keys: args { "keys": string[] } (supports Editor/Cursor/VS Code, Word, Excel, and Windows shortcuts: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+Z undo, Ctrl+Y redo, Ctrl+C/V/X/A, Ctrl+F find, Ctrl+H replace, Ctrl+P quick open, Ctrl+Shift+P command palette, Ctrl+Shift+F search in files, Ctrl+B bold/toggle sidebar, Ctrl+I italic, Ctrl+U underline, Ctrl+J toggle terminal, Ctrl+\` terminal, Ctrl+/ toggle comment, Ctrl+D select next occurrence, Ctrl+Shift+L select all occurrences, Alt+Shift+F format document, F2 rename/edit cell, F5 run/refresh, F12 go to definition/save as, Alt+= Excel AutoSum, Ctrl+Space select column, Shift+Space select row, Win+Left/Right/Up/Down snap window)
 - describe_screen: args { "target": "screen" | "active_window" }
-- click_on_screen: args { "target": string, "clickType"?: "single" | "double" | "triple" | "right" } (read the screen visually — automatically waits patiently for web/app loading and scrolls if needed — defaults to double-click when opening projects/items, use "triple" when user asks for ثلاث نقرات / triple click)
+- click_on_screen: args { "target": string, "clickType"?: "single" | "double" | "triple" | "right" | "long" } (default "single"; use "double" when asked or opening a file/folder/desktop icon, "right" for context menu, "long" for press-and-hold)
+- drag_on_screen: args { "from": string, "to": string } (real visual mouse drag from one UI element to another)
+- open_ide_terminal: args { "ide"?: "vscode" | "cursor" | "antigravity" | "visual_studio" | "android_studio", "projectHint"?: string } (deterministically focus the IDE and open a NEW integrated terminal — never a blind toggle)
+- terminal_run: args { "command": string, "source"?: "user_literal" | "brain_generated" } (run a command inside the focused IDE terminal; mark source="user_literal" only if the user literally dictated the exact command)
+- restart_emulator: args { "avd"?: string, "coldBoot"?: boolean } (kill running Android emulator via adb, wait until gone, relaunch with optional cold boot)
+- start_menu_search: args { "query": string, "altQuery"?: string, "open"?: boolean } (verified Windows Start menu search; use when explicitly asked or as fallback)
+- open_project: args { "query": string, "editor"?: "cursor" | "vscode" | "antigravity" | "android_studio" | "visual_studio" } (fuzzy-match and open a project under user-approved roots)
+- arrange_windows: args { "apps"?: string[], "placements"?: [{ "app": string, "position": "left" | "right" | "top" | "bottom" }] } (tile 2..4 windows or place apps at explicit left/right/top/bottom positions)
+Always include a concise "expect" string on each task declaring its expected observable result before execution.
 - scroll: args { "direction": "up" | "down", "amount"?: number } (scroll the active window vertically, default amount 5)
 - wait_for_window: args { "app": string, "timeoutMs"?: number } (actively wait until an app window like "Code", "Cursor", "Chrome", "Figma" is visible & focused — prefer this over fixed wait after open_app!)
 - in_app_search: args { "query": string, "shortcut"?: "ctrl+p" | "ctrl+k" | "ctrl+f" } (open the app's built-in quick search/command bar, type the query, and press Enter — ideal for finding files in VS Code/Cursor with ctrl+p or projects in Figma with ctrl+k)
@@ -543,6 +654,65 @@ function buildUserPrompt(req: BrainRequest): string {
   return parts.join('\n')
 }
 
+export type BrainModelTier = 'fast' | 'standard' | 'smart'
+
+export function selectBrainModels(params: {
+  taskType: 'plan' | 'describe' | 'locate' | 'recover' | 'next_step'
+  text?: string
+  env: Record<string, string | undefined>
+}): { tier: BrainModelTier; models: string[] } {
+  const fastModel =
+    params.env.DEVUSE_BRAIN_FAST_MODEL ||
+    params.env.DEVUSE_BRAIN_MODEL ||
+    'google/gemini-2.5-flash-lite'
+  const standardModel =
+    params.env.DEVUSE_BRAIN_MODEL ||
+    params.env.OPENROUTER_MODEL ||
+    'google/gemini-2.5-flash'
+  const visionModel =
+    params.env.DEVUSE_VISION_MODEL || 'google/gemini-2.5-flash'
+  const smartModel =
+    params.env.DEVUSE_BRAIN_SMART_MODEL ||
+    params.env.DEVUSE_BRAIN_FALLBACK_MODEL ||
+    'openai/gpt-4.1-mini'
+
+  const dedupe = (list: string[]): string[] => {
+    const out: string[] = []
+    for (const m of list) {
+      if (m && !out.includes(m)) out.push(m)
+    }
+    return out
+  }
+
+  // Self-healing recovery and live Observe-Think-Act steps start with high-accuracy vision
+  if (params.taskType === 'recover' || params.taskType === 'next_step') {
+    return { tier: 'smart', models: dedupe([smartModel, visionModel]) }
+  }
+
+  // Vision describe & locate start on Gemini 2.5 Flash (strong spatial grounding, low cost)
+  // and escalate automatically to smartModel on failure
+  if (params.taskType === 'describe' || params.taskType === 'locate') {
+    return { tier: 'standard', models: dedupe([visionModel, smartModel]) }
+  }
+
+  // Deterministic complexity scoring for text planning (0ms, zero extra LLM call)
+  const raw = (params.text || '').trim()
+  const words = raw.split(/\s+/).filter(Boolean).length
+  const chainMarkers = (raw.match(/(?:بعدها|بعد\s+كدا|بعد\s+كده|ثم\s+|\sو(?=\S)|and\s+then|after\s+that)/gi) ?? []).length
+  const hasComplexWorkflow =
+    /(?:ترمينال|تيرمينال|terminal|ايموليتور|إيميوليتور|emulator|اسحب|drag|مشروع|project|يمين\s+و.*شمال|شمال\s+و.*يمين|فيجما|figma|android\s*studio|visual\s*studio)/i.test(
+      raw,
+    )
+
+  if (words >= 14 || chainMarkers >= 2 || (hasComplexWorkflow && chainMarkers >= 1)) {
+    return { tier: 'smart', models: dedupe([smartModel, standardModel]) }
+  }
+  if (words >= 6 || chainMarkers >= 1 || hasComplexWorkflow) {
+    return { tier: 'standard', models: dedupe([standardModel, smartModel]) }
+  }
+  return { tier: 'fast', models: dedupe([fastModel, standardModel, smartModel]) }
+}
+
 export async function handleBrainPlan(
   params: { userId: string | null; rawBody: unknown },
   deps: BrainDeps = defaultBrainDeps,
@@ -620,13 +790,12 @@ export async function handleBrainPlan(
   }
 
   const provider = deps.env.DEVUSE_BRAIN_PROVIDER || 'openrouter'
-  const visionPrimary = deps.env.DEVUSE_VISION_MODEL || 'openai/gpt-4o-mini'
-  const visionFallback = 'google/gemini-2.5-flash'
-  const primaryModel =
-    taskType === 'describe' || taskType === 'locate' || taskType === 'recover'
-      ? visionPrimary
-      : deps.env.DEVUSE_BRAIN_MODEL || deps.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini'
-  const fallbackModel = deps.env.DEVUSE_BRAIN_FALLBACK_MODEL
+  const selected = selectBrainModels({
+    taskType,
+    text: parsedReq.data.taskType === 'plan' ? parsedReq.data.text : undefined,
+    env: deps.env,
+  })
+  const primaryModel = selected.models[0] || 'google/gemini-2.5-flash'
   const apiKey = deps.env.DEVUSE_BRAIN_API_KEY || deps.env.OPENROUTER_API_KEY || ''
   const maxOutputTokens = Math.max(
     128,
@@ -647,7 +816,7 @@ export async function handleBrainPlan(
   if (parsedReq.data.taskType === 'describe') {
     const descReq = parsedReq.data
     const langHint = descReq.locale === 'en' ? 'English' : 'Egyptian Arabic (العربية)'
-    const visionModels = [visionPrimary, visionFallback]
+    const visionModels = selected.models
     for (const vModel of visionModels) {
       try {
         const out = await deps.callProvider({
@@ -687,7 +856,7 @@ Be concise, helpful, and direct.`,
     deps.logMetadata({
       userId: params.userId,
       taskType: 'describe',
-      model: visionPrimary,
+      model: primaryModel,
       promptTokens: 0,
       completionTokens: 0,
       latencyMs: deps.now() - startedAt,
@@ -699,7 +868,7 @@ Be concise, helpful, and direct.`,
 
   if (parsedReq.data.taskType === 'locate') {
     const locReq = parsedReq.data
-    const visionModels = [visionPrimary, visionFallback]
+    const visionModels = selected.models
     for (const vModel of visionModels) {
       try {
         const out = await deps.callProvider({
@@ -747,7 +916,7 @@ Be concise, helpful, and direct.`,
     deps.logMetadata({
       userId: params.userId,
       taskType: 'locate',
-      model: visionPrimary,
+      model: primaryModel,
       promptTokens: 0,
       completionTokens: 0,
       latencyMs: deps.now() - startedAt,
@@ -760,7 +929,7 @@ Be concise, helpful, and direct.`,
   if (parsedReq.data.taskType === 'recover') {
     const recReq = parsedReq.data
     const langHint = recReq.locale === 'en' ? 'English' : 'Egyptian Arabic (العربية)'
-    const visionModels = [visionPrimary, visionFallback]
+    const visionModels = selected.models
     for (const vModel of visionModels) {
       try {
         const out = await deps.callProvider({
@@ -801,7 +970,64 @@ Be concise, helpful, and direct.`,
     deps.logMetadata({
       userId: params.userId,
       taskType: 'recover',
-      model: visionPrimary,
+      model: primaryModel,
+      promptTokens: 0,
+      completionTokens: 0,
+      latencyMs: deps.now() - startedAt,
+      status: 502,
+      errorCode: 'invalid_plan',
+    })
+    return { status: 502, body: { ok: false, error: 'invalid_plan' } }
+  }
+
+  if (parsedReq.data.taskType === 'next_step') {
+    const stepReq = parsedReq.data
+    const langHint = stepReq.locale === 'en' ? 'English' : 'Egyptian Arabic (العربية)'
+    const visionModels = selected.models
+    for (const vModel of visionModels) {
+      try {
+        const out = await deps.callProvider({
+          provider,
+          model: vModel,
+          apiKey,
+          systemPrompt: `You are Devuse Observe-Think-Act Agent. Inspect the live desktop screenshot, the user's goal, and the history of completed steps, then decide ONLY the SINGLE NEXT STEP as valid JSON in one of three shapes:
+1) If the user's goal is ALREADY visibly achieved on screen:
+   { "status": "done", "summary": "<short confirmation in ${langHint}>" }
+2) If login/CAPTCHA/error or ambiguity requires user input:
+   { "status": "need_user", "errorSource": "agent" | "app_or_network" | "auth_required", "question": "<short question in ${langHint}>", "options": ["..."] }
+3) Otherwise, output ONE next action to move closer to the goal:
+   { "status": "act", "thought": "<short observation in ${langHint}>", "task": { "id": "s1", "tool": "<allowed_tool>", "args": { ... }, "expect": "<expected visible change>" } }
+Never repeat an already completed non-idempotent action (typing/terminal_run).`,
+          userPrompt: `Goal: ${stepReq.goal}\nActive window: ${stepReq.activeWindowTitle || 'unknown'}\nHistory:\n${stepReq.history.length > 0 ? stepReq.history.map((h, i) => `${i + 1}. ${h}`).join('\n') : '(none yet)'}`,
+          imageDataUrl: stepReq.imageDataUrl,
+          jsonMode: true,
+          maxOutputTokens: 450,
+          timeoutMs: 22_000,
+          noRetention: true,
+        })
+        dailySpendUsd += estimateCostUsd(out.promptTokens, out.completionTokens)
+        const parsedJson = JSON.parse(out.rawText) as unknown
+        const validated = BrainNextStepResponseSchema.safeParse(parsedJson)
+        if (validated.success) {
+          deps.logMetadata({
+            userId: params.userId,
+            taskType: 'next_step',
+            model: vModel,
+            promptTokens: out.promptTokens,
+            completionTokens: out.completionTokens,
+            latencyMs: deps.now() - startedAt,
+            status: 200,
+          })
+          return { status: 200, body: { ok: true, decision: validated.data } }
+        }
+      } catch {
+        continue
+      }
+    }
+    deps.logMetadata({
+      userId: params.userId,
+      taskType: 'next_step',
+      model: primaryModel,
       promptTokens: 0,
       completionTokens: 0,
       latencyMs: deps.now() - startedAt,
@@ -814,7 +1040,7 @@ Be concise, helpful, and direct.`,
   const userPrompt = buildUserPrompt(parsedReq.data)
   let totalPromptTokens = 0
   let totalCompletionTokens = 0
-  const modelsToTry = [primaryModel, ...(fallbackModel ? [fallbackModel] : [])]
+  const modelsToTry = selected.models
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const model = modelsToTry[Math.min(attempt, modelsToTry.length - 1)]!

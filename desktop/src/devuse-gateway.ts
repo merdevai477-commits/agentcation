@@ -5,6 +5,8 @@ import type {
   ModelDescribeResponse,
   ModelLocateRequest,
   ModelLocateResponse,
+  ModelNextStepRequest,
+  ModelNextStepResponse,
   ModelPlanRequest,
   ModelPlanResponse,
   ModelRecoverRequest,
@@ -16,6 +18,7 @@ const GatewayTaskSchema = z.object({
   id: z.string().min(1).max(64),
   tool: z.string().min(1).max(64),
   args: z.record(z.string(), z.unknown()),
+  expect: z.string().max(200).optional(),
   dependsOn: z.array(z.string()).optional(),
   successCheck: z.string().optional(),
   timeoutMs: z.number().int().optional(),
@@ -75,6 +78,24 @@ const GatewayRecoverSuccessSchema = z.object({
       action: z.literal('abort'),
       errorSource: z.enum(['agent', 'app_or_network', 'auth_required']),
       explanation: z.string().min(1),
+    }),
+  ]),
+})
+
+const GatewayNextStepSuccessSchema = z.object({
+  ok: z.literal(true),
+  decision: z.union([
+    z.object({ status: z.literal('done'), summary: z.string().min(1) }),
+    z.object({
+      status: z.literal('need_user'),
+      errorSource: z.enum(['agent', 'app_or_network', 'auth_required']),
+      question: z.string().min(1),
+      options: z.array(z.string()).optional(),
+    }),
+    z.object({
+      status: z.literal('act'),
+      thought: z.string().min(1),
+      task: GatewayTaskSchema,
     }),
   ]),
 })
@@ -249,6 +270,40 @@ export class GatewayBrainAdapter implements ModelAdapter {
       const data = await res.json().catch(() => null)
       if (res.ok) {
         const parsedOk = GatewayRecoverSuccessSchema.safeParse(data)
+        if (parsedOk.success) return parsedOk.data
+        return { ok: false, error: 'invalid_plan' }
+      }
+      if (res.status === 401) return { ok: false, error: 'unauthenticated' }
+      const parsedErr = GatewayErrorSchema.safeParse(data)
+      if (parsedErr.success) return parsedErr.data
+      const fallbackCode: GatewayErrorCode =
+        res.status === 429 ? 'rate_limited' : res.status === 503 ? 'disabled' : 'provider_error'
+      return { ok: false, error: fallbackCode }
+    } catch {
+      return { ok: false, error: 'unreachable' }
+    }
+  }
+
+  async nextStep(req: ModelNextStepRequest): Promise<ModelNextStepResponse> {
+    const payload = {
+      taskType: 'next_step' as const,
+      goal: req.goal.slice(0, 1200),
+      history: req.history.slice(-8).map((h) => h.slice(0, 200)),
+      imageDataUrl: req.imageDataUrl,
+      ...(req.activeWindowTitle ? { activeWindowTitle: req.activeWindowTitle.slice(0, 120) } : {}),
+      ...(req.locale ? { locale: req.locale } : {}),
+      clientVersion: req.clientVersion,
+    }
+    try {
+      const res = await this.fetchFn(this.endpointUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(25_000),
+      })
+      const data = await res.json().catch(() => null)
+      if (res.ok) {
+        const parsedOk = GatewayNextStepSuccessSchema.safeParse(data)
         if (parsedOk.success) return parsedOk.data
         return { ok: false, error: 'invalid_plan' }
       }

@@ -3,21 +3,34 @@ import { AppIndexService } from './appIndex';
 import { openWebUrl, realDeps } from './appLauncher';
 import { setAppLogger } from './appLogger';
 import { askInApp, realAskInAppDeps } from './askInApp';
+import { parseColloquialClick } from './clickLexicon';
 import { parseCommand } from './commandParser';
 import { runCommandPipeline, type PipelineRunOptions } from './commandPipeline';
+import { restartAndroidEmulator, startAndroidEmulatorVerified } from './emulatorTools';
+import {
+  classifyTerminalCommandSafety,
+  openIdeTerminal,
+  runInIdeTerminal,
+} from './ideTerminal';
 import { findProject, openCursor } from './localTools';
 import { LearnedGuidesService } from './learnedGuides';
 import { LocationMemoryService } from './locationMemory';
 import { validateGatewayPlan } from './planValidator';
+import { ProceduralMemoryService } from './proceduralMemory';
+import { openProjectInEditor } from './projectIndex';
 import { stopPsWorker } from './psWorker';
+import { startMenuSearch } from './startMenuSearch';
+import { isActionIdempotent } from './stepVerifier';
 import { executeTaskPlan, type StepEvent } from './taskExecutor';
 import type { Task } from './taskPlanner';
 import { pressKeys, typeText } from './typingTools';
+import { locateElementViaUia } from './uiaLocator';
 import {
   arrangeWindowsSideBySide,
   getForegroundWindowInfo,
   maximizeWindow,
   waitForWindowReady,
+  type WindowPlacementSlot,
 } from './winInput';
 import {
   beginUserSession,
@@ -64,6 +77,7 @@ export interface SubmitCommandInput {
   id: string;
   sessionId: string;
   text: string;
+  isRemote?: boolean;
 }
 
 export interface DevuseEngine {
@@ -241,13 +255,10 @@ export function createDevuseEngine(
               input.text,
             );
 
-          const isVisualClickRequest =
-            !isDescribeRequest &&
-            /^(اضغط|دوس|كليك|انقر|click|press)\s+(على|علي|on|the)?\s*.+/i.test(
-              input.text.trim(),
-            );
+          const parsedClick = !isDescribeRequest ? parseColloquialClick(input.text) : null;
+          const isVisualClickRequest = Boolean(parsedClick);
 
-          if (isVisualClickRequest && adapters.model?.locate && adapters.capture?.capturePrimaryScreenDataUrl && adapters.clickAt) {
+          if (isVisualClickRequest && parsedClick && adapters.model?.locate && adapters.capture?.capturePrimaryScreenDataUrl && adapters.clickAt) {
             const hasConsent = settings?.visionConsentGranted === true;
             if (!hasConsent) {
               const granted = adapters.requestVisionConsent
@@ -318,12 +329,10 @@ export function createDevuseEngine(
               });
               return;
             }
-            const directClickType: 'single' | 'double' | 'triple' | 'right' =
+            const directClickType: 'single' | 'double' | 'triple' | 'right' | 'long' =
               /ثلاث\s+نقرات|تلات\s+نقرات|تريبل|triple/i.test(input.text)
                 ? 'triple'
-                : /كليك\s+يمين|زر\s+يمين|right\s*click/i.test(input.text)
-                  ? 'right'
-                  : 'double';
+                : parsedClick.kind;
             const beforeTitle = (await getForegroundWindowInfo().catch(() => null))?.title ?? '';
             const clickRes = await adapters.clickAt(
               locRes.target.xNorm,
@@ -595,6 +604,9 @@ export function createDevuseEngine(
           const learnedGuides = new LearnedGuidesService(
             userDir ? `${userDir}/learned-guides.json` : undefined,
           );
+          const proceduralMemory = new ProceduralMemoryService(
+            userDir ? `${userDir}/procedural-recipes.json` : undefined,
+          );
 
           const opts: PipelineRunOptions = {
             index,
@@ -624,7 +636,7 @@ export function createDevuseEngine(
 
           const prefersBrainDirectly =
             Boolean(adapters.model) &&
-            /(في\s+التطبيق\s+ده|في\s+البرنامج\s+ده|في\s+النافذ[ةه]\s+دي|في\s+نفس\s+التطبيق|هنا|ثلاث\s+نقرات|تلات\s+نقرات|تريبل\s+كليك|triple\s*click|بعدها|بعد\s+كدا|بعد\s+كده|ثم\s+)/i.test(
+            /(في\s+التطبيق\s+ده|في\s+البرنامج\s+ده|في\s+النافذ[ةه]\s+دي|في\s+نفس\s+التطبيق|هنا|ثلاث\s+نقرات|تلات\s+نقرات|تريبل\s+كليك|triple\s*click|بعدها|بعد\s+كدا|بعد\s+كده|ثم\s+|(?:اضغط|دوس|انقر|كليك)\s+(?:على|علي)|قائم[ةه]\s+ابد[أا]|start\s*menu|عيد\s+تشغيل|اعمل\s+ريستارت|restart.*emulator|اسحب|drag|يمين\s+و.*شمال|شمال\s+و.*يمين)/i.test(
               input.text,
             );
 
@@ -718,31 +730,50 @@ export function createDevuseEngine(
               const activeWindowTitle = fgBeforePlan?.title?.trim()
                 ? fgBeforePlan.title.trim().slice(0, 120)
                 : undefined;
-              const learnedMatch = learnedGuides.findMatch(input.text);
-              const contextCommands = [
-                ...priorCommands,
-                ...(learnedMatch
-                  ? [`تعلمت سابقاً من المستخدم: ${learnedMatch.guidance}`.slice(0, 160)]
-                  : []),
-              ].slice(-4);
-              const gatewayRes = await adapters.model.plan({
-                taskType: 'plan',
-                text: input.text,
-                locale: settings?.language ?? 'ar',
-                recentCommands: contextCommands.length > 0 ? contextCommands : undefined,
-                activeWindowTitle,
-                clientVersion: adapters.clientVersion ?? '0.1.14',
-              });
-              if (!gatewayRes.ok) {
-                queue.push({
-                  type: 'result',
-                  id: input.id,
-                  ok: false,
-                  summary: formatGatewayError(gatewayRes.error),
-                });
-                return;
+
+              // Procedural Memory fast replay (0 Brain planning calls for proven winning recipes)
+              let usedProceduralRecipe = false;
+              let planPayload: unknown = null;
+              const cachedRecipe = proceduralMemory.findRecipe(input.text);
+              if (cachedRecipe) {
+                const checkCached = validateGatewayPlan(
+                  { tasks: cachedRecipe.tasks },
+                  allowedProjectDirs,
+                );
+                if (checkCached.ok && checkCached.tasks.length > 0) {
+                  usedProceduralRecipe = true;
+                  planPayload = { tasks: checkCached.tasks };
+                }
               }
-              const validated = validateGatewayPlan(gatewayRes.plan, allowedProjectDirs);
+
+              if (!planPayload) {
+                const learnedMatch = learnedGuides.findMatch(input.text);
+                const contextCommands = [
+                  ...priorCommands,
+                  ...(learnedMatch
+                    ? [`تعلمت سابقاً من المستخدم: ${learnedMatch.guidance}`.slice(0, 160)]
+                    : []),
+                ].slice(-4);
+                const gatewayRes = await adapters.model.plan({
+                  taskType: 'plan',
+                  text: input.text,
+                  locale: settings?.language ?? 'ar',
+                  recentCommands: contextCommands.length > 0 ? contextCommands : undefined,
+                  activeWindowTitle,
+                  clientVersion: adapters.clientVersion ?? '0.2.0',
+                });
+                if (!gatewayRes.ok) {
+                  queue.push({
+                    type: 'result',
+                    id: input.id,
+                    ok: false,
+                    summary: formatGatewayError(gatewayRes.error),
+                  });
+                  return;
+                }
+                planPayload = gatewayRes.plan;
+              }
+              const validated = validateGatewayPlan(planPayload, allowedProjectDirs);
               if (!validated.ok) {
                 queue.push({
                   type: 'result',
@@ -910,13 +941,14 @@ export function createDevuseEngine(
                   }
                   if (toolName === 'click_on_screen') {
                     const targetText = String(task.args.target ?? task.label);
-                    // Default to double-click as requested so opening projects/files/items works reliably
+                    // v0.2: default to SINGLE click; double only when requested or opening file/folder/icon
                     const clickType =
-                      task.args.clickType === 'single' ||
+                      task.args.clickType === 'double' ||
                       task.args.clickType === 'right' ||
-                      task.args.clickType === 'triple'
+                      task.args.clickType === 'triple' ||
+                      task.args.clickType === 'long'
                         ? task.args.clickType
-                        : 'double';
+                        : 'single';
                     if (!adapters.model?.locate || !adapters.capture?.capturePrimaryScreenDataUrl || !adapters.clickAt) {
                       return {
                         ok: false,
@@ -945,6 +977,33 @@ export function createDevuseEngine(
                     // (e.g., Figma cards like 90plus, Cursor/VS Code items) are large and uncropped.
                     if (!hasTiling) {
                       await maximizeWindow().catch(() => undefined);
+                    }
+
+                    // Hybrid Perception #1: try native Windows UI Automation tree FIRST (0 vision tokens, exact pixels)
+                    const uiaHit = await locateElementViaUia(targetText).catch(() => ({ found: false as const }));
+                    if (
+                      uiaHit.found &&
+                      typeof uiaHit.xNorm === 'number' &&
+                      typeof uiaHit.yNorm === 'number'
+                    ) {
+                      const beforeTitleUia = (await getForegroundWindowInfo().catch(() => null))?.title ?? '';
+                      const uiaClick = await adapters.clickAt(uiaHit.xNorm, uiaHit.yNorm, clickType);
+                      if (uiaClick.ok) {
+                        await new Promise((r) => setTimeout(r, 900));
+                        const afterTitleUia = (await getForegroundWindowInfo().catch(() => null))?.title ?? '';
+                        return {
+                          ok: true,
+                          strategyUsed: `uia_click:${clickType}`,
+                          route: 'index',
+                          detail: `تم الضغط بدقة UIA على "${uiaHit.label ?? targetText}" ✅.`,
+                          outcome: {
+                            launched: true,
+                            foreground: true,
+                            ready: Boolean(afterTitleUia !== beforeTitleUia || uiaHit.found),
+                            strategy: 'uia_click',
+                          },
+                        };
+                      }
                     }
                     // Loading-aware retry loop with auto-scroll discovery:
                     // - Heavy web apps like Figma can take 12-25s to finish rendering; allow up to 10 checks.
@@ -1033,10 +1092,44 @@ export function createDevuseEngine(
                         if (nonLoadingMisses >= 4) break;
                         continue;
                       }
+                      // Zoomed Crop Verification: refine coordinates with a 2x zoomed crop around the candidate
+                      let targetX = loc.target.xNorm;
+                      let targetY = loc.target.yNorm;
+                      if (adapters.capture.captureCroppedRegionDataUrl && !controller.signal.aborted) {
+                        try {
+                          const crop = await adapters.capture.captureCroppedRegionDataUrl(
+                            targetX,
+                            targetY,
+                            0.28,
+                          );
+                          if (crop) {
+                            const refined = await adapters.model.locate({
+                              taskType: 'locate',
+                              text: targetText,
+                              imageDataUrl: crop.dataUrl,
+                              locale: settings?.language ?? 'ar',
+                              clientVersion: adapters.clientVersion ?? '0.2.0',
+                            });
+                            if (refined.ok && refined.target.found) {
+                              targetX = Math.max(
+                                0,
+                                Math.min(1, crop.leftNorm + refined.target.xNorm * crop.widthNorm),
+                              );
+                              targetY = Math.max(
+                                0,
+                                Math.min(1, crop.topNorm + refined.target.yNorm * crop.heightNorm),
+                              );
+                            }
+                          }
+                        } catch {
+                          // fallback to primary locate coordinates
+                        }
+                      }
+
                       const beforeTitle = (await getForegroundWindowInfo().catch(() => null))?.title ?? '';
                       const clickRes = await adapters.clickAt(
-                        loc.target.xNorm,
-                        loc.target.yNorm,
+                        targetX,
+                        targetY,
                         clickType,
                       );
                       if (!clickRes.ok) {
@@ -1266,12 +1359,354 @@ export function createDevuseEngine(
                       },
                     };
                   }
+                  if (toolName === 'open_ide_terminal') {
+                    const termRes = await openIdeTerminal({
+                      ide: typeof task.args.ide === 'string' ? task.args.ide : undefined,
+                      projectHint:
+                        typeof task.args.projectHint === 'string'
+                          ? task.args.projectHint
+                          : undefined,
+                    });
+                    if (termRes.ambiguous && termRes.candidates && termRes.candidates.length > 0) {
+                      queue.push({
+                        type: 'question',
+                        id: input.id,
+                        text: termRes.summary,
+                        options: termRes.candidates,
+                      });
+                      const picked = await new Promise<string>((resolve) => {
+                        run.pendingAnswer = resolve;
+                        controller.signal.addEventListener('abort', () => resolve(''), { once: true });
+                      });
+                      run.pendingAnswer = undefined;
+                      if (picked.trim() && !controller.signal.aborted) {
+                        const retryTerm = await openIdeTerminal({
+                          ide: typeof task.args.ide === 'string' ? task.args.ide : undefined,
+                          projectHint: picked.trim(),
+                        });
+                        return {
+                          ok: retryTerm.ok,
+                          strategyUsed: `open_ide_terminal:${retryTerm.shortcutUsed ?? 'ide'}`,
+                          route: 'index',
+                          detail: retryTerm.summary,
+                          reason: retryTerm.reason,
+                          outcome: {
+                            launched: retryTerm.ok,
+                            foreground: retryTerm.ok,
+                            ready: retryTerm.terminalFocused,
+                            strategy: 'open_ide_terminal',
+                          },
+                        };
+                      }
+                    }
+                    return {
+                      ok: termRes.ok,
+                      strategyUsed: `open_ide_terminal:${termRes.shortcutUsed ?? 'ide'}`,
+                      route: 'index',
+                      detail: termRes.summary,
+                      reason: termRes.reason,
+                      outcome: {
+                        launched: termRes.ok,
+                        foreground: termRes.ok,
+                        ready: termRes.terminalFocused,
+                        strategy: 'open_ide_terminal',
+                      },
+                    };
+                  }
+                  if (toolName === 'terminal_run') {
+                    const cmd = String(task.args.command ?? '').trim();
+                    const source =
+                      task.args.source === 'user_literal' && input.text.includes(cmd)
+                        ? 'user_literal'
+                        : 'brain_generated';
+                    const safety = classifyTerminalCommandSafety(cmd, {
+                      source,
+                      isRemote: input.isRemote === true,
+                    });
+                    if (!safety.allowed) {
+                      return {
+                        ok: false,
+                        strategyUsed: 'terminal_run',
+                        route: 'terminal',
+                        reason: 'blocked',
+                        detail: safety.reason,
+                      };
+                    }
+                    if (safety.requiresConfirmation) {
+                      const approved = adapters.confirm
+                        ? await adapters.confirm.confirmHighRisk(safety.reason, safety.risk)
+                        : false;
+                      if (!approved) {
+                        return {
+                          ok: false,
+                          strategyUsed: 'terminal_run',
+                          route: 'terminal',
+                          reason: 'confirmation_declined',
+                          detail: 'تم إلغاء تنفيذ أمر التيرمينال بناءً على قرارك.',
+                        };
+                      }
+                    }
+                    const runRes = await runInIdeTerminal(cmd);
+                    return {
+                      ok: runRes.ok,
+                      strategyUsed: 'terminal_run',
+                      route: 'terminal',
+                      detail: runRes.summary,
+                      reason: runRes.reason,
+                      outcome: {
+                        launched: runRes.ok,
+                        foreground: runRes.ok,
+                        ready: runRes.verdict === 'VERIFIED',
+                        strategy: 'terminal_run',
+                      },
+                    };
+                  }
+                  if (toolName === 'launch_emulator') {
+                    const emu = await startAndroidEmulatorVerified({
+                      avdQuery: typeof task.args.avd === 'string' ? task.args.avd : undefined,
+                      coldBoot: task.args.coldBoot === true,
+                      signal: controller.signal,
+                      onProgress: (elapsedMs) => {
+                        queue.push({
+                          type: 'step_progress',
+                          id: input.id,
+                          taskId: task.id,
+                          label: `جاري تشغيل الإيميوليتور (${Math.round(elapsedMs / 1000)}ث)…`,
+                          stepIndex: 0,
+                          totalSteps: gwTasks.length,
+                          elapsedMs,
+                          strategy: 'adb_boot_wait',
+                        });
+                      },
+                    });
+                    if (emu.ambiguous && emu.candidates && emu.candidates.length > 0) {
+                      queue.push({
+                        type: 'question',
+                        id: input.id,
+                        text: emu.summary,
+                        options: emu.candidates,
+                      });
+                      const picked = await new Promise<string>((resolve) => {
+                        run.pendingAnswer = resolve;
+                        controller.signal.addEventListener('abort', () => resolve(''), { once: true });
+                      });
+                      run.pendingAnswer = undefined;
+                      if (picked.trim() && !controller.signal.aborted) {
+                        const retryEmu = await startAndroidEmulatorVerified({
+                          avdQuery: picked.trim(),
+                          coldBoot: task.args.coldBoot === true,
+                          signal: controller.signal,
+                        });
+                        return {
+                          ok: retryEmu.ok,
+                          strategyUsed: 'launch_emulator',
+                          route: 'index',
+                          detail: retryEmu.summary,
+                          reason: retryEmu.reason,
+                          outcome: {
+                            launched: retryEmu.ok,
+                            foreground: retryEmu.ok,
+                            ready: retryEmu.booted,
+                            strategy: 'launch_emulator',
+                          },
+                        };
+                      }
+                    }
+                    return {
+                      ok: emu.ok,
+                      strategyUsed: 'launch_emulator',
+                      route: 'index',
+                      detail: emu.summary,
+                      reason: emu.reason,
+                      outcome: {
+                        launched: emu.ok,
+                        foreground: emu.ok,
+                        ready: emu.booted,
+                        strategy: 'launch_emulator',
+                      },
+                    };
+                  }
+                  if (toolName === 'restart_emulator') {
+                    const re = await restartAndroidEmulator({
+                      avdQuery: typeof task.args.avd === 'string' ? task.args.avd : undefined,
+                      coldBoot: task.args.coldBoot === true,
+                      signal: controller.signal,
+                    });
+                    return {
+                      ok: re.ok,
+                      strategyUsed: 'restart_emulator',
+                      route: 'index',
+                      detail: re.summary,
+                      reason: re.reason,
+                      outcome: {
+                        launched: re.ok,
+                        foreground: re.ok,
+                        ready: re.booted,
+                        strategy: 'restart_emulator',
+                      },
+                    };
+                  }
+                  if (toolName === 'start_menu_search') {
+                    const sm = await startMenuSearch({
+                      query: String(task.args.query ?? ''),
+                      altQuery:
+                        typeof task.args.altQuery === 'string' ? task.args.altQuery : undefined,
+                      open: task.args.open !== false,
+                    });
+                    return {
+                      ok: sm.ok,
+                      strategyUsed: 'start_menu_search',
+                      route: 'winsearch',
+                      detail: sm.summary,
+                      reason: sm.reason,
+                      outcome: {
+                        launched: sm.ok,
+                        foreground: sm.ok,
+                        ready: sm.opened,
+                        strategy: 'start_menu_search',
+                      },
+                    };
+                  }
+                  if (toolName === 'open_project') {
+                    const op = await openProjectInEditor({
+                      query: String(task.args.query ?? task.args.project ?? ''),
+                      editor: typeof task.args.editor === 'string' ? task.args.editor : undefined,
+                      allowedProjectDirs,
+                    });
+                    if (op.ambiguous && op.candidates && op.candidates.length > 0) {
+                      queue.push({
+                        type: 'question',
+                        id: input.id,
+                        text: op.summary,
+                        options: op.candidates,
+                      });
+                      const picked = await new Promise<string>((resolve) => {
+                        run.pendingAnswer = resolve;
+                        controller.signal.addEventListener('abort', () => resolve(''), { once: true });
+                      });
+                      run.pendingAnswer = undefined;
+                      if (picked.trim() && !controller.signal.aborted) {
+                        const retryOp = await openProjectInEditor({
+                          query: picked.trim(),
+                          editor: typeof task.args.editor === 'string' ? task.args.editor : undefined,
+                          allowedProjectDirs,
+                        });
+                        return {
+                          ok: retryOp.ok,
+                          strategyUsed: 'open_project',
+                          route: 'project',
+                          detail: retryOp.summary,
+                          reason: retryOp.reason,
+                          outcome: {
+                            launched: retryOp.ok,
+                            foreground: retryOp.ok,
+                            ready: retryOp.ok,
+                            strategy: 'open_project',
+                          },
+                        };
+                      }
+                    }
+                    return {
+                      ok: op.ok,
+                      strategyUsed: 'open_project',
+                      route: 'project',
+                      detail: op.summary,
+                      reason: op.reason,
+                      outcome: {
+                        launched: op.ok,
+                        foreground: op.ok,
+                        ready: op.ok,
+                        strategy: 'open_project',
+                      },
+                    };
+                  }
+                  if (toolName === 'drag_on_screen') {
+                    const fromLabel = String(task.args.from ?? '');
+                    const toLabel = String(task.args.to ?? '');
+                    if (!adapters.model?.locate || !adapters.capture?.capturePrimaryScreenDataUrl || !adapters.dragAt) {
+                      return {
+                        ok: false,
+                        strategyUsed: 'drag_on_screen',
+                        route: 'vlm',
+                        reason: 'drag_unavailable',
+                        detail: 'السحب البصري بالماوس غير مفعّل.',
+                      };
+                    }
+                    if (/سلة\s+المهملات|recycle\s*bin|trash/i.test(toLabel)) {
+                      const approved = adapters.confirm
+                        ? await adapters.confirm.confirmHighRisk(
+                            `تأكيد سحب "${fromLabel}" إلى "${toLabel}"`,
+                            'high',
+                          )
+                        : false;
+                      if (!approved) {
+                        return {
+                          ok: false,
+                          strategyUsed: 'drag_on_screen',
+                          route: 'vlm',
+                          reason: 'confirmation_declined',
+                          detail: 'تم إلغاء السحب إلى سلة المهملات.',
+                        };
+                      }
+                    }
+                    const img = await adapters.capture.capturePrimaryScreenDataUrl();
+                    if (!img) {
+                      return { ok: false, strategyUsed: 'drag_on_screen', route: 'vlm', reason: 'capture_failed', detail: 'تعذر التقاط الشاشة.' };
+                    }
+                    const locFrom = await adapters.model.locate({
+                      taskType: 'locate',
+                      text: fromLabel,
+                      imageDataUrl: img,
+                      locale: settings?.language ?? 'ar',
+                      clientVersion: adapters.clientVersion ?? '0.2.0',
+                    });
+                    const locTo = await adapters.model.locate({
+                      taskType: 'locate',
+                      text: toLabel,
+                      imageDataUrl: img,
+                      locale: settings?.language ?? 'ar',
+                      clientVersion: adapters.clientVersion ?? '0.2.0',
+                    });
+                    if (!locFrom.ok || !locFrom.target.found || !locTo.ok || !locTo.target.found) {
+                      return {
+                        ok: false,
+                        strategyUsed: 'drag_on_screen',
+                        route: 'vlm',
+                        reason: 'not_found',
+                        detail: `تعذر تحديد "${fromLabel}" أو "${toLabel}" على الشاشة.`,
+                      };
+                    }
+                    const dr = await adapters.dragAt(
+                      locFrom.target.xNorm,
+                      locFrom.target.yNorm,
+                      locTo.target.xNorm,
+                      locTo.target.yNorm,
+                    );
+                    return {
+                      ok: dr.ok,
+                      strategyUsed: 'drag_on_screen',
+                      route: 'vlm',
+                      detail: dr.ok ? `تم سحب "${fromLabel}" إلى "${toLabel}" ✅.` : dr.reason || 'تعذر السحب.',
+                      outcome: { launched: dr.ok, foreground: dr.ok, ready: dr.ok, strategy: 'drag_on_screen' },
+                    };
+                  }
                   if (toolName === 'arrange_windows') {
                     await new Promise((r) => setTimeout(r, 700));
                     const apps = Array.isArray(task.args.apps)
                       ? task.args.apps.filter((a): a is string => typeof a === 'string')
                       : [];
-                    const arranged = await arrangeWindowsSideBySide(apps);
+                    const placements = Array.isArray(task.args.placements)
+                      ? (task.args.placements.filter(
+                          (p): p is WindowPlacementSlot =>
+                            Boolean(p) &&
+                            typeof p === 'object' &&
+                            typeof (p as WindowPlacementSlot).app === 'string' &&
+                            ['left', 'right', 'top', 'bottom'].includes(
+                              String((p as WindowPlacementSlot).position),
+                            ),
+                        ) as WindowPlacementSlot[])
+                      : undefined;
+                    const arranged = await arrangeWindowsSideBySide(apps, placements);
                     return {
                       ok: arranged.ok,
                       strategyUsed: 'arrange_windows',
@@ -1445,7 +1880,10 @@ export function createDevuseEngine(
                 const failedTask = failedIdx >= 0 ? gwTasks[failedIdx] : gwTasks[gwTasks.length - 1];
                 const failedRes = failedIdx >= 0 ? taskResults[failedIdx] : taskResults[taskResults.length - 1];
                 const skipRecovery =
-                  failedRes?.reason === 'auth_required' || failedRes?.reason === 'external_error';
+                  failedRes?.reason === 'auth_required' ||
+                  failedRes?.reason === 'external_error' ||
+                  failedRes?.reason === 'confirmation_declined' ||
+                  (failedTask ? !isActionIdempotent(String(failedTask.tool)) : false);
                 if (!skipRecovery) {
                   try {
                     const recImg = await adapters.capture.capturePrimaryScreenDataUrl();
@@ -1644,6 +2082,89 @@ export function createDevuseEngine(
                   }
                 } catch {
                   // best-effort interactive ask-and-learn
+                }
+              }
+
+              // Record winning recipe in Procedural Memory on full success, or invalidate broken cached recipe
+              if (allOk) {
+                proceduralMemory.recordSuccess(input.text, validated.tasks);
+              } else if (usedProceduralRecipe) {
+                proceduralMemory.invalidate(input.text);
+              }
+
+              // Observe -> Think -> Act Reactive Loop (up to 4 live vision turns when initial plan + recover failed)
+              if (
+                !allOk &&
+                !controller.signal.aborted &&
+                !adapters.disableDescribeScreen &&
+                settings?.visionConsentGranted &&
+                adapters.model?.nextStep &&
+                adapters.capture?.capturePrimaryScreenDataUrl
+              ) {
+                const reactHistory: string[] = taskResults.map(
+                  (r) => `${r.strategyUsed}: ${r.ok ? 'OK' : 'FAILED'} (${r.detail || r.reason || ''})`,
+                );
+                for (let turn = 1; turn <= 4; turn += 1) {
+                  if (controller.signal.aborted) break;
+                  const liveImg = await adapters.capture.capturePrimaryScreenDataUrl().catch(() => undefined);
+                  if (!liveImg) break;
+                  const liveFg = await getForegroundWindowInfo().catch(() => null);
+                  const stepDecision = await adapters.model.nextStep({
+                    taskType: 'next_step',
+                    goal: input.text,
+                    history: reactHistory.slice(-8),
+                    imageDataUrl: liveImg,
+                    activeWindowTitle: liveFg?.title?.slice(0, 120),
+                    locale: settings?.language ?? 'ar',
+                    clientVersion: adapters.clientVersion ?? '0.2.0',
+                  });
+                  if (!stepDecision.ok) break;
+                  if (stepDecision.decision.status === 'done') {
+                    allOk = true;
+                    finalSummary = stepDecision.decision.summary;
+                    break;
+                  }
+                  if (stepDecision.decision.status === 'need_user') {
+                    finalSummary = stepDecision.decision.question;
+                    break;
+                  }
+                  const singleValidated = validateGatewayPlan(
+                    { tasks: [stepDecision.decision.task] },
+                    allowedProjectDirs,
+                  );
+                  if (!singleValidated.ok || singleValidated.tasks.length === 0) break;
+                  const singleTask = singleValidated.tasks[0];
+                  queue.push({
+                    type: 'step_progress',
+                    id: input.id,
+                    taskId: `react-${turn}`,
+                    label: `تفكير لحظي (${turn}/4): ${stepDecision.decision.thought}`,
+                    stepIndex: turn - 1,
+                    totalSteps: 4,
+                    elapsedMs: 0,
+                    strategy: 'observe_think_act',
+                  });
+                  const reactTask: Task = {
+                    id: `react-${turn}-${singleTask.id}`,
+                    tool: singleTask.tool as Task['tool'],
+                    label: String(
+                      singleTask.args.target ??
+                        singleTask.args.query ??
+                        singleTask.args.app ??
+                        singleTask.args.url ??
+                        singleTask.tool,
+                    ),
+                    args: singleTask.args,
+                    timeoutMs: singleTask.timeoutMs ?? 20_000,
+                    dependsOn: [],
+                    successCheck: { kind: 'none' },
+                    maxAttempts: 1,
+                    onFail: 'retry_alt',
+                  };
+                  const reactOutcome = await runGatewayTask(reactTask);
+                  reactHistory.push(
+                    `${singleTask.tool}: ${reactOutcome.ok ? 'OK' : 'FAILED'} (${reactOutcome.detail || reactOutcome.reason || ''})`,
+                  );
                 }
               }
 

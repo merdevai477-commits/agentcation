@@ -216,7 +216,13 @@ function parseSingleClause(raw: string, t0: number): ParsedCommand {
     return makeResult('type_text', trimmed, norm, { text: typeMatch[1].trim() }, 0.9, false, t0);
   }
   const keyMatch = PRESS_KEYS_RE.exec(trimmed);
-  if (keyMatch) {
+  if (
+    keyMatch &&
+    !/^(?:على|علي|on|the)\s+/i.test(keyMatch[1].trim()) &&
+    /^(?:ctrl|alt|shift|win|enter|انتر|tab|esc|escape|space|backspace|delete|home|end|up|down|left|right|f\d{1,2})\b/i.test(
+      keyMatch[1].trim(),
+    )
+  ) {
     return makeResult('press_keys', trimmed, norm, { keys: keyMatch[1].trim() }, 0.88, false, t0);
   }
   const searchMatch = SEARCH_WEB_RE.exec(trimmed);

@@ -120,6 +120,11 @@ export class DevuseHostService {
           await mouse.move(straightTo(new Point(px, py)))
           if (clickType === 'right') {
             await mouse.rightClick()
+          } else if (clickType === 'long') {
+            const { Button } = await import('@computer-use/nut-js')
+            await mouse.pressButton(Button.LEFT)
+            await new Promise((r) => setTimeout(r, 650))
+            await mouse.releaseButton(Button.LEFT)
           } else if (clickType === 'triple') {
             await mouse.leftClick()
             await new Promise((r) => setTimeout(r, 65))
@@ -133,6 +138,26 @@ export class DevuseHostService {
           } else {
             await mouse.leftClick()
           }
+          return { ok: true }
+        } catch (err) {
+          return { ok: false, reason: err instanceof Error ? err.message : String(err) }
+        }
+      },
+      dragAt: async (fromXNorm, fromYNorm, toXNorm, toYNorm) => {
+        try {
+          const display = screen.getPrimaryDisplay()
+          const scale = display.scaleFactor || 1
+          const x1 = Math.round((display.bounds.x + fromXNorm * display.bounds.width) * scale)
+          const y1 = Math.round((display.bounds.y + fromYNorm * display.bounds.height) * scale)
+          const x2 = Math.round((display.bounds.x + toXNorm * display.bounds.width) * scale)
+          const y2 = Math.round((display.bounds.y + toYNorm * display.bounds.height) * scale)
+          const { Button } = await import('@computer-use/nut-js')
+          await mouse.move(straightTo(new Point(x1, y1)))
+          await mouse.pressButton(Button.LEFT)
+          await new Promise((r) => setTimeout(r, 120))
+          await mouse.move(straightTo(new Point(x2, y2)))
+          await new Promise((r) => setTimeout(r, 120))
+          await mouse.releaseButton(Button.LEFT)
           return { ok: true }
         } catch (err) {
           return { ok: false, reason: err instanceof Error ? err.message : String(err) }
@@ -182,6 +207,41 @@ export class DevuseHostService {
           const jpeg = primary.thumbnail.toJPEG(85)
           return `data:image/jpeg;base64,${jpeg.toString('base64')}`
         },
+        captureCroppedRegionDataUrl: async (xNorm, yNorm, boxNormSize = 0.28) => {
+          const sources = await desktopCapturer.getSources({
+            types: ['screen'],
+            thumbnailSize: { width: 1600, height: 900 },
+          })
+          const primary = sources[0]
+          if (!primary) return undefined
+          const rawBuf = primary.thumbnail.toPNG()
+          const sharpMod = await import('sharp')
+          const sharpFn = sharpMod.default
+          const meta = await sharpFn(rawBuf).metadata()
+          const imgW = meta.width ?? 1600
+          const imgH = meta.height ?? 900
+          const half = Math.max(0.08, Math.min(0.45, boxNormSize / 2))
+          const leftNorm = Math.max(0, Math.min(1 - half * 2, xNorm - half))
+          const topNorm = Math.max(0, Math.min(1 - half * 2, yNorm - half))
+          const widthNorm = Math.min(1 - leftNorm, half * 2)
+          const heightNorm = Math.min(1 - topNorm, half * 2)
+          const left = Math.round(leftNorm * imgW)
+          const top = Math.round(topNorm * imgH)
+          const width = Math.max(32, Math.round(widthNorm * imgW))
+          const height = Math.max(32, Math.round(heightNorm * imgH))
+          const zoomed = await sharpFn(rawBuf)
+            .extract({ left, top, width, height })
+            .resize({ width: Math.min(1280, width * 2), withoutEnlargement: false })
+            .jpeg({ quality: 88 })
+            .toBuffer()
+          return {
+            dataUrl: `data:image/jpeg;base64,${zoomed.toString('base64')}`,
+            leftNorm,
+            topNorm,
+            widthNorm,
+            heightNorm,
+          }
+        },
       },
       logger: {
         info: (msg) => logger.info(`[devuse] ${String(msg)}`),
@@ -217,6 +277,7 @@ export class DevuseHostService {
               id: action.id,
               sessionId: action.sessionId,
               text: action.text,
+              isRemote: true,
             })
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err)
@@ -346,7 +407,12 @@ export class DevuseHostService {
     }, COMMAND_WATCHDOG_MS)
   }
 
-  submitCommandDirect(input: { id: string; sessionId: string; text: string }): { accepted: boolean } {
+  submitCommandDirect(input: {
+    id: string
+    sessionId: string
+    text: string
+    isRemote?: boolean
+  }): { accepted: boolean } {
     if (!this.rateLimiter.tryConsume()) {
       throw new Error('Rate limit exceeded. Please wait a moment.')
     }
@@ -376,6 +442,7 @@ export class DevuseHostService {
           id: input.id,
           sessionId: input.sessionId,
           text: input.text,
+          isRemote: input.isRemote,
         })) {
           this.emitToRenderer(ev)
         }

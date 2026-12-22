@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   handleBrainPlan,
   resetBrainStateForTest,
+  selectBrainModels,
   type BrainDeps,
   type BrainMetadataLog,
 } from './devuse-brain'
@@ -445,4 +446,92 @@ test('supports clarification-only response for ambiguous typos with proposedComm
   assert.equal(res.status, 200)
   const plan = res.body.plan as { clarification?: { proposedCommand?: string } }
   assert.equal(plan?.clarification?.proposedCommand, 'افتح كرسر')
+})
+
+test('v0.2 server Brain validates all new tools and expect field', async () => {
+  resetBrainStateForTest()
+  const { deps } = makeDeps({
+    callProvider: async () => ({
+      rawText: JSON.stringify({
+        tasks: [
+          { id: 't1', tool: 'open_project', args: { query: 'agentcation', editor: 'cursor' }, expect: 'Cursor opens project' },
+          { id: 't2', tool: 'open_ide_terminal', args: { ide: 'cursor' }, expect: 'Terminal focused' },
+          { id: 't3', tool: 'terminal_run', args: { command: 'npm run dev', source: 'user_literal' }, expect: 'Dev server runs' },
+          { id: 't4', tool: 'restart_emulator', args: { avd: 'Pixel_7a', coldBoot: true }, expect: 'Emulator boots' },
+          { id: 't5', tool: 'start_menu_search', args: { query: 'Calculator', open: true }, expect: 'Calculator opens' },
+          { id: 't6', tool: 'drag_on_screen', args: { from: 'a', to: 'b' }, expect: 'Item dragged' },
+        ],
+      }),
+      promptTokens: 90,
+      completionTokens: 80,
+    }),
+  })
+  const res = await handleBrainPlan(
+    { userId: 'u-v02', rawBody: { taskType: 'plan', text: 'افتح كرسر وافتح الترمينال وشغل npm run dev', clientVersion: '0.2.0' } },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(res.status, 200)
+  assert.equal(res.body.ok, true)
+})
+
+test('v0.2 model orchestrator routes simple -> fast, medium/vision -> standard, complex/recover -> smart', () => {
+  const simple = selectBrainModels({ taskType: 'plan', text: 'احفظ الملف', env: {} })
+  assert.equal(simple.tier, 'fast')
+  assert.equal(simple.models[0], 'google/gemini-2.5-flash-lite')
+
+  const medium = selectBrainModels({ taskType: 'plan', text: 'افتح فيجما', env: {} })
+  assert.equal(medium.tier, 'standard')
+  assert.equal(medium.models[0], 'google/gemini-2.5-flash')
+
+  const complex = selectBrainModels({
+    taskType: 'plan',
+    text: 'افتح كرسر بعدها افتح الترمينال وشغل npm run dev وبعدها شغل الإيميوليتور',
+    env: {},
+  })
+  assert.equal(complex.tier, 'smart')
+  assert.equal(complex.models[0], 'openai/gpt-4.1-mini')
+
+  const rec = selectBrainModels({ taskType: 'recover', env: {} })
+  assert.equal(rec.tier, 'smart')
+  assert.equal(rec.models[0], 'openai/gpt-4.1-mini')
+
+  const react = selectBrainModels({ taskType: 'next_step', env: {} })
+  assert.equal(react.tier, 'smart')
+  assert.equal(react.models[0], 'openai/gpt-4.1-mini')
+})
+
+test('v0.2 Observe-Think-Act next_step endpoint validates act/done decisions without logging content', async () => {
+  resetBrainStateForTest()
+  const fakeImg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA=='
+  const { deps, logs } = makeDeps({
+    callProvider: async () => ({
+      rawText: JSON.stringify({
+        status: 'act',
+        thought: 'ظهر زر 90plus على الشاشة، سأضغط عليه.',
+        task: { id: 's1', tool: 'click_on_screen', args: { target: '90plus', clickType: 'single' } },
+      }),
+      promptTokens: 150,
+      completionTokens: 45,
+    }),
+  })
+  const res = await handleBrainPlan(
+    {
+      userId: 'u-react',
+      rawBody: {
+        taskType: 'next_step',
+        goal: 'افتح مشروع 90plus في فيجما',
+        history: ['open_url: OK'],
+        imageDataUrl: fakeImg,
+        activeWindowTitle: 'Figma - Google Chrome',
+        locale: 'ar',
+        clientVersion: '0.2.0',
+      },
+    },
+    deps,
+    new SlidingWindowLimiter(20, 60_000),
+  )
+  assert.equal(res.status, 200)
+  assert.equal((res.body.decision as { status?: string })?.status, 'act')
+  assert.equal(JSON.stringify(logs).includes('/9j/4AAQ'), false)
 })
