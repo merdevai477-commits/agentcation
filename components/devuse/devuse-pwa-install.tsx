@@ -82,7 +82,7 @@ export function DevusePwaInstall({ lang }: { lang: Lang }) {
 
   return (
     <>
-      <div className="flex items-center justify-between gap-2 border-b border-cyan-400/20 bg-gradient-to-r from-cyan-500/12 via-blue-500/10 to-violet-500/10 px-3 py-2 backdrop-blur-md lg:hidden">
+      <div className="mx-3 mt-13 flex items-center justify-between gap-2 rounded-2xl border border-cyan-400/20 bg-gradient-to-r from-cyan-500/12 via-blue-500/10 to-violet-500/10 px-3 py-2 backdrop-blur-md lg:hidden">
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-400/30 bg-[#0b1222]">
             <Smartphone size={14} className="text-cyan-300" />

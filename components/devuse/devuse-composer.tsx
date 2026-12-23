@@ -201,14 +201,29 @@ export function DevuseComposer({
       recorderRef.current = recorder
       recorder.start()
       setVoiceState('recording')
-    } catch {
+    } catch (err) {
       stopMediaTracks()
       setVoiceState('idle')
-      setVoiceError(
-        isAr
-          ? 'يرجى السماح بصلاحية الميكروفون لاستخدام الأوامر الصوتية.'
-          : 'Please allow microphone access to use voice commands.',
-      )
+      const errName = err instanceof Error ? err.name : ''
+      if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        setVoiceError(
+          isAr
+            ? 'لا يوجد ميكروفون متصل بهذا الجهاز.'
+            : 'No microphone found on this device.',
+        )
+      } else if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setVoiceError(
+          isAr
+            ? 'المتصفح منع الميكروفون — اضغط على أيقونة القفل في شريط العنوان واسمح بالميكروفون.'
+            : 'Microphone blocked — tap the lock icon in the address bar and allow Microphone.',
+        )
+      } else {
+        setVoiceError(
+          isAr
+            ? `تعذر تشغيل الميكروفون${errName ? ` (${errName})` : ''}.`
+            : `Could not start microphone${errName ? ` (${errName})` : ''}.`,
+        )
+      }
     }
   }
 
@@ -250,40 +265,9 @@ export function DevuseComposer({
   return (
     <form
       onSubmit={handleSubmit}
-      className="relative z-20 px-3.5 pt-2 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5"
+      className="relative z-20 px-3.5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5"
     >
       <div className="mx-auto w-full max-w-2xl">
-        {/* Gemini-style centered segmented pill above composer */}
-        <div className="mb-3 flex items-center justify-center gap-1.5">
-          <div className="inline-flex items-center rounded-full border border-white/[0.08] bg-[#0b1322]/90 p-1 backdrop-blur-xl">
-            <button
-              type="button"
-              onClick={() => onModeChange('assistant')}
-              className={cn(
-                'rounded-full px-4 py-1.5 text-[12px] font-medium transition',
-                !isComputer
-                  ? 'bg-white/[0.14] text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200',
-              )}
-            >
-              {isAr ? 'شات' : 'Chat'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onModeChange('computer')}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[12px] font-medium transition',
-                isComputer
-                  ? 'bg-gradient-to-r from-cyan-500/25 to-blue-500/25 text-cyan-100 ring-1 ring-cyan-400/40 shadow-[0_0_16px_rgba(34,211,238,0.2)]'
-                  : 'text-slate-400 hover:text-slate-200',
-              )}
-            >
-              <Monitor size={12} />
-              <span>{isAr ? 'الكمبيوتر' : 'Computer'}</span>
-            </button>
-          </div>
-        </div>
-
         {voiceError ? (
           <div className="mb-2.5 flex items-center justify-between gap-2 rounded-2xl border border-rose-400/30 bg-rose-500/12 px-3.5 py-2 text-xs text-rose-200">
             <span>{voiceError}</span>
@@ -321,31 +305,33 @@ export function DevuseComposer({
                       <span>{copy.describeScreenBtn}</span>
                     </button>
                   ) : null}
-                  <div className="my-1 border-t border-white/[0.06]" />
-                  {(Object.keys(DEVUSE_MODES) as DevuseModeId[]).map((modeKey) => {
-                    const active = mode === modeKey
-                    const meta = DEVUSE_MODES[modeKey][lang]
-                    const Icon = modeKey === 'computer' ? Monitor : Sparkles
-                    return (
-                      <button
-                        key={modeKey}
-                        type="button"
-                        onClick={() => {
-                          onModeChange(modeKey)
-                          setActionsOpen(false)
-                        }}
-                        className={cn(
-                          'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs transition',
-                          active
-                            ? 'bg-white/[0.1] font-medium text-white'
-                            : 'text-slate-300 hover:bg-white/[0.06]',
-                        )}
-                      >
-                        <Icon size={14} className={active ? 'text-cyan-300' : 'text-slate-400'} />
-                        <span>{meta.label}</span>
-                      </button>
-                    )
-                  })}
+                  <div className="hidden lg:block">
+                    <div className="my-1 border-t border-white/[0.06]" />
+                    {(Object.keys(DEVUSE_MODES) as DevuseModeId[]).map((modeKey) => {
+                      const active = mode === modeKey
+                      const meta = DEVUSE_MODES[modeKey][lang]
+                      const Icon = modeKey === 'computer' ? Monitor : Sparkles
+                      return (
+                        <button
+                          key={modeKey}
+                          type="button"
+                          onClick={() => {
+                            onModeChange(modeKey)
+                            setActionsOpen(false)
+                          }}
+                          className={cn(
+                            'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs transition',
+                            active
+                              ? 'bg-white/[0.1] font-medium text-white'
+                              : 'text-slate-300 hover:bg-white/[0.06]',
+                          )}
+                        >
+                          <Icon size={14} className={active ? 'text-cyan-300' : 'text-slate-400'} />
+                          <span>{meta.label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
               </>
             ) : null}

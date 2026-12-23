@@ -1,5 +1,11 @@
 import { auth } from '@clerk/nextjs/server'
-import { handleDevuseVoice } from '@/lib/server/devuse-voice'
+import { handleDevuseVoice, verifyDevuseVoiceStatus } from '@/lib/server/devuse-voice'
+
+export async function GET() {
+  const { userId } = await auth()
+  const res = await verifyDevuseVoiceStatus({ userId })
+  return Response.json(res.body, { status: res.status })
+}
 
 export async function POST(req: Request) {
   const { userId } = await auth()

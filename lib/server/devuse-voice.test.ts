@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { handleDevuseVoice, normalizeAudioMime } from './devuse-voice'
+import { handleDevuseVoice, normalizeAudioMime, verifyDevuseVoiceStatus } from './devuse-voice'
 
 test('normalizeAudioMime accepts valid audio types and strips codec params', () => {
   assert.equal(normalizeAudioMime('audio/webm;codecs=opus'), 'audio/webm')
@@ -95,4 +95,19 @@ test('handleDevuseVoice calls Gemini with x-goog-api-key header and never logs a
   const serializedLogs = JSON.stringify(logs)
   assert.ok(!serializedLogs.includes(sentinelTranscript), 'Transcript must never be logged')
   assert.ok(!serializedLogs.includes('FAKE_AUDIO_BYTES_SENTINEL'), 'Audio must never be logged')
+})
+
+test('verifyDevuseVoiceStatus checks GEMINI_API_KEY live validity with x-goog-api-key header', async () => {
+  const okRes = await verifyDevuseVoiceStatus({
+    userId: 'user-voice-check',
+    env: { GEMINI_API_KEY: 'valid-key', DEVUSE_VOICE_MODEL: 'gemini-2.5-flash' },
+    fetchImpl: (async (_url: string | URL | Request, init?: RequestInit) => {
+      const headers = init?.headers as Record<string, string> | undefined
+      assert.equal(headers?.['x-goog-api-key'], 'valid-key')
+      return new Response(JSON.stringify({ name: 'models/gemini-2.5-flash' }), { status: 200 })
+    }) as typeof fetch,
+  })
+  assert.equal(okRes.status, 200)
+  assert.equal(okRes.body.ok, true)
+  assert.equal(okRes.body.keyValid, true)
 })

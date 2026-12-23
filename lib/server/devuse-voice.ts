@@ -198,3 +198,64 @@ export async function handleDevuseVoice(
     clearTimeout(timer)
   }
 }
+
+export async function verifyDevuseVoiceStatus(opts: {
+  userId: string | null | undefined
+  env?: Record<string, string | undefined>
+  fetchImpl?: typeof fetch
+}): Promise<{
+  status: number
+  body: {
+    ok: boolean
+    configured: boolean
+    keyValid?: boolean
+    model: string
+    error?: string
+  }
+}> {
+  if (!opts.userId) {
+    return {
+      status: 401,
+      body: { ok: false, configured: false, model: DEVUSE_VOICE_DEFAULT_MODEL, error: 'unauthenticated' },
+    }
+  }
+  const env = opts.env ?? process.env
+  const fetchImpl = opts.fetchImpl ?? fetch
+  const model = (env.DEVUSE_VOICE_MODEL || DEVUSE_VOICE_DEFAULT_MODEL).trim()
+  const apiKey = (env.GEMINI_API_KEY || env.GOOGLE_AI_STUDIO_API_KEY || '').trim()
+  if (!apiKey) {
+    return {
+      status: 200,
+      body: { ok: false, configured: false, keyValid: false, model, error: 'voice_unconfigured' },
+    }
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 8_000)
+  try {
+    const res = await fetchImpl(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}`,
+      {
+        method: 'GET',
+        headers: { 'x-goog-api-key': apiKey },
+        signal: controller.signal,
+      },
+    )
+    return {
+      status: 200,
+      body: {
+        ok: res.ok,
+        configured: true,
+        keyValid: res.ok,
+        model,
+        ...(res.ok ? {} : { error: `gemini_http_${res.status}` }),
+      },
+    }
+  } catch {
+    return {
+      status: 200,
+      body: { ok: false, configured: true, keyValid: false, model, error: 'network_error' },
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}

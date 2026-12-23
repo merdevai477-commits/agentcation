@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Monitor, PanelLeft, RotateCcw, Settings, Sparkles, SquarePen } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowLeft, ChevronDown, Monitor, PanelLeft, RotateCcw, Settings, Sparkles, SquarePen } from 'lucide-react'
 import type { Lang } from '@/lib/copy'
 import {
   DEVUSE_SUPPORTED_API_VERSION,
@@ -28,7 +29,7 @@ function formatTimeNow(): string {
   return now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-function createThread(lang: Lang, index: number, mode: DevuseModeId = 'assistant'): DevuseThread {
+function createThread(lang: Lang, index: number, mode: DevuseModeId = 'computer'): DevuseThread {
   const copy = devuseCopy(lang)
   return {
     id: `thread-${Date.now()}-${index}`,
@@ -391,7 +392,7 @@ export function DevuseWorkspace({
   return (
     <section
       className={cn(
-        'relative flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-[#03060c] lg:h-[calc(100dvh-11.5rem)] lg:min-h-[560px] lg:flex-row lg:rounded-3xl lg:border lg:border-white/[0.08] lg:shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]',
+        'fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden bg-[#03060c] lg:static lg:z-auto lg:h-[calc(100dvh-11.5rem)] lg:min-h-[560px] lg:flex-row lg:rounded-3xl lg:border lg:border-white/[0.08] lg:shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]',
         !isDave && 'lg:bg-[#050a14]/95',
       )}
     >
@@ -417,8 +418,46 @@ export function DevuseWorkspace({
       />
 
       <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* Ultra-clean Gemini-style top bar */}
-        <header className="relative z-20 flex items-center justify-between gap-2 px-3.5 py-2.5 sm:border-b sm:border-white/[0.06] sm:px-5 sm:py-3">
+        {/* Mobile: NO header bar — just minimal floating corner actions */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
+          <div className="pointer-events-auto flex items-center gap-1">
+            <Link
+              href="/dashboard"
+              aria-label={lang === 'ar' ? 'رجوع للداشبورد' : 'Back to dashboard'}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+            >
+              <ArrowLeft size={18} className="rtl:rotate-180" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMobileThreadsOpen((v) => !v)}
+              aria-label={copy.toggleThreads}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+            >
+              <PanelLeft size={17} />
+            </button>
+          </div>
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            {isRemoteOnline ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 backdrop-blur-md">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                <span className="max-w-[84px] truncate">{remoteDesktop.deviceName || 'PC'}</span>
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={handleNewThread}
+              title={copy.newChat}
+              aria-label={copy.newChat}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+            >
+              <SquarePen size={17} />
+            </button>
+          </div>
+        </div>
+
+        {/* Desktop-only top bar */}
+        <header className="relative z-20 hidden items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3 lg:flex">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"

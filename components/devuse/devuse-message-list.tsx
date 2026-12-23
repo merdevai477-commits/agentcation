@@ -113,7 +113,7 @@ export function DevuseMessageList({
   }
 
   return (
-    <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
+    <div className="flex-1 space-y-5 overflow-y-auto px-4 pt-14 pb-4 sm:px-6 lg:py-6">
       <div className="mx-auto w-full max-w-2xl space-y-5">
         {messages.map((msg) => {
           const isUser = msg.role === 'user'

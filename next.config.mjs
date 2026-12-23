@@ -20,8 +20,9 @@ const nextConfig = {
           {
             key: 'Content-Security-Policy',
             value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline' https://*.clerk.accounts.dev https://clerk.agintication.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://img.clerk.com; connect-src 'self' https://*.clerk.accounts.dev https://clerk.agintication.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+              "default-src 'self'; script-src 'self' 'unsafe-inline' https://*.clerk.accounts.dev https://clerk.agintication.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://img.clerk.com; media-src 'self' blob:; connect-src 'self' https://*.clerk.accounts.dev https://clerk.agintication.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
           },
+          { key: 'Permissions-Policy', value: 'microphone=(self)' },
           { key: 'X-Frame-Options', value: 'DENY' },
         ],
       },
