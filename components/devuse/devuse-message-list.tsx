@@ -6,12 +6,8 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  Layers,
   Loader2,
-  Monitor,
   ShieldAlert,
-  Sparkles,
-  Terminal,
   XCircle,
 } from 'lucide-react'
 import type { Lang } from '@/lib/copy'
@@ -35,14 +31,61 @@ interface DevuseMessageListProps {
   onConfirmAction: (id: string, approved: boolean) => void
 }
 
-const PROMPT_ICONS = [Monitor, Layers, Terminal]
+function LiquidRibbon({ className, flip = false }: { className?: string; flip?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 800 220"
+      fill="none"
+      preserveAspectRatio="none"
+      aria-hidden
+      className={cn('pointer-events-none select-none', flip && 'scale-y-[-1]', className)}
+    >
+      <defs>
+        <linearGradient id="lg-ribbon-fill" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#6366f1" stopOpacity="0.06" />
+          <stop offset="28%" stopColor="#38bdf8" stopOpacity="0.22" />
+          <stop offset="56%" stopColor="#a78bfa" stopOpacity="0.24" />
+          <stop offset="82%" stopColor="#22d3ee" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#818cf8" stopOpacity="0.04" />
+        </linearGradient>
+        <linearGradient id="lg-ribbon-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.08" />
+          <stop offset="30%" stopColor="#e0f2fe" stopOpacity="0.55" />
+          <stop offset="55%" stopColor="#ddd6fe" stopOpacity="0.5" />
+          <stop offset="80%" stopColor="#67e8f9" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#94a3b8" stopOpacity="0.06" />
+        </linearGradient>
+        <linearGradient id="lg-ribbon-stroke-2" x1="100%" y1="0%" x2="0%" y2="0%">
+          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.05" />
+          <stop offset="40%" stopColor="#c4b5fd" stopOpacity="0.38" />
+          <stop offset="70%" stopColor="#7dd3fc" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.05" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M-40 120 C 90 195, 190 25, 340 42 C 485 58, 575 185, 725 110 C 775 85, 815 72, 845 85 L 845 145 C 785 130, 745 150, 685 168 C 535 212, 460 104, 330 100 C 195 96, 95 218, -40 158 Z"
+        fill="url(#lg-ribbon-fill)"
+      />
+      <path
+        d="M-40 120 C 90 195, 190 25, 340 42 C 485 58, 575 185, 725 110 C 775 85, 815 72, 845 85"
+        stroke="url(#lg-ribbon-stroke)"
+        strokeWidth="2"
+      />
+      <path
+        d="M-40 156 C 95 216, 195 94, 330 98 C 460 102, 535 210, 685 166 C 745 148, 785 128, 845 143"
+        stroke="url(#lg-ribbon-stroke-2)"
+        strokeWidth="1.4"
+      />
+      <circle cx="645" cy="78" r="22" fill="#818cf8" fillOpacity="0.14" />
+      <circle cx="215" cy="146" r="14" fill="#38bdf8" fillOpacity="0.12" />
+    </svg>
+  )
+}
 
 export function DevuseMessageList({
   lang,
   variant,
-  mode,
   messages,
-  onPickPrompt,
   onCancelCommand,
   onAnswerQuestion,
   onConfirmAction,
@@ -68,52 +111,47 @@ export function DevuseMessageList({
     }
   }
 
-  const starterPrompts = mode === 'computer' ? copy.computerPrompts : copy.prompts
-
   if (messages.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8">
-        <div className="w-full max-w-md text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center">
+      <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-6 py-8">
+        {/* Top flowing liquid-glass wave */}
+        <LiquidRibbon className="absolute inset-x-0 top-[8%] h-40 w-full opacity-90 sm:h-48" />
+
+        {/* Bottom flowing liquid-glass wave */}
+        <LiquidRibbon flip className="absolute inset-x-0 bottom-[2%] h-36 w-full opacity-85 sm:h-44" />
+
+        {/* Center Hero — Glowing Liquid-Glass Logo + Title + Subtitle (NO suggestion cards) */}
+        <div className="relative z-10 flex max-w-sm flex-col items-center text-center">
+          <div className="relative mb-6 flex h-24 w-24 items-center justify-center">
+            <div
+              aria-hidden
+              className="absolute inset-0 rounded-full bg-gradient-to-br from-cyan-400/30 via-sky-500/20 to-violet-500/35 blur-2xl"
+            />
             <img
               src="/logo-mark.svg"
               alt="Devuse"
-              width={40}
-              height={40}
-              className="drop-shadow-[0_0_24px_rgba(34,211,238,0.55)]"
+              width={78}
+              height={78}
+              className="relative z-10 drop-shadow-[0_0_28px_rgba(56,189,248,0.65)]"
             />
           </div>
 
-          <h2 className="text-[26px] font-medium tracking-tight text-white sm:text-3xl">
+          <h2 className="text-[28px] font-bold tracking-tight text-white sm:text-3xl">
             {lang === 'ar' ? 'نبدأ بإيه النهاردة؟' : 'Where should we start?'}
           </h2>
 
-          <div className="mt-8 space-y-1.5 text-start">
-            {starterPrompts.map((prompt, idx) => {
-              const Icon = mode === 'computer' ? PROMPT_ICONS[idx % PROMPT_ICONS.length]! : Sparkles
-              return (
-                <button
-                  key={prompt}
-                  type="button"
-                  onClick={() => onPickPrompt(prompt)}
-                  className="group flex w-full items-center gap-3.5 rounded-2xl px-3.5 py-3 text-[14px] leading-snug text-slate-200 transition active:scale-[0.99] hover:bg-white/[0.06] hover:text-white"
-                >
-                  <Icon
-                    size={17}
-                    className="shrink-0 text-cyan-400/85 transition group-hover:text-cyan-300"
-                  />
-                  <span className="min-w-0 flex-1">{prompt}</span>
-                </button>
-              )
-            })}
-          </div>
+          <p className="mt-2.5 max-w-[290px] text-[14px] leading-relaxed text-slate-400">
+            {lang === 'ar'
+              ? 'اطلب من Devuse أي مهمة، اتحكم في جهازك، أو ابدأ شغلك'
+              : 'Ask Devuse anything, control your PC, or start a workflow'}
+          </p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="flex-1 space-y-5 overflow-y-auto px-4 pt-14 pb-4 sm:px-6 lg:py-6">
+    <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6 lg:py-6">
       <div className="mx-auto w-full max-w-2xl space-y-5">
         {messages.map((msg) => {
           const isUser = msg.role === 'user'
@@ -123,10 +161,10 @@ export function DevuseMessageList({
               <div key={msg.id} className="flex justify-end">
                 <div
                   className={cn(
-                    'max-w-[84%] rounded-[22px] rounded-ee-md px-4 py-2.5 text-[14px] leading-relaxed text-white shadow-[0_4px_20px_rgba(0,0,0,0.25)]',
+                    'max-w-[84%] rounded-[22px] rounded-ee-md px-4 py-2.5 text-[14px] leading-relaxed text-white shadow-[0_8px_24px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-xl',
                     isDave
-                      ? 'border border-cyan-400/25 bg-[#0e1b2d]'
-                      : 'border border-sky-400/25 bg-[#101c33]',
+                      ? 'border border-cyan-400/25 bg-white/[0.08]'
+                      : 'border border-sky-400/25 bg-white/[0.09]',
                   )}
                 >
                   <p className="whitespace-pre-wrap break-words">{msg.content}</p>
@@ -137,7 +175,7 @@ export function DevuseMessageList({
 
           return (
             <div key={msg.id} className="group flex items-start gap-3">
-              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-500/10 ring-1 ring-cyan-400/25">
+              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-500/12 ring-1 ring-cyan-400/30">
                 <img src="/logo-mark.svg" alt="Devuse" width={16} height={16} />
               </div>
 
@@ -156,7 +194,7 @@ export function DevuseMessageList({
                 {rs ? (
                   <div className="mt-1 space-y-2.5">
                     {typeof rs.armingRemainingMs === 'number' && rs.armingRemainingMs > 0 && !rs.result ? (
-                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 backdrop-blur-md">
                         <span className="font-medium">
                           {lang === 'ar'
                             ? `سيبدأ التنفيذ خلال ${Math.ceil(rs.armingRemainingMs / 1000)}…`
@@ -173,7 +211,7 @@ export function DevuseMessageList({
                     ) : null}
 
                     {rs.plan && rs.plan.length > 0 ? (
-                      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3">
+                      <div className="rounded-2xl border border-white/[0.1] bg-white/[0.04] p-3 backdrop-blur-md">
                         <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                           {lang === 'ar' ? 'خطة التنفيذ' : 'Plan'}
                         </p>
@@ -181,7 +219,7 @@ export function DevuseMessageList({
                           {rs.plan.map((t, idx) => (
                             <span
                               key={t.id}
-                              className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] text-slate-300"
+                              className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[11px] text-slate-200"
                             >
                               {idx + 1}. {t.label}
                             </span>
@@ -200,7 +238,7 @@ export function DevuseMessageList({
                           return (
                             <div
                               key={`${step.taskId}-${step.stepIndex}`}
-                              className="flex items-start justify-between gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5 text-xs"
+                              className="flex items-start justify-between gap-3 rounded-2xl border border-white/[0.09] bg-white/[0.04] px-3.5 py-2.5 text-xs backdrop-blur-md"
                             >
                               <div className="flex min-w-0 items-start gap-2.5">
                                 {step.status === 'running' ? (
@@ -230,7 +268,7 @@ export function DevuseMessageList({
                     ) : null}
 
                     {rs.question && !rs.question.answered ? (
-                      <div className="rounded-2xl border border-cyan-400/30 bg-cyan-500/10 p-3.5 text-xs">
+                      <div className="rounded-2xl border border-cyan-400/30 bg-cyan-500/10 p-3.5 text-xs backdrop-blur-md">
                         <p className="mb-2.5 font-medium text-cyan-100">{rs.question.text}</p>
                         <div className="flex flex-wrap gap-2">
                           {rs.question.options.map((opt) => (
@@ -248,7 +286,7 @@ export function DevuseMessageList({
                     ) : null}
 
                     {rs.confirmation && rs.confirmation.decision === undefined ? (
-                      <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 p-3.5 text-xs">
+                      <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 p-3.5 text-xs backdrop-blur-md">
                         <div className="mb-2.5 flex items-center gap-2 font-medium text-amber-200">
                           <ShieldAlert size={14} />
                           <span>{rs.confirmation.action}</span>
@@ -273,7 +311,7 @@ export function DevuseMessageList({
                     ) : null}
 
                     {rs.describeResult ? (
-                      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-xs">
+                      <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-xs backdrop-blur-md">
                         <p className="text-slate-200">{rs.describeResult.text}</p>
                         {rs.describeResult.thumbnailDataUrl ? (
                           <img
@@ -288,7 +326,7 @@ export function DevuseMessageList({
                     {rs.result ? (
                       <div
                         className={cn(
-                          'rounded-2xl border px-3.5 py-2.5 text-xs',
+                          'rounded-2xl border px-3.5 py-2.5 text-xs backdrop-blur-md',
                           rs.result.ok
                             ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200'
                             : 'border-rose-400/30 bg-rose-500/10 text-rose-200',

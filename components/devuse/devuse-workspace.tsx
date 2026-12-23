@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ChevronDown, Monitor, PanelLeft, RotateCcw, Settings, Sparkles, SquarePen } from 'lucide-react'
+import { ChevronDown, Menu, Monitor, RotateCcw, Settings, Sparkles, SquarePen } from 'lucide-react'
 import type { Lang } from '@/lib/copy'
 import {
   DEVUSE_SUPPORTED_API_VERSION,
@@ -392,14 +392,14 @@ export function DevuseWorkspace({
   return (
     <section
       className={cn(
-        'fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden bg-[#03060c] lg:static lg:z-auto lg:h-[calc(100dvh-11.5rem)] lg:min-h-[560px] lg:flex-row lg:rounded-3xl lg:border lg:border-white/[0.08] lg:shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]',
+        'fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden bg-[#050811] lg:static lg:z-auto lg:h-[calc(100dvh-11.5rem)] lg:min-h-[560px] lg:flex-row lg:rounded-3xl lg:border lg:border-white/[0.08] lg:shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]',
         !isDave && 'lg:bg-[#050a14]/95',
       )}
     >
-      {/* Gemini-inspired subtle bottom ambient glow in Agentication cyan/blue */}
+      {/* Subtle deep obsidian + iridescent cyan/violet ambiance */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[48%] bg-[radial-gradient(ellipse_at_bottom,rgba(14,165,233,0.16),rgba(37,99,235,0.08)_42%,transparent_75%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(34,211,238,0.06),transparent_48%),radial-gradient(ellipse_at_bottom,rgba(56,189,248,0.12),rgba(139,92,246,0.09)_38%,transparent_72%)]"
       />
 
       <DevuseSidebar
@@ -418,30 +418,36 @@ export function DevuseWorkspace({
       />
 
       <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* Mobile: NO header bar — just minimal floating corner actions */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))] lg:hidden">
-          <div className="pointer-events-auto flex items-center gap-1">
-            <Link
-              href="/dashboard"
-              aria-label={lang === 'ar' ? 'رجوع للداشبورد' : 'Back to dashboard'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
-            >
-              <ArrowLeft size={18} className="rtl:rotate-180" />
-            </Link>
+        {/* Reference-matched sleek solid mobile top bar (replaces overlapping transparent shell bar) */}
+        <div className="relative z-30 flex items-center justify-between border-b border-white/[0.07] bg-[#060913]/95 px-3.5 py-2.5 pt-[max(0.65rem,env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileThreadsOpen((v) => !v)}
               aria-label={copy.toggleThreads}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-200 transition hover:bg-white/[0.08]"
             >
-              <PanelLeft size={17} />
+              <Menu size={20} />
             </button>
+            <Link href="/dashboard" className="flex flex-col leading-tight">
+              <img
+                src="/logo-mark.svg"
+                alt="Devuse"
+                width={18}
+                height={18}
+                className="mb-0.5 drop-shadow-[0_0_10px_rgba(56,189,248,0.5)]"
+              />
+              <span className="text-[14px] font-medium tracking-tight text-white">
+                {isDave ? 'Dev Doctor' : 'Devuse'}
+              </span>
+            </Link>
           </div>
-          <div className="pointer-events-auto flex items-center gap-1.5">
+
+          <div className="flex items-center gap-2">
             {isRemoteOnline ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 backdrop-blur-md">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                <span className="max-w-[84px] truncate">{remoteDesktop.deviceName || 'PC'}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[12px] font-medium text-slate-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-md">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+                <span className="max-w-[88px] truncate">{remoteDesktop.deviceName || 'PC'}</span>
               </span>
             ) : null}
             <button
@@ -449,9 +455,9 @@ export function DevuseWorkspace({
               onClick={handleNewThread}
               title={copy.newChat}
               aria-label={copy.newChat}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/[0.08] hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-200 transition hover:bg-white/[0.08]"
             >
-              <SquarePen size={17} />
+              <SquarePen size={18} />
             </button>
           </div>
         </div>
@@ -459,15 +465,6 @@ export function DevuseWorkspace({
         {/* Desktop-only top bar */}
         <header className="relative z-20 hidden items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3 lg:flex">
           <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setMobileThreadsOpen((v) => !v)}
-              aria-label={copy.toggleThreads}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-white lg:hidden"
-            >
-              <PanelLeft size={18} />
-            </button>
-
             <div className="relative">
               <button
                 type="button"
@@ -486,10 +483,7 @@ export function DevuseWorkspace({
 
               {modeMenuOpen ? (
                 <>
-                  <div
-                    className="fixed inset-0 z-30"
-                    onClick={() => setModeMenuOpen(false)}
-                  />
+                  <div className="fixed inset-0 z-30" onClick={() => setModeMenuOpen(false)} />
                   <div className="absolute start-0 top-full z-40 mt-1.5 w-60 rounded-2xl border border-white/12 bg-[#0b1220]/98 p-1.5 shadow-[0_16px_48px_rgba(0,0,0,0.75)] backdrop-blur-2xl">
                     {(Object.keys(DEVUSE_MODES) as DevuseModeId[]).map((modeKey) => {
                       const active = activeThread.mode === modeKey
@@ -531,7 +525,7 @@ export function DevuseWorkspace({
             {isLocalDesktop ? (
               <>
                 <span
-                  className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] text-slate-300 sm:inline-flex"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] text-slate-300"
                   title="Open floating Devuse Quick Chat anywhere"
                 >
                   <span>{lang === 'ar' ? 'شات سريع' : 'Quick Chat'}</span>
@@ -541,22 +535,17 @@ export function DevuseWorkspace({
                   <button
                     type="button"
                     onClick={() => void desktopDevuse.openSettings?.()}
-                    title={lang === 'ar' ? 'إعدادات Devuse' : 'Devuse Settings'}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-cyan-200 transition hover:bg-cyan-500/15 sm:w-auto sm:gap-1.5 sm:border sm:border-cyan-400/25 sm:bg-cyan-500/10 sm:px-3"
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3 text-[11px] font-medium text-cyan-200 transition hover:bg-cyan-500/20"
                   >
-                    <Settings size={15} className="sm:h-[13px] sm:w-[13px]" />
-                    <span className="hidden text-[11px] font-medium sm:inline">
-                      {lang === 'ar' ? 'إعدادات Devuse' : 'Devuse Settings'}
-                    </span>
+                    <Settings size={13} />
+                    <span>{lang === 'ar' ? 'إعدادات Devuse' : 'Devuse Settings'}</span>
                   </button>
                 ) : null}
               </>
             ) : isRemoteOnline ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-medium text-emerald-200">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                <span className="max-w-[84px] truncate sm:max-w-none">
-                  {remoteDesktop.deviceName || 'PC'}
-                </span>
+                <span>{remoteDesktop.deviceName || 'PC'}</span>
               </span>
             ) : null}
 
@@ -565,9 +554,9 @@ export function DevuseWorkspace({
               onClick={handleNewThread}
               title={copy.newChat}
               aria-label={copy.newChat}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
             >
-              <SquarePen size={17} />
+              <SquarePen size={16} />
             </button>
 
             {activeThread.messages.length > 0 ? (
@@ -576,7 +565,7 @@ export function DevuseWorkspace({
                 onClick={handleClearActive}
                 title={copy.clearChat}
                 aria-label={copy.clearChat}
-                className="hidden h-8 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.08] hover:text-white sm:inline-flex"
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
               >
                 <RotateCcw size={12} />
                 <span>{copy.clearChat}</span>
