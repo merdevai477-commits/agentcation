@@ -31,53 +31,72 @@ interface DevuseMessageListProps {
   onConfirmAction: (id: string, approved: boolean) => void
 }
 
-function LiquidRibbon({ className, flip = false }: { className?: string; flip?: boolean }) {
+function LiquidRibbon({ className, flip = false, idSuffix }: { className?: string; flip?: boolean; idSuffix: string }) {
   return (
     <svg
-      viewBox="0 0 800 220"
+      viewBox="0 0 800 260"
       fill="none"
       preserveAspectRatio="none"
       aria-hidden
       className={cn('pointer-events-none select-none', flip && 'scale-y-[-1]', className)}
     >
       <defs>
-        <linearGradient id="lg-ribbon-fill" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#6366f1" stopOpacity="0.06" />
-          <stop offset="28%" stopColor="#38bdf8" stopOpacity="0.22" />
-          <stop offset="56%" stopColor="#a78bfa" stopOpacity="0.24" />
-          <stop offset="82%" stopColor="#22d3ee" stopOpacity="0.18" />
+        <filter id={`lg-blur-${idSuffix}`} x="-15%" y="-30%" width="130%" height="160%">
+          <feGaussianBlur stdDeviation="10" />
+        </filter>
+        <linearGradient id={`lg-fill-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#6366f1" stopOpacity="0.04" />
+          <stop offset="22%" stopColor="#38bdf8" stopOpacity="0.28" />
+          <stop offset="50%" stopColor="#c084fc" stopOpacity="0.24" />
+          <stop offset="76%" stopColor="#22d3ee" stopOpacity="0.26" />
           <stop offset="100%" stopColor="#818cf8" stopOpacity="0.04" />
         </linearGradient>
-        <linearGradient id="lg-ribbon-stroke" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.08" />
-          <stop offset="30%" stopColor="#e0f2fe" stopOpacity="0.55" />
-          <stop offset="55%" stopColor="#ddd6fe" stopOpacity="0.5" />
-          <stop offset="80%" stopColor="#67e8f9" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#94a3b8" stopOpacity="0.06" />
+        <linearGradient id={`lg-fill-inner-${idSuffix}`} x1="100%" y1="0%" x2="0%" y2="0%">
+          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.02" />
+          <stop offset="35%" stopColor="#e0f2fe" stopOpacity="0.16" />
+          <stop offset="65%" stopColor="#ddd6fe" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.02" />
         </linearGradient>
-        <linearGradient id="lg-ribbon-stroke-2" x1="100%" y1="0%" x2="0%" y2="0%">
-          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.05" />
-          <stop offset="40%" stopColor="#c4b5fd" stopOpacity="0.38" />
-          <stop offset="70%" stopColor="#7dd3fc" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.05" />
+        <linearGradient id={`lg-rim-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.05" />
+          <stop offset="25%" stopColor="#f0f9ff" stopOpacity="0.72" />
+          <stop offset="52%" stopColor="#e9d5ff" stopOpacity="0.62" />
+          <stop offset="78%" stopColor="#67e8f9" stopOpacity="0.68" />
+          <stop offset="100%" stopColor="#94a3b8" stopOpacity="0.05" />
         </linearGradient>
       </defs>
+
+      {/* Soft ambient glass aura behind the ribbon */}
       <path
-        d="M-40 120 C 90 195, 190 25, 340 42 C 485 58, 575 185, 725 110 C 775 85, 815 72, 845 85 L 845 145 C 785 130, 745 150, 685 168 C 535 212, 460 104, 330 100 C 195 96, 95 218, -40 158 Z"
-        fill="url(#lg-ribbon-fill)"
+        d="M-60 135 C 95 225, 200 18, 355 44 C 500 68, 590 212, 745 118 C 795 88, 835 76, 865 92 L 865 162 C 800 144, 755 166, 692 188 C 538 242, 462 114, 328 108 C 190 102, 90 245, -60 175 Z"
+        fill={`url(#lg-fill-${idSuffix})`}
+        filter={`url(#lg-blur-${idSuffix})`}
+      />
+      {/* Main translucent liquid-glass ribbon */}
+      <path
+        d="M-50 132 C 95 215, 205 24, 355 48 C 498 70, 588 205, 740 116 C 790 88, 830 78, 860 94 L 860 152 C 798 136, 752 158, 690 178 C 538 228, 460 108, 330 102 C 194 96, 92 232, -50 166 Z"
+        fill={`url(#lg-fill-${idSuffix})`}
+      />
+      {/* Secondary overlapping fold for 3D silk-glass depth */}
+      <path
+        d="M-50 154 C 110 202, 235 66, 375 76 C 515 86, 605 184, 750 132 C 795 116, 830 108, 860 118 L 860 142 C 798 132, 752 146, 695 162 C 555 202, 472 116, 345 112 C 215 108, 105 216, -50 172 Z"
+        fill={`url(#lg-fill-inner-${idSuffix})`}
+      />
+      {/* Crisp specular white/cyan glass edges */}
+      <path
+        d="M-50 132 C 95 215, 205 24, 355 48 C 498 70, 588 205, 740 116 C 790 88, 830 78, 860 94"
+        stroke={`url(#lg-rim-${idSuffix})`}
+        strokeWidth="2.2"
       />
       <path
-        d="M-40 120 C 90 195, 190 25, 340 42 C 485 58, 575 185, 725 110 C 775 85, 815 72, 845 85"
-        stroke="url(#lg-ribbon-stroke)"
-        strokeWidth="2"
-      />
-      <path
-        d="M-40 156 C 95 216, 195 94, 330 98 C 460 102, 535 210, 685 166 C 745 148, 785 128, 845 143"
-        stroke="url(#lg-ribbon-stroke-2)"
+        d="M-50 166 C 92 232, 194 96, 330 102 C 460 108, 538 228, 690 178 C 752 158, 798 136, 860 152"
+        stroke={`url(#lg-rim-${idSuffix})`}
+        strokeOpacity="0.65"
         strokeWidth="1.4"
       />
-      <circle cx="645" cy="78" r="22" fill="#818cf8" fillOpacity="0.14" />
-      <circle cx="215" cy="146" r="14" fill="#38bdf8" fillOpacity="0.12" />
+      {/* Soft bokeh light orbs */}
+      <circle cx="655" cy="76" r="24" fill="#a78bfa" fillOpacity="0.16" filter={`url(#lg-blur-${idSuffix})`} />
+      <circle cx="215" cy="162" r="18" fill="#38bdf8" fillOpacity="0.15" filter={`url(#lg-blur-${idSuffix})`} />
     </svg>
   )
 }
@@ -115,10 +134,10 @@ export function DevuseMessageList({
     return (
       <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-6 py-8">
         {/* Top flowing liquid-glass wave */}
-        <LiquidRibbon className="absolute inset-x-0 top-[8%] h-40 w-full opacity-90 sm:h-48" />
+        <LiquidRibbon idSuffix="top" className="absolute inset-x-0 top-[6%] h-44 w-full opacity-95 sm:h-52" />
 
         {/* Bottom flowing liquid-glass wave */}
-        <LiquidRibbon flip className="absolute inset-x-0 bottom-[2%] h-36 w-full opacity-85 sm:h-44" />
+        <LiquidRibbon idSuffix="bottom" flip className="absolute inset-x-0 bottom-[1%] h-40 w-full opacity-90 sm:h-48" />
 
         {/* Center Hero — Glowing Liquid-Glass Logo + Title + Subtitle (NO suggestion cards) */}
         <div className="relative z-10 flex max-w-sm flex-col items-center text-center">

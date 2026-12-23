@@ -214,22 +214,26 @@ export function DaveSidebar({
     </>
   )
 
+  const isDevuseRoute = pathname.startsWith('/dashboard/devuse')
+
   return (
     <>
-      <header className="dv-mobile-bar">
-        <button
-          type="button"
-          className="dv-mobile-toggle"
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          onClick={() => setOpen((v) => !v)}
-        >
-          {open ? <X size={18} /> : <Menu size={18} />}
-        </button>
-        <Link href="/dashboard" className="dv-mobile-brand">
-          <img src="/logo-mark.svg" alt="" width={20} height={20} />
-          <span>{t.brandTitle}</span>
-        </Link>
-      </header>
+      {!isDevuseRoute ? (
+        <header className="dv-mobile-bar">
+          <button
+            type="button"
+            className="dv-mobile-toggle"
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? <X size={18} /> : <Menu size={18} />}
+          </button>
+          <Link href="/dashboard" className="dv-mobile-brand">
+            <img src="/logo-mark.svg" alt="" width={20} height={20} />
+            <span>{t.brandTitle}</span>
+          </Link>
+        </header>
+      ) : null}
 
       <aside className="dv-sidebar dv-sidebar--desk">{Nav}</aside>
 

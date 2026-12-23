@@ -13,7 +13,6 @@ import {
 import { cn } from '@/lib/utils'
 import { DevuseComposer } from './devuse-composer'
 import { DevuseMessageList } from './devuse-message-list'
-import { DevusePwaInstall } from './devuse-pwa-install'
 import { DevuseSidebar } from './devuse-sidebar'
 import {
   DEVUSE_MODES,
@@ -392,7 +391,7 @@ export function DevuseWorkspace({
   return (
     <section
       className={cn(
-        'fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden bg-[#050811] lg:static lg:z-auto lg:h-[calc(100dvh-11.5rem)] lg:min-h-[560px] lg:flex-row lg:rounded-3xl lg:border lg:border-white/[0.08] lg:shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]',
+        'fixed inset-0 z-[60] flex h-[100dvh] w-full flex-col overflow-hidden bg-[#050811] lg:static lg:z-auto lg:h-[calc(100dvh-11.5rem)] lg:min-h-[560px] lg:flex-row lg:rounded-3xl lg:border lg:border-white/[0.08] lg:shadow-[0_24px_80px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)]',
         !isDave && 'lg:bg-[#050a14]/95',
       )}
     >
@@ -573,8 +572,6 @@ export function DevuseWorkspace({
             ) : null}
           </div>
         </header>
-
-        <DevusePwaInstall lang={lang} />
 
         <DevuseMessageList
           lang={lang}
